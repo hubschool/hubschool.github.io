@@ -1,7 +1,6 @@
 // Supabase Edge Function: admin-users
 // 마스터만 호출할 수 있습니다. 학생·선생님 계정을 한꺼번에 만들고, 비밀번호를 바꿉니다.
 // 이 함수 안에서만 service_role 키(Supabase가 자동으로 넣어 줌)를 씁니다. HTML에는 절대 넣지 않습니다.
-// 아직 실제로 배포해 보지 않은 코드입니다.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const DOMAIN = "mathphoto.school"; // index.html의 CONFIG.ID_DOMAIN과 같아야 합니다
@@ -38,6 +37,18 @@ Deno.serve(async (req) => {
     const { error } = await admin.auth.admin.updateUserById(m.user_id, { password: body.password });
     if (error) return reply({ error: error.message }, 500);
     return reply({ ok: true });
+  }
+
+  if (body.action === "approve") {
+    // 승인: status를 active로 / 거절: 계정을 지움 (연락처와 동의 기록도 함께 지워짐)
+    const names: string[] = body.usernames ?? [];
+    const { data: ms } = await admin.from("photo_members").select("user_id, username").in("username", names).eq("status", "pending");
+    let done = 0;
+    for (const m of ms ?? []) {
+      if (body.approve) { const { error } = await admin.from("photo_members").update({ status: "active" }).eq("user_id", m.user_id); if (!error) done++; }
+      else { const { error } = await admin.auth.admin.deleteUser(m.user_id); if (!error) done++; }
+    }
+    return reply({ done });
   }
 
   return reply({ error: "알 수 없는 요청이에요." }, 400);

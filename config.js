@@ -4,4 +4,6 @@
 window.PHOTO_CONFIG = {
   SUPABASE_URL: 'https://sbrqqnkmerzisyfedvsz.supabase.co',
   SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNicnFxbmttZXJ6aXN5ZmVkdnN6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MTgzODYsImV4cCI6MjExMjM5NDM4Nn0.YmUsSMF2Mb2ICal0iUoG3I7KvKrHinWPb3Heqi2MoYo',
+  PRIVACY_OWNER: '수학과 정광재 선생님',
+  PRIVACY_CONTACT: '정보교육부 063-000-0000',
 };

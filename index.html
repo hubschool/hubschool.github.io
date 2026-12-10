@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>수학 활동 사진함</title>
-<meta name="claude:search" content="학생이 수학 활동지와 프린트 풀이 사진을 올리고, 교과 선생님이 확인하며, 마스터가 AI 보고서와 문항별 풀이 피드백을 만드는 학교용 사진함 사이트입니다. 테스트 계정으로 로그인해 업로드, 문항 확대, 2D·3D 보고서, 포트폴리오를 써 볼 수 있습니다.">
+<title>학교 활동 모음집</title>
+<meta name="claude:search" content="학생이 여러 교과의 학교 활동지와 프린트 풀이 사진을 올리고, 교과 선생님이 확인하며, 마스터가 AI 보고서와 문항별 풀이 피드백을 만드는 학교 활동 모음집 사이트입니다. 테스트 계정으로 로그인해 업로드, 문항 확대, 2D·3D 보고서, 포트폴리오를 써 볼 수 있습니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <script src="config.js" onerror="void 0"></script>
@@ -106,7 +106,13 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
 .chk.subj input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
 .chk.subj:has(input:focus-visible){outline:2px solid var(--blue)}
 .chk.subj:has(input:checked){border-color:var(--blue);background:var(--blue-bg);color:var(--blue);font-weight:700}
-.t .btn,.t td{white-space:nowrap}
+.t .btn{white-space:nowrap}.scroll>.t td{white-space:nowrap}
+.consent-t td{white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+.rolepick .hcard{align-items:center;text-align:center}
+.vbox{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg,#f7f8fa);font-weight:400;line-height:1.6}
+.filebtn{align-self:flex-start;display:inline-flex;align-items:center;cursor:pointer}
+.hcard,.vbox,.consent{word-break:keep-all}
+body{overflow-wrap:break-word}
 </style>
 </head>
 <body>
@@ -115,7 +121,7 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
 <div id="toast" class="toast hidden" role="status"></div>
 <script>
 /* =====================================================================
-   수학 활동 사진함 (학생 / 교과 선생님 / 마스터)
+   학교 활동 모음집 (학생 / 교과 선생님 / 마스터)
    - MODE 'test'    : 이 브라우저 안에만 저장 (테스트 계정, 서버 없음)
    - MODE 'supabase': 이 사이트 전용 Supabase 프로젝트의 로그인과 저장소 사용
    ===================================================================== */
@@ -225,6 +231,7 @@ const LocalStore = {
   async account(b) { if (b?.action === 'schools') return { ok: true, schools: [{ code: '8320104', name: '시험중학교', kind: '중학교', region: '전북특별자치도', addr: '시험시 시험로 1' }, { code: '8320105', name: '시험고등학교', kind: '고등학교', region: '전북특별자치도', addr: '시험시 시험로 2' }].filter(x => x.name.includes(b.q.slice(0, 2))) }; throw new Error('회원가입과 찾기는 Supabase에 연결된 사이트에서만 돼요.'); },
   async changeMyPassword() { throw new Error('테스트 모드에서는 비밀번호를 바꿀 수 없어요.'); },
   async approve() { throw new Error('테스트 모드에서는 쓸 수 없어요.'); },
+  async proofUrl() { throw new Error('테스트 모드에서는 쓸 수 없어요.'); },
   async resetAll() { const d = this.data(); for (const f of d.files) await idb.del(f.id); LS.del(this.key); this.urls = {}; },
 };
 
@@ -252,6 +259,7 @@ const SupaStore = {
   async account(body) { const { data, error } = await this.client().functions.invoke('account', { body }); if (error) throw new Error('지금은 처리할 수 없어요. 잠시 뒤 다시 해 주세요.'); if (data?.error) throw new Error(data.error); return data; },
   async changeMyPassword(pw) { const { error } = await this.client().auth.updateUser({ password: pw }); if (error) throw new Error(/different/i.test(error.message) ? '지금 비밀번호와 다른 비밀번호를 넣어 주세요.' : '비밀번호를 바꾸지 못했어요: ' + error.message); },
   async approve(usernames, ok) { return this.admin({ action: 'approve', usernames, approve: ok }); },
+  async proofUrl(username) { return (await this.admin({ action: 'proof', username })).url; },
   async signUp(id, pw, name) {
     const { error } = await this.client().auth.signUp({ email: id.trim() + '@' + CONFIG.ID_DOMAIN, password: pw, options: { data: { username: id.trim(), nickname: name } } });
     if (error) throw new Error('계정을 만들지 못했어요: ' + error.message);
@@ -264,7 +272,7 @@ const SupaStore = {
     const { data } = await this.client().from('photo_members').select('*');
     const { data: cs } = await this.client().from('photo_contacts').select('*'); // 본인과 마스터만 읽힘
     const c = Object.fromEntries((cs || []).map(x => [x.user_id, x]));
-    return (data || []).map(m => ({ id: m.username, uid: m.user_id, role: m.role, name: m.name, grade: m.grade, cls: m.class_no, num: m.number, subject: m.subject, school: m.school_code, schoolName: m.school_name, status: m.status || 'active', email: c[m.user_id]?.email || '', consentAt: c[m.user_id]?.consent_at || null, createdAt: m.created_at }));
+    return (data || []).map(m => ({ id: m.username, uid: m.user_id, role: m.role, name: m.name, grade: m.grade, cls: m.class_no, num: m.number, subject: m.subject, school: m.school_code, schoolName: m.school_name, verify: m.verify_method || '', status: m.status || 'active', email: c[m.user_id]?.email || '', consentAt: c[m.user_id]?.consent_at || null, createdAt: m.created_at }));
   },
   row(r) { return { id: r.id, owner: r.owner_username, ownerUid: r.owner, ownerName: r.owner_name, subject: r.subject, type: r.type, lessonId: r.lesson_id, name: r.name, order: r.sort_order, createdAt: Date.parse(r.created_at), path: r.storage_path, status: r.status, report: r.report, feedback: r.feedback, regions: r.regions, studentEdit: r.student_edit }; },
   async listFiles() { const { data, error } = await this.client().from('photo_files').select('*').order('sort_order'); if (error) throw error; return data.map(r => this.row(r)); }, // 볼 수 있는 범위는 RLS가 정함
@@ -442,7 +450,7 @@ function render() {
   if (!tabs.some(t => t[0] === S.tab)) S.tab = tabs[0][0];
   const who = S.user.role === 'student' ? userName(S.user.id) : S.user.role === 'teacher' ? `${S.user.name} (${S.user.subject})` : '마스터';
   const body = { home: homePage, approve: approvePage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage }[S.tab]();
-  app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로">수학 활동 사진함</button><nav class="tabs" aria-label="메뉴">${tabs.map(([k, l]) => `<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}">${l}</button>`).join('')}</nav><div class="who">${esc(who)}<button class="btn sm" data-act="myPw">비밀번호 변경</button><button class="btn sm" data-act="logout">로그아웃</button></div></header><div class="wrap">${S.myPw ? myPwView() : ''}${body}</div>`;
+  app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로">학교 활동 모음집</button><nav class="tabs" aria-label="메뉴">${tabs.map(([k, l]) => `<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}">${l}</button>`).join('')}</nav><div class="who">${esc(who)}<button class="btn sm" data-act="myPw">비밀번호 변경</button><button class="btn sm" data-act="logout">로그아웃</button></div></header><div class="wrap">${S.myPw ? myPwView() : ''}${body}</div>`;
   hydrate();
 }
 async function hydrate() {
@@ -466,7 +474,7 @@ function loginView() {
   const back = '<button type="button" class="btn" data-act="screen" data-v="">로그인으로</button>';
   const codeRow = purpose => `<div class="field">이메일<div style="display:flex;gap:6px"><input name="email" type="email" autocomplete="email" style="flex:1" value="${esc(S.acc.email || '')}"><button type="button" class="btn" data-act="sendCode" data-v="${purpose}">${S.acc.sent === purpose ? '다시 받기' : '인증번호 받기'}</button></div></div>
    <label class="field">인증번호 (이메일로 받은 6자리)<input name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>${S.acc.testCode ? `<p class="muted" style="margin:0">시험 모드 인증번호: <b>${esc(S.acc.testCode)}</b></p>` : ''}`;
-  const head = t => `<p style="margin:0;font-size:13px;font-weight:700;color:var(--blue)">수학 활동 사진함</p><h1 style="margin:0;font-size:24px">${t}</h1>`;
+  const head = t => `<p style="margin:0;font-size:13px;font-weight:700;color:var(--blue)">학교 활동 모음집</p><h1 style="margin:0;font-size:24px">${t}</h1>`;
   if (S.screen === 'privacy') return `<div class="login"><div class="card" style="max-width:720px">${head('개인정보 처리방침')}${privacyHTML()}<div class="actions">${back}</div></div></div>`;
   if (S.screen === 'join') {
     if (S.acc.done) return `<div class="login"><div class="card" style="max-width:420px">${head('가입 신청 완료')}<p>가입 신청을 받았어요. <b>${S.acc.doneRole === 'teacher' ? '마스터가' : '우리 학교 선생님이나 마스터가'} 승인하면</b> 아이디 <b>${esc(S.acc.done)}</b> 로 들어올 수 있어요.</p><div class="actions">${back}</div></div></div>`;
@@ -490,6 +498,7 @@ function loginView() {
    ${school}
    ${who}
    ${codeRow('signup')}
+   ${T ? verifyBox() : ''}
    <label class="field">아이디 (영문, 숫자, _ 4~20자)<input name="username" autocomplete="username" value="${esc(S.acc.username || '')}"></label>
    <label class="field">비밀번호 (8자 이상)<input name="pw" type="password" autocomplete="new-password"></label>
    <label class="field">비밀번호 확인<input name="pw2" type="password" autocomplete="new-password"></label>
@@ -512,7 +521,7 @@ function loginView() {
    ${S.acc.resetDone ? `<div class="card" style="background:var(--bg)">${S.acc.resetDone}</div>` : ''}
    <div class="actions">${back}</div></form></div>`;
   const hint = CONFIG.MODE === 'test' ? `<div class="muted">테스트 계정 (비밀번호 모두 1234)<br>학생: 20315, 20407, 10302 · 선생님: math(수학), sci(과학) · 마스터: master</div>` : '';
-  return `<div class="login"><form class="card" data-submit="login"><p style="margin:0;font-size:13px;font-weight:700;color:var(--blue)">수학 활동 사진함</p><h1 style="margin:0;font-size:26px">로그인</h1>
+  return `<div class="login"><form class="card" data-submit="login"><p style="margin:0;font-size:13px;font-weight:700;color:var(--blue)">학교 활동 모음집</p><h1 style="margin:0;font-size:26px">로그인</h1>
   <label class="field">아이디<input name="id" autocomplete="username"></label>
   <label class="field">비밀번호<input name="pw" type="password" autocomplete="current-password"></label>
   <button class="btn primary" style="height:48px;font-size:16px">들어가기</button><p id="loginErr" class="muted" style="margin:0;color:var(--red)"></p>
@@ -523,9 +532,9 @@ function loginView() {
 
 /* ---------- 개인정보 (동의 요약과 처리방침) ---------- */
 const PRIVACY = {
-  owner: () => CONFIG.PRIVACY_OWNER || '수학 활동 사진함 담당 교사',
+  owner: () => CONFIG.PRIVACY_OWNER || '학교 활동 모음집 담당 교사',
   contact: () => CONFIG.PRIVACY_CONTACT || '학교 교무실',
-  items: '학교, 이름, 학년·반·번호(학생) 또는 담당 과목(교사), 아이디, 비밀번호(암호화하여 저장), 이메일 주소',
+  items: '학교, 이름, 학년·반·번호(학생) 또는 담당 과목(교사), 아이디, 비밀번호(암호화하여 저장), 이메일 주소, 재직증명서(교사가 증빙서류 제출을 고른 경우, 승인 또는 거절 뒤 바로 삭제)',
   usage: '학생이 올린 활동 사진, 그 사진으로 만든 보고서와 피드백, 로그인 기록',
   purpose: '회원 가입과 본인 확인, 수업 활동 사진 관리와 선생님 피드백·보고서 제공, 아이디 찾기와 임시 비밀번호 안내',
   keep: '졸업하거나 탈퇴를 요청할 때까지 보관하고, 그 뒤에는 지체 없이 파기합니다.',
@@ -540,11 +549,11 @@ function consentHTML() {
 }
 function privacyHTML() {
   const sec = (h, b) => `<div><h4 style="margin:10px 0 4px">${h}</h4><div style="line-height:1.7">${b}</div></div>`;
-  return `<p class="muted" style="margin:0">수학 활동 사진함(이하 "사진함")은 개인정보 보호법에 따라 학생의 개인정보를 다음과 같이 처리합니다.</p>
+  return `<p class="muted" style="margin:0">학교 활동 모음집(이하 "모음집")은 개인정보 보호법에 따라 학생의 개인정보를 다음과 같이 처리합니다.</p>
   ${sec('1. 처리하는 개인정보', `필수: ${PRIVACY.items}<br>이용 중 생기는 정보: ${PRIVACY.usage}`)}
   ${sec('2. 처리 목적', PRIVACY.purpose)}
   ${sec('3. 보유 및 파기', PRIVACY.keep + ' 전자 파일은 복구할 수 없는 방법으로 지웁니다.')}
-  ${sec('4. 처리 위탁과 국외 보관', `사진함은 다음 서비스를 이용해 정보를 저장하거나 보냅니다.<br>
+  ${sec('4. 처리 위탁과 국외 보관', `모음집은 다음 서비스를 이용해 정보를 저장하거나 보냅니다.<br>
    · Supabase Inc.: 로그인과 자료 저장 (서버 위치: 싱가포르)<br>
    · Brevo(Sendinblue SAS): 인증번호와 임시 비밀번호 이메일 발송 (유럽연합)<br>
    · Anthropic PBC: 선생님이 요청할 때 활동 사진을 정리하는 AI 보고서 작성 (미국)<br>
@@ -795,8 +804,8 @@ function pendingBox(pending) {
   const who = u => u.role === 'teacher' ? `교사 · ${esc(u.subject || '')}` : `${u.grade}학년 ${u.cls}반 ${u.num}번`;
   const master = S.user.role === 'master';
   return `<div class="card" style="border-color:var(--blue);margin-bottom:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:17px">가입 승인 대기 (${pending.length})</b><div class="actions"><button class="btn sm primary" data-act="approve" data-ok="1">모두 승인</button></div></div>
-   <div class="scroll"><table class="t"><thead><tr><th>신청일</th>${master ? '<th>학교</th>' : ''}<th>구분</th><th>이름</th><th>아이디</th>${master ? '<th>이메일</th>' : ''}<th></th></tr></thead><tbody>
-   ${pending.map(u => `<tr><td>${u.createdAt ? fmtDate(u.createdAt) : ''}</td>${master ? `<td>${esc(u.schoolName || '')}</td>` : ''}<td>${who(u)}</td><td>${esc(u.name)}</td><td>${esc(u.id)}</td>${master ? `<td>${esc(u.email)}</td>` : ''}<td><div class="actions" style="flex-wrap:nowrap"><button class="btn sm primary" data-act="approve" data-ok="1" data-id="${esc(u.id)}">승인</button><button class="btn sm danger" data-act="approve" data-ok="0" data-id="${esc(u.id)}">거절</button></div></td></tr>`).join('')}
+   <div class="scroll"><table class="t"><thead><tr><th>신청일</th>${master ? '<th>학교</th>' : ''}<th>구분</th><th>이름</th><th>아이디</th>${master ? '<th>이메일</th><th>교사 확인</th>' : ''}<th></th></tr></thead><tbody>
+   ${pending.map(u => `<tr><td>${u.createdAt ? fmtDate(u.createdAt) : ''}</td>${master ? `<td>${esc(u.schoolName || '')}</td>` : ''}<td>${who(u)}</td><td>${esc(u.name)}</td><td>${esc(u.id)}</td>${master ? `<td>${esc(u.email)}</td><td>${u.role !== 'teacher' ? '' : u.verify === 'doc' ? `<button class="btn sm" data-act="proofView" data-id="${esc(u.id)}">재직증명서 보기</button>` : u.verify === 'contact' ? '담당자 연락' : '-'}</td>` : ''}<td><div class="actions" style="flex-wrap:nowrap"><button class="btn sm primary" data-act="approve" data-ok="1" data-id="${esc(u.id)}">승인</button><button class="btn sm danger" data-act="approve" data-ok="0" data-id="${esc(u.id)}">거절</button></div></td></tr>`).join('')}
    </tbody></table></div><p class="muted" style="margin:0">거절하면 그 가입 신청과 이메일 기록이 바로 지워져요.</p></div>`;
 }
 // 교사용 가입 승인 화면
@@ -843,6 +852,7 @@ async function download(f) { const url = await Store.url(f); const a = document.
 // 확인 창이 막힌 곳에서도 되도록: 한 번 더 누르면 실행
 function armed(el, msg) { if (el.dataset.armed) return true; const old = el.textContent; el.dataset.armed = '1'; el.textContent = msg; setTimeout(() => { if (el.isConnected) { delete el.dataset.armed; el.textContent = old; } }, 4000); return false; }
 const ACT = {
+  proofView: async el => { const w = window.open('', '_blank'); try { const u = await Store.proofUrl(el.dataset.id); if (w) w.location = u; else location.href = u; } catch (e) { if (w) w.close(); toast(e.message); } },
   tab: el => { S.tab = el.dataset.v; S.sel = null; S.q = 0; S.editing = null; render(); },
   logout: async () => { await Store.logout(); S.user = null; render(); },
   pick: el => { S.sel = el.dataset.id; S.editing = null; S.q = 0; render(); },
@@ -909,6 +919,20 @@ const ACT = {
   lessonDel: async el => { if (!armed(el, '한 번 더 누르면 삭제')) return; await Store.deleteLesson(el.dataset.id); await reload(); },
   resetAll: async el => { if (!armed(el, '한 번 더 누르면 모두 지워요 (되돌릴 수 없음)')) return; await Store.resetAll(); await reload(); toast('처음 상태로 돌렸어요.'); },
 };
+function verifyBox() {
+  const v = S.acc.verify || '';
+  const opt = (k, t) => `<label class="chk subj"><input type="radio" name="verify" value="${k}" data-change="verifyPick"${v === k ? ' checked' : ''}><span>${t}</span></label>`;
+  return `<div class="field">교사 확인 방법<div class="subjpick" role="radiogroup">${opt('contact', '사이트 담당자에게 연락')}${opt('doc', '증빙서류 제출')}</div>
+   ${v === 'contact' ? `<div class="vbox muted">가입 신청 뒤 사이트 담당자에게 연락해 주세요. 확인되면 승인해 드려요.<br>담당자: <b>${esc(PRIVACY.owner())}</b> · 연락처: <b>${esc(PRIVACY.contact())}</b></div>` : ''}
+   ${v === 'doc' ? `<div class="vbox"><span>재직증명서 올리기 <span class="muted">(사진 또는 PDF, 5MB 이하)</span></span><label class="btn sm filebtn">${S.acc.proofName ? '다른 파일 고르기' : '파일 고르기'}<input type="file" name="proof" accept="image/*,application/pdf" data-change="proofPick" hidden></label>
+    ${S.acc.proofName ? `<span class="muted">올릴 파일: <b>${esc(S.acc.proofName)}</b></span>` : ''}<span class="muted">재직증명서는 마스터만 볼 수 있고, 승인하거나 거절하면 바로 지워져요.</span></div>` : ''}</div>`;
+}
+// 큰 사진은 긴 변 2000px JPEG로 줄여서 보냄 (PDF는 그대로)
+async function shrinkImage(f) {
+  if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size < 1.5 * 1024 * 1024) return f;
+  try { const bmp = await createImageBitmap(f), k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height)); const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85)); return b && b.size < f.size ? new File([b], f.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : f; } catch { return f; }
+}
+function joinRerender(form, fn) { keepAcc(form); const keep = ['pw', 'pw2', 'code'].map(n => [n, form[n]?.value || '']), chk = ['consent', 'age14'].map(n => [n, !!form[n]?.checked]); fn(); render(); const f = $('form[data-submit=join]'); if (!f) return; keep.forEach(([n, v]) => { if (f[n]) f[n].value = v; }); chk.forEach(([n, v]) => { if (f[n]) f[n].checked = v; }); }
 function keepAcc(form) { const d = Object.fromEntries(new FormData(form)); for (const k of ['grade', 'class_no', 'number', 'name', 'username', 'email', 'subject', 'schoolQ']) if (k in d) S.acc[k] = String(d[k]).trim(); return d; }
 const SUBMIT = {
   join: async form => {
@@ -920,8 +944,10 @@ const SUBMIT = {
     if (d.pw !== d.pw2) { err.textContent = '비밀번호 확인이 맞지 않아요.'; return; }
     if (!form.consent.checked) { err.textContent = '개인정보 수집·이용에 동의해야 가입할 수 있어요.'; return; }
     if (!T && !form.age14.checked) { err.textContent = '만 14세 미만은 보호자 동의가 필요해요. 담당 선생님께 문의해 주세요.'; return; }
+    if (T && !S.acc.verify) { err.textContent = '교사 확인 방법을 골라 주세요.'; return; }
+    if (T && S.acc.verify === 'doc' && !S.acc.proof) { err.textContent = '재직증명서 파일을 올려 주세요.'; return; }
     const body = { action: 'signup', role: S.acc.role, school_code: S.acc.school.code, school_name: S.acc.school.name, username: d.username.trim(), password: d.pw, name: d.name.trim(), email: d.email.trim(), code: d.code.trim(), consent: true };
-    Object.assign(body, T ? { subject: d.subject } : { grade: +d.grade, class_no: +d.class_no, number: +d.number, age14: true });
+    Object.assign(body, T ? { subject: d.subject, verify: S.acc.verify, ...(S.acc.verify === 'doc' ? { proof: { name: S.acc.proofName, type: S.acc.proof.type, data: await blobToBase64(S.acc.proof) } } : {}) } : { grade: +d.grade, class_no: +d.class_no, number: +d.number, age14: true });
     try { await Store.account(body); S.acc = { done: d.username.trim(), doneRole: S.acc.role }; render(); }
     catch (e) { err.textContent = e.message; }
   },
@@ -966,6 +992,8 @@ const SUBMIT = {
   saveLesson: async form => { const d = Object.fromEntries(new FormData(form)); const problems = d.problems.split('\n').map(s => s.trim()).filter(Boolean).map(s => { const [q, ...a] = s.split('|'); return { q: q.trim(), answer: a.join('|').trim() }; }); await Store.saveLesson({ ...S.editLesson, subject: d.subject, no: +d.no, unit: d.unit, title: d.title, problems }); S.editLesson = null; await reload(); toast('차시를 저장했어요.'); },
 };
 const CHANGE = {
+  verifyPick: el => joinRerender(el.form, () => { S.acc.verify = el.value; }),
+  proofPick: el => { const f = el.files[0]; if (!f) return; if (f.size > 5 * 1024 * 1024) { el.value = ''; return toast('5MB 이하 파일만 올릴 수 있어요. 사진으로 찍어 올려도 돼요.'); } if (!/^image\/|^application\/pdf$/.test(f.type)) { el.value = ''; return toast('사진이나 PDF 파일만 올릴 수 있어요.'); } const form = el.form; shrinkImage(f).then(g => joinRerender(form, () => { S.acc.proof = g; S.acc.proofName = f.name; })); },
   filt: el => { S.filt[el.dataset.k] = el.value; if (el.dataset.k === 'sGrade') delete S.filt.sCls; if (el.dataset.k[0] === 's' && el.dataset.k !== 'sCls' || el.dataset.k === 'sCls') { if (S.user.role !== 'student') S.q = 0; } render(); },
   pickSel: el => { S.sel = el.value; S.q = 0; render(); },
   upload: el => { doUpload(el.files); el.value = ''; },

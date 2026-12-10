@@ -215,9 +215,23 @@ body{background:var(--bg)}
 .day i{display:block;width:70%;max-width:44px;border-radius:10px 10px 4px 4px;background:#9AD7A2;min-height:4px}
 .day b{color:var(--ink);font-size:13px}
 .sgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.lib{display:flex;flex-direction:column;gap:16px;max-width:1100px;margin:0 auto}
+.lgroup{display:flex;flex-direction:column;gap:10px}
+.lgroup>h2{margin:6px 0 0;font-size:19px;display:flex;align-items:center;gap:8px}
+.litem{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:16px;border:2px solid #E6EDF5;border-radius:20px;background:#fff}
+.litem .lic{width:52px;height:52px;flex:none;border-radius:16px;background:#EEF6FF;display:flex;align-items:center;justify-content:center;font-size:28px}
+.litem .ltx{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:3px}
+.litem .ltx b{font-size:17px;word-break:break-all}
+.litem .ltx p{margin:0;color:var(--ink2);line-height:1.6;white-space:pre-wrap}
+.litem .lact{display:flex;gap:8px;flex-wrap:wrap}
+.litem .btn.big{height:48px;padding:0 20px;font-size:16px;font-weight:700}
+.lgroup:nth-of-type(5n+1) .lic{background:#FFF8DD}.lgroup:nth-of-type(5n+2) .lic{background:#EDFAEC}.lgroup:nth-of-type(5n+3) .lic{background:#FFF1E6}.lgroup:nth-of-type(5n+4) .lic{background:#F3EEFF}
+.lup{background:#F2F8FF;border:2px dashed #9CC3F5}
+.lpick{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--ink2)}
 @media (min-width:761px){.hgrid:has(>:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:760px){
  body.inapp{padding-bottom:84px}
+ body.inapp .toast{bottom:96px}
  .topbar .tabs{position:fixed;left:0;right:0;bottom:0;z-index:15;background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.06);padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:2px;justify-content:flex-start}
  .topbar .tab{flex:1 0 66px;flex-direction:column;height:60px;gap:2px;padding:4px 6px;font-size:12px;border-radius:14px;white-space:nowrap}
  .sgrid{grid-template-columns:1fr}
@@ -349,6 +363,10 @@ const LocalStore = {
   async approve() { throw new Error('테스트 모드에서는 쓸 수 없어요.'); },
   async proofUrl() { throw new Error('테스트 모드에서는 쓸 수 없어요.'); },
   async resetAll() { const d = this.data(); for (const f of d.files) await idb.del(f.id); LS.del(this.key); this.urls = {}; },
+  async libList() { return (this.data().lib || []).slice(); },
+  async libAdd(user, meta, file) { const d = this.data(); const id = uid(); await idb.put('lib:' + id, file); (d.lib = d.lib || []).push({ id, ...meta, fileName: file.name, size: file.size, mime: file.type, uploader: user.uid || user.id, uploaderName: user.name, createdAt: Date.now() }); this.save(d); },
+  async libDel(id) { const d = this.data(); d.lib = (d.lib || []).filter(x => x.id !== id); this.save(d); await idb.del('lib:' + id); },
+  async libUrl(x) { const b = await idb.get('lib:' + x.id); return b ? URL.createObjectURL(b) : ''; },
   watch(cb) { const h = e => { if (e.key === this.key) cb(); }; window.addEventListener('storage', h); S.liveOn = true; return () => { S.liveOn = false; window.removeEventListener('storage', h); }; },
 };
 
@@ -412,6 +430,17 @@ const SupaStore = {
     const need = files.filter(f => f.path && !(this.urls[f.id]?.exp > Date.now())); if (!need.length) return;
     for (let i = 0; i < need.length; i += 100) { const part = need.slice(i, i + 100); const { data } = await this.client().storage.from(CONFIG.BUCKET).createSignedUrls(part.map(f => f.path), 3600); (data || []).forEach((d, k) => { if (d?.signedUrl) this.urls[part[k].id] = { u: d.signedUrl, exp: Date.now() + 50 * 60000 }; }); }
   },
+  libRow(r) { return { id: r.id, school: r.school_code, subject: r.subject, title: r.title, desc: r.description || '', fileName: r.file_name, path: r.storage_path, size: r.size, mime: r.mime, uploader: r.uploader, uploaderName: r.uploader_name, createdAt: Date.parse(r.created_at) }; },
+  async libList() { const { data, error } = await this.client().from('photo_library').select('*').order('created_at', { ascending: false }); if (error) throw error; return data.map(r => this.libRow(r)); },
+  async libAdd(user, meta, file) {
+    const id = crypto.randomUUID(), ext = (file.name.match(/\.([A-Za-z0-9]{1,8})$/) || [])[1] || 'bin', path = `${user.uid}/${id}.${ext.toLowerCase()}`;
+    const up = await this.client().storage.from('library').upload(path, file, { contentType: file.type || 'application/octet-stream' });
+    if (up.error) throw new Error(/size|large|exceed/i.test(up.error.message) ? '파일이 너무 커요. 20MB까지 올릴 수 있어요.' : '파일을 올리지 못했어요: ' + up.error.message);
+    const { error } = await this.client().from('photo_library').insert({ id, school_code: user.role === 'master' ? null : user.school, school_name: user.role === 'master' ? null : user.schoolName, subject: meta.subject, title: meta.title, description: meta.desc || null, file_name: file.name, storage_path: path, size: file.size, mime: file.type || null, uploader: user.uid, uploader_name: user.name });
+    if (error) { await this.client().storage.from('library').remove([path]); throw new Error('자료를 등록하지 못했어요: ' + error.message); }
+  },
+  async libDel(id) { const x = (S.lib || []).find(v => v.id === id); const { error } = await this.client().from('photo_library').delete().eq('id', id); if (error) throw error; if (x) await this.client().storage.from('library').remove([x.path]); },
+  async libUrl(x) { const { data, error } = await this.client().storage.from('library').createSignedUrl(x.path, 600, { download: x.fileName }); if (error) throw new Error('내려받기 주소를 만들지 못했어요.'); return data.signedUrl; },
   watch(cb) { // 새 사진이 올라오면 바로 알려 줌 (Supabase Realtime). 설정이 꺼져 있으면 아무 일도 안 일어나고 주기적 새로 고침이 대신함
     try { const ch = this.client().channel('board-' + uid()).on('postgres_changes', { event: '*', schema: 'public', table: 'photo_files' }, () => cb()).subscribe(st => { const on = st === 'SUBSCRIBED'; if (on !== !!S.liveOn) { S.liveOn = on; boardRefresh(); } }); return () => { S.liveOn = false; this.client().removeChannel(ch); }; } catch { return () => { }; }
   },
@@ -539,12 +568,13 @@ const statusChip = f => f.status === 'published' ? '<span class="chip pub">공�
 const typeLabel = f => f.type === 'worksheet' ? `${TYPES.worksheet}${lessonOf(f) ? ' ' + lessonOf(f).no + '차시' : ''}` : TYPES[f.type] || '';
 const opts = (arr, cur) => arr.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(l)}</option>`).join('');
 
-async function reload() { S.files = await Store.listFiles(S.user); S.lessons = await Store.lessons(); render(); }
+async function reload() { S.files = await Store.listFiles(S.user); S.lessons = await Store.lessons(); try { S.lib = await Store.libList(); } catch (e) { console.warn('자료실', e); S.lib = S.lib || []; } render(); }
 
 // 홈 화면 카드: 새 기능을 넣을 때는 여기에 한 줄만 추가하고 roles로 누구에게 보일지 정합니다.
 const HOME_CARDS = [
   { tab: 'files', icon: '📷', title: '사진 올리기 · 내 파일', short: '내 파일', desc: '활동지, 프린트 풀이, 만든 교구 사진을 올리고 정리해요.', roles: ['student'], badge: () => { const n = S.files.filter(f => f.status === 'published').length; return n ? `공개된 결과물 ${n}개` : ''; } },
   { tab: 'board', icon: '🖼️', title: '활동 보드', desc: '교과별로 올라온 사진을 한눈에 봐요. 새 사진이 올라오면 바로 떠요.', roles: ['student', 'teacher', 'master'] },
+  { tab: 'library', icon: '📂', title: '자료실', desc: '선생님이 올린 교과별 학습 자료를 내려받아요.', roles: ['student', 'teacher', 'master'], badge: () => { const d = Date.now() - 7 * 864e5, n = (S.lib || []).filter(x => x.createdAt > d && x.uploader !== S.user.uid).length; return n ? `새 자료 ${n}개` : ''; } },
   { tab: 'list', icon: '🗂️', title: '학생 파일', desc: '우리 교과 학생들이 올린 사진을 보고 내려받아요. Claude로 보내기도 여기서 해요.', roles: ['teacher'], badge: () => { const n = S.files.length; return n ? `자료 ${n}개` : ''; } },
   { tab: 'approve', icon: '✅', title: '학생 가입 승인', short: '가입 승인', desc: '우리 학교 학생의 가입 신청을 승인하거나 거절해요.', roles: ['teacher'], badge: () => { const n = S.users.filter(u => u.status === 'pending' && u.role === 'student').length; return n ? `승인 대기 ${n}명` : ''; } },
   { tab: 'sheet', icon: '✏️', title: '프린트 풀이', desc: '차시 프린트 문항을 눌러 크게 보고, 풀이와 피드백을 확인해요.', roles: ['student', 'teacher'] },
@@ -566,6 +596,39 @@ function homePage() {
    ${notes ? `<div class="notes">${notes}</div>` : ''}
    <div class="hgrid">${cards.map((c, i) => `<button class="hcard c${i % 6}" data-act="tab" data-v="${c.tab}"><span class="hicon" aria-hidden="true">${c.icon}</span><span class="htxt"><b>${esc(c.title)}</b><span class="muted">${esc(c.desc)}</span>${c.badge && c.badge() ? `<span><span class="chip">${esc(c.badge())}</span></span>` : ''}</span></button>`).join('')}</div>
   </section>`;
+}
+
+/* ---------- 자료실: 선생님이 교과별 자료를 올리고 학생이 내려받음 ---------- */
+const fileIcon = n => { const e = (String(n).match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase(); return { pdf: '📕', hwp: '📘', hwpx: '📘', doc: '📘', docx: '📘', ppt: '📙', pptx: '📙', xls: '📗', xlsx: '📗', csv: '📗', zip: '🗜️', mp4: '🎬', mov: '🎬', mp3: '🎵', jpg: '🖼️', jpeg: '🖼️', png: '🖼️', gif: '🖼️', ggb: '📐' }[e] || '📄'; };
+const fileSize = b => !b ? '' : b < 1024 * 1024 ? Math.max(1, Math.round(b / 1024)) + 'KB' : (b / 1024 / 1024).toFixed(1) + 'MB';
+function libraryPage() {
+  const role = S.user.role, all = S.lib || [], q = (S.filt.lQ || '').trim();
+  const subj = S.filt.lSubj ?? (role === 'teacher' ? S.user.subject : '');
+  const subjects = [...new Set([...CONFIG.SUBJECTS, ...all.map(x => x.subject)])];
+  const items = all.filter(x => (!subj || x.subject === subj) && (!q || (x.title + ' ' + x.desc + ' ' + x.fileName).includes(q)));
+  const pill = (v, label) => `<button class="pill${v === subj ? ' on' : ''}" data-act="lSubj" data-v="${esc(v)}" aria-pressed="${v === subj}">${esc(label)}${v ? ` <span style="opacity:.7">${all.filter(x => x.subject === v).length}</span>` : ''}</button>`;
+  const canUp = role === 'teacher' || role === 'master';
+  const pend = S.libFiles || [];
+  const upSubj = role === 'teacher' ? S.user.subject : (S.filt.lUpSubj || subj || CONFIG.SUBJECTS[0]);
+  const up = !canUp ? '' : `<form class="card lup noprint" data-submit="libUp"><b style="font-size:17px">📤 자료 올리기</b>
+    ${role === 'teacher' ? `<div class="muted">${esc(S.user.schoolName || '우리 학교')} 학생들이 <b>${esc(upSubj)}</b> 자료실에서 내려받을 수 있어요.</div>` : `<div class="field">교과<div class="pills">${CONFIG.SUBJECTS.map(x => `<button type="button" class="pill${x === upSubj ? ' on' : ''}" data-act="lUpSubj" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div><span class="muted">마스터가 올린 자료는 모든 학교 학생에게 보여요.</span></div>`}
+    ${role === 'teacher' && !S.user.school && CONFIG.MODE === 'supabase' ? '<div class="vbox" style="color:var(--red)">계정에 학교가 없어서 자료를 올릴 수 없어요. 마스터에게 학교 등록을 요청해 주세요.</div>' : ''}
+    <label class="btn filebtn" style="height:46px">파일 고르기 (여러 개 가능, 한 파일 20MB까지)<input type="file" multiple class="hidden" data-change="libPick"></label>
+    ${pend.length ? `<div class="lpick">${pend.map(f => `<span>${fileIcon(f.name)} ${esc(f.name)} <span class="muted">${fileSize(f.size)}</span></span>`).join('')}</div>` : ''}
+    <label class="field">제목 <span class="muted" style="font-weight:400">(비우면 파일 이름으로 들어가요${pend.length > 1 ? '. 여러 개면 제목 뒤에 번호가 붙어요' : ''})</span><input name="title" maxlength="80" value="${esc(S.filt.lTitle || '')}"></label>
+    <label class="field">설명 (선택)<textarea name="desc" maxlength="500" placeholder="예: 3단원 복습 활동지예요. 인쇄해서 풀어 오세요.">${esc(S.filt.lDesc || '')}</textarea></label>
+    <div class="actions"><button class="btn primary" ${pend.length ? '' : 'disabled'}>올리기${pend.length ? ` (${pend.length}개)` : ''}</button>${pend.length ? '<button type="button" class="btn" data-act="libClear">취소</button>' : ''}</div></form>`;
+  const mine = x => role === 'master' || x.uploader === S.user.uid || x.uploader === S.user.id;
+  const row = x => `<div class="litem"><span class="lic" aria-hidden="true">${fileIcon(x.fileName)}</span><span class="ltx"><b>${esc(x.title)}</b>${x.desc ? `<p>${esc(x.desc)}</p>` : ''}<span class="muted">${esc(x.uploaderName || '')}${/선생님$|마스터/.test(x.uploaderName || '') ? '' : ' 선생님'} · ${fmtDate(x.createdAt)} · ${esc(x.fileName)}${x.size ? ' · ' + fileSize(x.size) : ''}${role === 'master' ? ' · ' + esc(x.school ? (S.users.find(u => u.school === x.school)?.schoolName || x.school) : '모든 학교') : ''}</span></span>
+    <span class="lact"><button class="btn primary big" data-act="libGet" data-id="${x.id}">⬇️ 내려받기</button>${mine(x) ? `<button class="btn danger" data-act="libDel" data-id="${x.id}">삭제</button>` : ''}</span></div>`;
+  const groups = subj ? [[subj, items]] : subjects.map(v => [v, items.filter(x => x.subject === v)]).filter(g => g[1].length);
+  const list = items.length ? groups.map(([g, arr]) => `<section class="lgroup"><h2>📁 ${esc(g)} <span class="muted" style="font-size:14px">${arr.length}개</span></h2>${arr.map(row).join('')}</section>`).join('')
+    : `<div class="card"><div class="empty">${q ? '찾는 자료가 없어요.' : subj ? `${esc(subj)} 자료실에 아직 자료가 없어요.` : '아직 올라온 자료가 없어요.'}${canUp && !q ? '<br>위의 "자료 올리기"로 첫 자료를 올려 보세요.' : ''}</div></div>`;
+  return `<section class="lib">
+   <div class="hello"><div class="muted" style="font-size:14px">${role === 'student' ? '선생님이 올린 자료를 내려받아요' : '교과별 학습 자료'}</div><h1 style="margin:2px 0 0">📂 자료실</h1></div>
+   <div class="card"><div class="field">교과<div class="pills">${pill('', '전체')}${subjects.map(v => pill(v, v)).join('')}</div></div>
+   <label class="field">자료 찾기<input data-change="filt" data-k="lQ" value="${esc(q)}" placeholder="제목이나 설명으로 찾기" enterkeyhint="search"></label></div>
+   ${up}${list}</section>`;
 }
 
 /* ---------- 사이트 현황 (마스터) ---------- */
@@ -609,7 +672,7 @@ function render() {
   const tabs = [['home', '홈', '🏠'], ...HOME_CARDS.filter(c => c.roles.includes(S.user.role)).map(c => [c.tab, c.short || c.title, c.icon])];
   if (!tabs.some(t => t[0] === S.tab)) S.tab = tabs[0][0];
   const who = S.user.role === 'student' ? userName(S.user.id) : S.user.role === 'teacher' ? `${S.user.name} (${S.user.subject})` : '마스터';
-  const body = { home: homePage, board: boardPage, approve: approvePage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage }[S.tab]();
+  const body = { home: homePage, board: boardPage, library: libraryPage, approve: approvePage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage }[S.tab]();
   app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로"><span class="logo" aria-hidden="true">📒</span>학교 활동 모음집</button><nav class="tabs" aria-label="메뉴">${tabs.map(([k, l, ic]) => `<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}"><span class="ti" aria-hidden="true">${ic}</span><span>${l}</span></button>`).join('')}</nav><div class="who"><span>${esc(who)}</span><button class="btn sm" data-act="myPw">비밀번호 변경</button><button class="btn sm" data-act="logout">로그아웃</button></div></header><div class="wrap">${S.myPw ? myPwView() : ''}${body}</div>`;
   hydrate(); boardLive();
 }
@@ -1093,6 +1156,11 @@ async function download(f) { const url = await Store.url(f); const a = document.
 // 확인 창이 막힌 곳에서도 되도록: 한 번 더 누르면 실행
 function armed(el, msg) { if (el.dataset.armed) return true; const old = el.textContent; el.dataset.armed = '1'; el.textContent = msg; setTimeout(() => { if (el.isConnected) { delete el.dataset.armed; el.textContent = old; } }, 4000); return false; }
 const ACT = {
+  lSubj: el => { S.filt.lSubj = el.dataset.v; render(); },
+  lUpSubj: el => { const f = el.closest('form'); S.filt.lTitle = f.title.value; S.filt.lDesc = f.desc.value; S.filt.lUpSubj = el.dataset.v; render(); },
+  libClear: () => { S.libFiles = []; S.filt.lTitle = S.filt.lDesc = ''; render(); },
+  libGet: async el => { const x = (S.lib || []).find(v => v.id === el.dataset.id); if (!x) return; el.disabled = true; try { const url = await Store.libUrl(x); const a = document.createElement('a'); a.href = url; a.download = x.fileName; document.body.appendChild(a); a.click(); a.remove(); toast('내려받기를 시작했어요.'); } catch (e) { toast(e.message); } finally { el.disabled = false; } },
+  libDel: async el => { if (!armed(el, '한 번 더 누르면 삭제')) return; try { await Store.libDel(el.dataset.id); S.lib = await Store.libList(); render(); toast('자료를 지웠어요.'); } catch (e) { toast('지우지 못했어요: ' + e.message); } },
   bSubj: el => { S.filt.bSubj = el.dataset.v; S.boardView = null; render(); },
   bType: el => { S.filt.bType = el.dataset.v; S.boardView = null; render(); },
   bOpen: el => { S.boardView = el.dataset.id; S.boardNew?.delete(el.dataset.id); render(); },
@@ -1192,6 +1260,16 @@ async function shrinkImage(f) {
 function joinRerender(form, fn) { keepAcc(form); const keep = ['pw', 'pw2', 'code'].map(n => [n, form[n]?.value || '']), chk = ['consent', 'age14'].map(n => [n, !!form[n]?.checked]); fn(); render(); const f = $('form[data-submit=join]'); if (!f) return; keep.forEach(([n, v]) => { if (f[n]) f[n].value = v; }); chk.forEach(([n, v]) => { if (f[n]) f[n].checked = v; }); }
 function keepAcc(form) { const d = Object.fromEntries(new FormData(form)); for (const k of ['grade', 'class_no', 'number', 'name', 'username', 'email', 'subject', 'schoolQ']) if (k in d) S.acc[k] = String(d[k]).trim(); return d; }
 const SUBMIT = {
+  libUp: async form => {
+    const fs = S.libFiles || []; if (!fs.length) return toast('먼저 파일을 골라 주세요.');
+    if (S.user.role === 'teacher' && !S.user.school && CONFIG.MODE === 'supabase') return toast('계정에 학교가 없어서 올릴 수 없어요.');
+    const subject = S.user.role === 'teacher' ? S.user.subject : (S.filt.lUpSubj || S.filt.lSubj || CONFIG.SUBJECTS[0]);
+    const t = form.title.value.trim(), desc = form.desc.value.trim(); const btn = form.querySelector('.btn.primary'); btn.disabled = true;
+    let ok = 0; const fail = [];
+    for (const [i, f] of fs.entries()) { btn.textContent = `올리는 중… ${i + 1} / ${fs.length}`; try { await Store.libAdd(S.user, { subject, title: t ? (fs.length > 1 ? `${t} (${i + 1})` : t) : f.name.replace(/\.[^.]+$/, ''), desc }, f); ok++; } catch (e) { console.error(e); fail.push(e.message); } }
+    S.libFiles = []; S.filt.lTitle = S.filt.lDesc = ''; S.filt.lSubj = subject; S.lib = await Store.libList(); render();
+    toast(fail.length ? `${ok}개 올림, ${fail.length}개 실패: ${fail[0]}` : `✅ ${subject} 자료실에 ${ok}개를 올렸어요.`);
+  },
   join: async form => {
     const d = keepAcc(form), err = $('#loginErr', form); err.textContent = ''; const T = S.acc.role === 'teacher';
     const miss = !S.acc.school ? '학교' : (!T && !d.grade) ? '학년' : (!T && !d.class_no) ? '반' : (!T && !d.number) ? '번호' : !d.name.trim() ? '이름' : (T && !d.subject) ? '과목' : !d.email.trim() ? '이메일' : !d.code ? '인증번호' : !d.username.trim() ? '아이디' : '';
@@ -1250,6 +1328,7 @@ const SUBMIT = {
   saveLesson: async form => { const d = Object.fromEntries(new FormData(form)); const problems = d.problems.split('\n').map(s => s.trim()).filter(Boolean).map(s => { const [q, ...a] = s.split('|'); return { q: q.trim(), answer: a.join('|').trim() }; }); await Store.saveLesson({ ...S.editLesson, subject: d.subject, no: +d.no, unit: d.unit, title: d.title, problems }); S.editLesson = null; await reload(); toast('차시를 저장했어요.'); },
 };
 const CHANGE = {
+  libPick: el => { const f = el.closest('form'); S.filt.lTitle = f.title.value; S.filt.lDesc = f.desc.value; const fs = [...el.files]; el.value = ''; const big = fs.filter(x => x.size > 20 * 1024 * 1024); S.libFiles = fs.filter(x => x.size <= 20 * 1024 * 1024); if (big.length) toast(`20MB가 넘는 파일 ${big.length}개는 뺐어요.`); render(); },
   verifyPick: el => joinRerender(el.form, () => { S.acc.verify = el.value; }),
   proofPick: el => { const f = el.files[0]; if (!f) return; if (f.size > 5 * 1024 * 1024) { el.value = ''; return toast('5MB 이하 파일만 올릴 수 있어요. 사진으로 찍어 올려도 돼요.'); } if (!/^image\/|^application\/pdf$/.test(f.type)) { el.value = ''; return toast('사진이나 PDF 파일만 올릴 수 있어요.'); } const form = el.form; shrinkImage(f).then(g => joinRerender(form, () => { S.acc.proof = g; S.acc.proofName = f.name; })); },
   filt: el => { S.filt[el.dataset.k] = el.value; if (el.dataset.k === 'sGrade') delete S.filt.sCls; if (el.dataset.k[0] === 's' && el.dataset.k !== 'sCls' || el.dataset.k === 'sCls') { if (S.user.role !== 'student') S.q = 0; } render(); },

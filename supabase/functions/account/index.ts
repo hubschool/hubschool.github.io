@@ -78,6 +78,18 @@ async function checkCode(email: string, purpose: string, code: unknown) {
 
 /* ---------- 학교 검색 (나이스 학교기본정보) ---------- */
 // NEIS_API_KEY Secret이 있으면 넣고, 없으면 나이스 샘플 모드(한 번에 5개까지)로 찾습니다.
+/* ---------- 아이디 중복 확인 ---------- */
+// 로그인 주소가 아이디@도메인이라 대소문자는 같은 아이디로 봄 (ilike, _ 는 글자 그대로)
+async function idTaken(username: string) {
+  const { data } = await db.from("photo_members").select("user_id").ilike("username", username.replace(/_/g, "\\_")).limit(1);
+  return !!data?.length;
+}
+async function checkId(b: Record<string, any>) {
+  const username = String(b.username ?? "").trim();
+  if (!/^[A-Za-z0-9_]{4,20}$/.test(username)) fail("아이디는 영문, 숫자, _ 로 4~20자여야 해요.");
+  return { ok: true, available: !(await idTaken(username)) };
+}
+
 async function schools(b: Record<string, any>) {
   const q = String(b.q ?? "").trim();
   if (q.length < 2 || q.length > 30) fail("학교 이름을 두 글자 이상 넣어 주세요.");
@@ -132,8 +144,7 @@ async function signup(b: Record<string, any>) {
   if (b.consent !== true) fail("개인정보 수집·이용에 동의해야 가입할 수 있어요.");
   if (role === "student" && b.age14 !== true) fail("만 14세 미만은 보호자 동의가 필요해요. 담당 선생님께 문의해 주세요.");
   const email = emailOf(b.email);
-  const { data: taken } = await db.from("photo_members").select("user_id").eq("username", username).maybeSingle();
-  if (taken) fail("이미 쓰고 있는 아이디예요.");
+  if (await idTaken(username)) fail("이미 쓰고 있는 아이디예요.");
   await checkCode(email, "signup", b.code);
 
   const { data, error } = await db.auth.admin.createUser({ email: `${username}@${DOMAIN}`, password: String(b.password), email_confirm: true, user_metadata: { username, name } });
@@ -182,7 +193,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     const b = await req.json();
-    const fn = ({ code: sendCode, signup, findId, reset: resetPw, schools } as Record<string, (b: any) => Promise<unknown>>)[b.action];
+    const fn = ({ code: sendCode, signup, findId, reset: resetPw, schools, checkId } as Record<string, (b: any) => Promise<unknown>>)[b.action];
     if (!fn) return reply({ error: "알 수 없는 요청이에요." });
     return reply(await fn(b));
   } catch (e) {

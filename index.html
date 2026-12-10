@@ -243,6 +243,38 @@ body{background:var(--bg)}
  .login::before,.login::after{font-size:30px}
  .bar{grid-template-columns:80px 1fr 36px}
 }
+/* 사진 위에 그리기 편집기 */
+body.pe-open{overflow:hidden}
+body.pe-open .toast{z-index:60}
+.pe{position:fixed;inset:0;z-index:50;background:#2b2f36;display:flex;flex-direction:column}
+.pebar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;background:#fff;border-bottom:1px solid #dfe3ea}
+.pegrp{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.pebtn{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:52px;min-height:48px;padding:2px 6px;border:2px solid transparent;border-radius:12px;background:#f2f4f8;font-size:20px;line-height:1.1;cursor:pointer;color:inherit}
+.pebtn span{font-size:11px;font-weight:600}
+.pebtn.on{border-color:#4a66c5;background:#e8eeff}
+.pebtn:disabled{opacity:.4;cursor:default}
+.pecol{width:34px;height:34px;border-radius:50%;border:2px solid #c9ced8;cursor:pointer;padding:0;position:relative;display:inline-flex;align-items:center;justify-content:center;font-size:16px;background:#fff}
+.pecol.on{outline:3px solid #4a66c5;outline-offset:2px}
+.pepick input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.pesize{gap:6px;font-size:13px;font-weight:600}
+.pesize input{width:110px}
+.pedot{display:inline-block;border-radius:50%;border:1px solid #888;flex:none}
+.peend{margin-left:auto;gap:8px}
+.pestage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:4px}
+.pebox{position:relative;box-shadow:0 4px 18px rgba(0,0,0,.4);background:#fff}
+.pebox canvas{position:absolute;inset:0;width:100%;height:100%}
+.peink{touch-action:none;-webkit-user-select:none;user-select:none}
+.petext{position:absolute;z-index:2;margin:0;padding:0;border:none;outline:2px dashed #4a66c5;background:rgba(255,255,255,.75);font-weight:700;line-height:1.25;font-family:"Noto Sans KR","Malgun Gothic",sans-serif;resize:none;min-width:8em;overflow:hidden}
+.pehint{color:#cfd5df;font-size:12px;text-align:center;padding:4px 8px 8px}
+.peask{position:absolute;inset:0;z-index:3;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px}
+.peask .card{max-width:420px;display:flex;flex-direction:column;gap:12px}
+@media (max-width:760px){
+ .pebar{gap:6px;padding:6px}
+ .pebtn{min-width:44px;min-height:44px;font-size:18px}
+ .pesize input{width:80px}
+ .peend{margin-left:0;width:100%;justify-content:flex-end}
+ .pehint{display:none}
+}
 </style>
 </head>
 <body>
@@ -873,7 +905,7 @@ function studentFiles() {
       ? (f.type === 'worksheet' ? `<div class="empty">문항별 풀이와 피드백이 공개됐어요.<br><br><button class="btn primary" data-act="goSheet" data-id="${f.id}">문항별로 보기</button></div>` : reportHTML(f.report))
       : '<div class="empty">선생님이 확인하고 공개하면 여기에 결과물이 나와요.</div>';
     left = `<div class="card"><div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center"><div><b style="font-size:17px;word-break:break-all">${esc(f.name)}</b><div class="muted">${esc(f.subject)} · ${esc(typeLabel(f))} · ${fmtDate(f.createdAt)}</div></div>
-    <div class="actions"><button class="btn" data-act="print" data-id="${f.id}">인쇄</button><button class="btn primary" data-act="download" data-id="${f.id}">다운로드</button></div></div>
+    <div class="actions">${typeof isDocFile === 'function' && isDocFile(f) ? '' : `<button class="btn" data-act="draw" data-id="${f.id}" title="사진 위에 펜으로 쓰거나 그려요">✏️ 그리기</button>`}<button class="btn" data-act="print" data-id="${f.id}">인쇄</button><button class="btn primary" data-act="download" data-id="${f.id}">다운로드</button></div></div>
     <div class="tabs" role="tablist"><button class="tab${S.sub === 'photo' ? ' on' : ''}" data-act="sub" data-v="photo">사진</button><button class="tab${S.sub === 'result' ? ' on' : ''}" data-act="sub" data-v="result">결과물</button></div>
     ${S.sub === 'photo' ? `<div class="viewer"><img data-file="${f.id}" alt="${esc(f.name)}"></div>` : result}</div>`;
   }
@@ -1155,7 +1187,168 @@ async function download(f) { const url = await Store.url(f); const a = document.
 
 // 확인 창이 막힌 곳에서도 되도록: 한 번 더 누르면 실행
 function armed(el, msg) { if (el.dataset.armed) return true; const old = el.textContent; el.dataset.armed = '1'; el.textContent = msg; setTimeout(() => { if (el.isConnected) { delete el.dataset.armed; el.textContent = old; } }, 4000); return false; }
+// ===== 사진 위에 그리기·필기 편집기 (학생 '내 파일') =====
+// 사진(아래 층)과 필기(위 층)를 따로 그려서, 지우개는 필기만 지움. 실행취소는 획 목록을 다시 그리는 방식.
+const PE = {
+  f: null, img: null, W: 0, H: 0, ink: null, view: null, strokes: [], redo: [], cur: null,
+  tool: 'pen', color: '#e53935', size: 6, dirty: false, ptrs: new Set(),
+  COLORS: ['#111111', '#e53935', '#1e63d6', '#13924a', '#f5c400', '#ffffff'],
+  async open(f) {
+    if (!f) return; toast('사진을 불러오는 중…');
+    try {
+      const b = await Store.blob(f); if (!b) throw new Error('no blob');
+      const bmp = await createImageBitmap(b, { imageOrientation: 'from-image' }).catch(() => createImageBitmap(b));
+      const k = Math.min(1, 4000 / Math.max(bmp.width, bmp.height)); // 너무 큰 사진은 긴 변 4000px로
+      this.f = f; this.img = bmp; this.W = Math.round(bmp.width * k); this.H = Math.round(bmp.height * k); this.srcType = b.type;
+    } catch (e) { console.error(e); return toast('사진을 열지 못했어요. 잠시 뒤 다시 해 주세요.'); }
+    this.strokes = []; this.redo = []; this.cur = null; this.dirty = false; this.ptrs.clear();
+    const fz = this.W / 900 * 1.0; this.size = Math.max(3, Math.round(6 * Math.max(1, fz)));
+    const d = document.createElement('div'); d.className = 'pe'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', '사진에 그리기');
+    d.innerHTML = `<div class="pebar">
+      <div class="pegrp" role="group" aria-label="도구">
+        <button type="button" class="pebtn" data-pe="tool" data-v="pen" title="펜">✏️<span>펜</span></button>
+        <button type="button" class="pebtn" data-pe="tool" data-v="hl" title="형광펜">🖍️<span>형광펜</span></button>
+        <button type="button" class="pebtn" data-pe="tool" data-v="eraser" title="지우개 (내가 그린 것만 지워요)">🧽<span>지우개</span></button>
+        <button type="button" class="pebtn" data-pe="tool" data-v="text" title="글자 넣기">🔤<span>글자</span></button>
+      </div>
+      <div class="pegrp pecolors" role="group" aria-label="색">${this.COLORS.map(c => `<button type="button" class="pecol" data-pe="color" data-v="${c}" style="background:${c}" aria-label="색 ${c}"></button>`).join('')}<label class="pecol pepick" title="다른 색" aria-label="다른 색 고르기">🎨<input type="color" data-pe-in="color" value="#7b1fa2"></label></div>
+      <label class="pegrp pesize" title="굵기">굵기<input type="range" min="1" max="60" data-pe-in="size"><span class="pedot" aria-hidden="true"></span></label>
+      <div class="pegrp">
+        <button type="button" class="pebtn" data-pe="undo" title="실행취소 (Ctrl+Z)">↩️<span>취소</span></button>
+        <button type="button" class="pebtn" data-pe="redo" title="다시 실행 (Ctrl+Y)">↪️<span>다시</span></button>
+        <button type="button" class="pebtn" data-pe="clear" title="그린 것 모두 지우기">🗑️<span>모두 지움</span></button>
+      </div>
+      <div class="pegrp peend"><button type="button" class="btn" data-pe="close">닫기</button><button type="button" class="btn primary" data-pe="save">저장</button></div>
+    </div>
+    <div class="pestage"><div class="pebox"><canvas class="pebase"></canvas><canvas class="peink"></canvas></div></div>
+    <div class="pehint muted">손가락·마우스·전자펜으로 그려요. 지우개는 내가 그린 것만 지우고 원래 사진은 지우지 않아요.</div>`;
+    document.body.appendChild(d); document.body.classList.add('pe-open'); this.el = d;
+    const base = d.querySelector('.pebase'), ink = d.querySelector('.peink');
+    for (const c of [base, ink]) { c.width = this.W; c.height = this.H; }
+    base.getContext('2d').drawImage(this.img, 0, 0, this.W, this.H);
+    this.ink = ink; this.ctx = ink.getContext('2d');
+    this.box = d.querySelector('.pebox'); this.fit(); this.ui(); $('#toast').classList.add('hidden');
+    d.addEventListener('click', e => { const b = e.target.closest('[data-pe]'); if (b) this.act(b.dataset.pe, b.dataset.v); });
+    d.addEventListener('input', e => { const t = e.target.dataset.peIn; if (t === 'size') { this.size = +e.target.value; this.ui(); } if (t === 'color') { this.color = e.target.value; if (this.tool === 'eraser') this.tool = 'pen'; this.ui(); } });
+    ink.addEventListener('click', e => { if (this.tool === 'text' && Date.now() - (this._tc || 0) > 400) this.textAt(e); });
+    ink.addEventListener('pointerdown', e => this.down(e)); ink.addEventListener('pointermove', e => this.move(e));
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => ink.addEventListener(t, e => this.up(e)));
+    this._rs = () => this.fit(); window.addEventListener('resize', this._rs);
+    this._kd = e => { if (!this.el || e.target.closest?.('.petext')) return; const q = this.el.querySelector('.peask'); if (q) { if (e.key === 'Escape') q.remove(); return; } if (e.key === 'Escape') this.act('close'); else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); this.act(e.shiftKey ? 'redo' : 'undo'); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); this.act('redo'); } };
+    document.addEventListener('keydown', this._kd);
+    this._bu = e => { if (this.dirty) { e.preventDefault(); e.returnValue = ''; } }; window.addEventListener('beforeunload', this._bu);
+  },
+  fit() { // 화면에 맞게 보이는 크기만 바꿈 (실제 그림 크기는 그대로)
+    const st = this.el.querySelector('.pestage'), r = st.getBoundingClientRect();
+    const k = Math.min((r.width - 8) / this.W, (r.height - 8) / this.H, 2);
+    this.box.style.width = Math.max(50, Math.floor(this.W * k)) + 'px'; this.box.style.height = Math.max(50, Math.floor(this.H * k)) + 'px';
+  },
+  scale() { return this.W / this.ink.getBoundingClientRect().width; },
+  ui() {
+    const e = this.el; if (!e) return;
+    e.querySelectorAll('[data-pe=tool]').forEach(b => b.classList.toggle('on', b.dataset.v === this.tool));
+    e.querySelectorAll('[data-pe=color]').forEach(b => b.classList.toggle('on', b.dataset.v === this.color && this.tool !== 'eraser'));
+    e.querySelector('[data-pe-in=size]').value = this.size;
+    const dot = e.querySelector('.pedot'), px = Math.max(3, Math.min(30, this.size / this.scale())); dot.style.width = dot.style.height = px + 'px'; dot.style.background = this.tool === 'eraser' ? '#fff' : this.color;
+    e.querySelector('[data-pe=undo]').disabled = !this.strokes.length; e.querySelector('[data-pe=redo]').disabled = !this.redo.length; e.querySelector('[data-pe=clear]').disabled = !this.strokes.length;
+    this.ink.style.cursor = this.tool === 'text' ? 'text' : 'crosshair';
+  },
+  pt(e) { const r = this.ink.getBoundingClientRect(), k = this.W / r.width; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k, e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : 0.5]; },
+  down(e) {
+    if (e.button > 0 && e.pointerType === 'mouse') return;
+    this.ptrs.add(e.pointerId);
+    if (this.ptrs.size > 1) { if (this.cur) { this.cur = null; this.redraw(); } return; } // 두 손가락이면 그리기 취소
+    e.preventDefault();
+    if (this.tool === 'text') { this.ptrs.delete(e.pointerId); return; } // 글자는 손을 뗄 때(click) 칸을 엶
+    try { this.ink.setPointerCapture(e.pointerId); } catch { }
+    this.cur = { tool: this.tool, color: this.color, size: this.size, pen: e.pointerType === 'pen', pts: [this.pt(e)] };
+    this.drawStroke(this.ctx, this.cur);
+  },
+  move(e) {
+    if (!this.cur || !this.ptrs.has(e.pointerId)) return; e.preventDefault();
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const v of (evs.length ? evs : [e])) this.cur.pts.push(this.pt(v));
+    if (this.cur.tool === 'hl') this.redraw(); else this.drawStroke(this.ctx, this.cur, this.cur.pts.length - evs.length);
+  },
+  up(e) {
+    if (e.type === 'pointerleave' && e.pointerType !== 'mouse') return;
+    this.ptrs.delete(e.pointerId); if (!this.cur) return;
+    this.strokes.push(this.cur); this.cur = null; this.redo = []; this.dirty = true; this.redraw(); this.ui();
+  },
+  drawStroke(c, s, from = 0) {
+    const p = s.pts; if (!p.length) return;
+    c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+    if (s.tool === 'eraser') { c.globalCompositeOperation = 'destination-out'; c.strokeStyle = c.fillStyle = '#000'; }
+    else if (s.tool === 'hl') { c.globalAlpha = 0.35; c.strokeStyle = c.fillStyle = s.color; }
+    else { c.strokeStyle = c.fillStyle = s.color; }
+    const w = q => s.tool === 'hl' ? s.size * 3 : s.tool === 'eraser' ? s.size * 2.5 : (s.pen ? s.size * (0.4 + q * 1.2) : s.size);
+    if (s.tool === 'hl') { c.lineWidth = w(0.5); c.beginPath(); c.moveTo(p[0][0], p[0][1]); for (const q of p) c.lineTo(q[0], q[1]); if (p.length === 1) c.lineTo(p[0][0] + 0.1, p[0][1]); c.stroke(); }
+    else {
+      const st = Math.max(0, from);
+      if (p.length === 1) { c.beginPath(); c.arc(p[0][0], p[0][1], w(p[0][2]) / 2, 0, Math.PI * 2); c.fill(); }
+      for (let i = Math.max(1, st); i < p.length; i++) { c.lineWidth = w(p[i][2]); c.beginPath(); c.moveTo(p[i - 1][0], p[i - 1][1]); c.lineTo(p[i][0], p[i][1]); c.stroke(); }
+    }
+    c.restore();
+  },
+  drawText(c, s) { c.save(); c.fillStyle = s.color; c.textBaseline = 'top'; c.font = `bold ${s.fs}px "Noto Sans KR", "Malgun Gothic", sans-serif`; s.text.split('\n').forEach((l, i) => c.fillText(l, s.x, s.y + i * s.fs * 1.25)); c.restore(); },
+  redraw() { const c = this.ctx; c.clearRect(0, 0, this.W, this.H); for (const s of [...this.strokes, ...(this.cur ? [this.cur] : [])]) s.tool === 'text' ? this.drawText(c, s) : this.drawStroke(c, s); },
+  textAt(e) {
+    const old = this.el.querySelector('.petext'); if (old) { old.blur(); old.remove(); return; } // 열린 글자 칸이 있으면 먼저 넣기만 함
+    const [x, y] = this.pt(e), k = this.scale(), fs = Math.max(16, Math.round(this.size * 4));
+    const r = this.box.getBoundingClientRect();
+    const t = document.createElement('textarea'); t.className = 'petext'; t.rows = 1; t.placeholder = '글자를 쓰고 Enter';
+    Object.assign(t.style, { left: (x / k) + 'px', top: (y / k) + 'px', fontSize: Math.max(12, fs / k) + 'px', color: this.color, maxWidth: (r.width - x / k) + 'px' });
+    this.box.appendChild(t); t.focus();
+    const color = this.color; let done = false;
+    const commit = () => { if (done) return; done = true; this._tc = Date.now(); const v = t.value.trim(); t.remove(); if (!v) return; this.strokes.push({ tool: 'text', text: v, x, y, fs, color }); this.redo = []; this.dirty = true; this.redraw(); this.ui(); };
+    t.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); commit(); } else if (ev.key === 'Escape') { done = true; t.remove(); } });
+    t.addEventListener('blur', commit);
+  },
+  act(a, v) {
+    if (a === 'tool') { this.tool = v; this.ui(); }
+    else if (a === 'color') { this.color = v; if (this.tool === 'eraser') this.tool = 'pen'; this.ui(); }
+    else if (a === 'undo') { const s = this.strokes.pop(); if (s) { this.redo.push(s); this.dirty = true; this.redraw(); this.ui(); } }
+    else if (a === 'redo') { const s = this.redo.pop(); if (s) { this.strokes.push(s); this.dirty = true; this.redraw(); this.ui(); } }
+    else if (a === 'clear') { if (!this.strokes.length) return; this.redo = this.strokes.reverse(); this.strokes = []; this.dirty = true; this.redraw(); this.ui(); toast('그린 것을 모두 지웠어요. ↪️ 다시를 누르면 되살아나요.'); }
+    else if (a === 'close') { if (this.dirty && this.strokes.length) return this.ask('저장하지 않고 닫을까요?', '그린 내용이 사라져요.', [['저장 안 하고 닫기', 'danger', () => this.shut()], ['계속 그리기', '', null]]); this.shut(); }
+    else if (a === 'save') {
+      if (!this.strokes.length) return toast('아직 그린 것이 없어요.');
+      this.ask('⚠️ 원본 파일이 변경됩니다', '지금 그린 내용이 원래 사진에 합쳐져서 저장돼요. 저장한 뒤에는 원래 사진으로 되돌릴 수 없어요. 원래 사진을 남기고 싶으면 "새 파일로 저장"을 고르세요.',
+        [['원본에 덮어쓰기', 'primary', () => this.save(false)], ['새 파일로 저장', '', () => this.save(true)], ['취소', '', null]]);
+    }
+  },
+  ask(title, msg, btns) {
+    const m = document.createElement('div'); m.className = 'peask'; m.setAttribute('role', 'alertdialog'); m.setAttribute('aria-modal', 'true');
+    m.innerHTML = `<div class="card"><b style="font-size:18px">${esc(title)}</b><p style="margin:0">${esc(msg)}</p><div class="actions">${btns.map(([l, c], i) => `<button type="button" class="btn ${c}" data-i="${i}">${esc(l)}</button>`).join('')}</div></div>`;
+    m.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b && e.target !== m) return; m.remove(); const fn = b && btns[+b.dataset.i][2]; if (fn) fn(); });
+    this.el.appendChild(m); m.querySelector('.btn')?.focus();
+  },
+  async save(asNew) {
+    const btn = this.el.querySelector('[data-pe=save]'); btn.disabled = true; btn.textContent = '저장 중…';
+    try {
+      const out = document.createElement('canvas'); out.width = this.W; out.height = this.H; const c = out.getContext('2d');
+      c.drawImage(this.img, 0, 0, this.W, this.H); c.drawImage(this.ink, 0, 0);
+      const png = this.srcType === 'image/png' && this.W * this.H <= 2500000;
+      const blob = await new Promise(r => out.toBlob(r, png ? 'image/png' : 'image/jpeg', 0.92)); if (!blob) throw new Error('그림을 파일로 만들지 못했어요.');
+      const f = this.f, ext = png ? '.png' : '.jpg', stem = f.name.replace(/\.[^.]+$/, '');
+      if (asNew) {
+        const nf = await Store.addFile(S.user, { subject: f.subject, type: f.type, lessonId: f.lessonId || null, name: stem + ' (그림)' + ext }, blob);
+        S.sel = nf.id; S.fgOpen = { ...(S.fgOpen || {}), [f.type]: true };
+      } else {
+        await Store.replaceBlob(f.id, blob);
+        const nm = /\.(jpe?g|png)$/i.test(f.name) && !f.name.toLowerCase().endsWith(ext) && !(ext === '.jpg' && /\.jpeg$/i.test(f.name)) ? stem + ext : f.name;
+        if (nm !== f.name) await Store.updateFile(f.id, { name: nm });
+      }
+      this.dirty = false; this.shut(); await reload(); toast(asNew ? '새 파일로 저장했어요. 원래 사진은 그대로예요.' : '저장했어요. 원래 사진이 바뀌었어요.');
+    } catch (e) { console.error(e); btn.disabled = false; btn.textContent = '저장'; toast('저장하지 못했어요: ' + (e.message || '인터넷 연결을 확인해 주세요.')); }
+  },
+  shut() {
+    window.removeEventListener('resize', this._rs); document.removeEventListener('keydown', this._kd); window.removeEventListener('beforeunload', this._bu);
+    this.el?.remove(); this.el = null; document.body.classList.remove('pe-open'); this.img?.close?.(); this.img = null; this.strokes = []; this.redo = [];
+  },
+};
+
 const ACT = {
+  draw: el => { const f = byId(el.dataset.id); if (typeof isDocFile === 'function' && isDocFile(f)) return toast('그리기는 사진에만 할 수 있어요.'); PE.open(f); },
   lSubj: el => { S.filt.lSubj = el.dataset.v; render(); },
   lUpSubj: el => { const f = el.closest('form'); S.filt.lTitle = f.title.value; S.filt.lDesc = f.desc.value; S.filt.lUpSubj = el.dataset.v; render(); },
   libClear: () => { S.libFiles = []; S.filt.lTitle = S.filt.lDesc = ''; render(); },

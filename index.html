@@ -923,7 +923,7 @@ function verifyBox() {
   const v = S.acc.verify || '';
   const opt = (k, t) => `<label class="chk subj"><input type="radio" name="verify" value="${k}" data-change="verifyPick"${v === k ? ' checked' : ''}><span>${t}</span></label>`;
   return `<div class="field">교사 확인 방법<div class="subjpick" role="radiogroup">${opt('contact', '사이트 담당자에게 연락')}${opt('doc', '증빙서류 제출')}</div>
-   ${v === 'contact' ? `<div class="vbox muted">가입 신청 뒤 사이트 담당자에게 연락해 주세요. 확인되면 승인해 드려요.<br>담당자: <b>${esc(PRIVACY.owner())}</b> · 연락처: <b>${esc(PRIVACY.contact())}</b></div>` : ''}
+   ${v === 'contact' ? `<div class="vbox muted"><span>가입 신청 뒤 사이트 담당자에게 연락해 주세요. 확인되면 승인해 드려요.</span><span>담당자: <b>${esc(PRIVACY.owner())}</b> · 연락처: <b>${esc(PRIVACY.contact())}</b></span></div>` : ''}
    ${v === 'doc' ? `<div class="vbox"><span>재직증명서 올리기 <span class="muted">(사진 또는 PDF, 5MB 이하)</span></span><label class="btn sm filebtn">${S.acc.proofName ? '다른 파일 고르기' : '파일 고르기'}<input type="file" name="proof" accept="image/*,application/pdf" data-change="proofPick" hidden></label>
     ${S.acc.proofName ? `<span class="muted">올릴 파일: <b>${esc(S.acc.proofName)}</b></span>` : ''}<span class="muted">재직증명서는 마스터만 볼 수 있고, 승인하거나 거절하면 바로 지워져요.</span></div>` : ''}</div>`;
 }

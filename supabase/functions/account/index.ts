@@ -5,6 +5,7 @@
 //   BREVO_API_KEY : Brevo(무료 이메일 발송)에서 만든 API 키
 //   MAIL_FROM     : Brevo에서 인증한 보내는 이메일 주소
 //   MAIL_FROM_NAME: 보내는 사람 이름 (선택, 기본 "수학 활동 사진함")
+//   NEIS_API_KEY  : 나이스 교육정보 개방 포털 인증키 (선택. 없으면 학교 검색 결과가 5개까지만)
 //   EMAIL_TEST_MODE: '1' 이면 메일을 보내지 않고 화면에 인증번호를 보여 줌 (시험용, 운영에서는 지우기)
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -75,16 +76,48 @@ async function checkCode(email: string, purpose: string, code: unknown) {
   await db.from("photo_codes").delete().eq("email", email).eq("purpose", purpose);
 }
 
+/* ---------- 학교 검색 (나이스 학교기본정보) ---------- */
+// NEIS_API_KEY Secret이 있으면 넣고, 없으면 나이스 샘플 모드(한 번에 5개까지)로 찾습니다.
+async function schools(b: Record<string, any>) {
+  const q = String(b.q ?? "").trim();
+  if (q.length < 2 || q.length > 30) fail("학교 이름을 두 글자 이상 넣어 주세요.");
+  const u = new URL("https://open.neis.go.kr/hub/schoolInfo");
+  u.searchParams.set("Type", "json"); u.searchParams.set("pIndex", "1");
+  u.searchParams.set("pSize", env("NEIS_API_KEY") ? "30" : "5");
+  u.searchParams.set("SCHUL_NM", q);
+  if (env("NEIS_API_KEY")) u.searchParams.set("KEY", env("NEIS_API_KEY"));
+  const r = await fetch(u);
+  if (!r.ok) fail("학교를 찾지 못했어요. 잠시 뒤 다시 해 주세요.");
+  const j = await r.json();
+  const rows = j?.schoolInfo?.[1]?.row ?? [];
+  return { ok: true, schools: rows.map((x: any) => ({ code: x.SD_SCHUL_CODE, office: x.ATPT_OFCDC_SC_CODE, name: x.SCHUL_NM, kind: x.SCHUL_KND_SC_NM, region: x.LCTN_SC_NM, addr: x.ORG_RDNMA })) };
+}
+async function schoolOf(b: Record<string, any>) {
+  const code = String(b.school_code ?? "").trim(), name = String(b.school_name ?? "").trim();
+  if (!/^\d{7}$/.test(code) || !name || name.length > 40) fail("학교를 검색해서 골라 주세요.");
+  return { code, name };
+}
+
 /* ---------- 가입 ---------- */
+const SUBJECTS = ["국어", "수학", "영어", "과학", "사회"]; // index.html의 CONFIG.SUBJECTS와 같게
 async function signup(b: Record<string, any>) {
+  const role = b.role === "teacher" ? "teacher" : "student";
   const username = String(b.username ?? "").trim();
   if (!/^[A-Za-z0-9_]{4,20}$/.test(username)) fail("아이디는 영문, 숫자, _ 로 4~20자여야 해요.");
   const name = nameOf(b.name);
-  const grade = +b.grade, cls = +b.class_no, num = +b.number;
-  if (!(grade >= 1 && grade <= 6 && cls >= 1 && cls <= 30 && num >= 1 && num <= 60)) fail("학년, 반, 번호를 확인해 주세요.");
+  const school = await schoolOf(b);
+  const row: Record<string, unknown> = { username, role, name, status: "pending", school_code: school.code, school_name: school.name };
+  if (role === "student") {
+    const grade = +b.grade, cls = +b.class_no, num = +b.number;
+    if (!(grade >= 1 && grade <= 6 && cls >= 1 && cls <= 30 && num >= 1 && num <= 60)) fail("학년, 반, 번호를 확인해 주세요.");
+    Object.assign(row, { grade, class_no: cls, number: num });
+  } else {
+    if (!SUBJECTS.includes(String(b.subject))) fail("과목을 골라 주세요.");
+    row.subject = String(b.subject);
+  }
   if (String(b.password ?? "").length < 8) fail("비밀번호는 8자 이상이어야 해요.");
   if (b.consent !== true) fail("개인정보 수집·이용에 동의해야 가입할 수 있어요.");
-  if (b.age14 !== true) fail("만 14세 미만은 보호자 동의가 필요해요. 담당 선생님께 문의해 주세요.");
+  if (role === "student" && b.age14 !== true) fail("만 14세 미만은 보호자 동의가 필요해요. 담당 선생님께 문의해 주세요.");
   const email = emailOf(b.email);
   const { data: taken } = await db.from("photo_members").select("user_id").eq("username", username).maybeSingle();
   if (taken) fail("이미 쓰고 있는 아이디예요.");
@@ -93,8 +126,8 @@ async function signup(b: Record<string, any>) {
   const { data, error } = await db.auth.admin.createUser({ email: `${username}@${DOMAIN}`, password: String(b.password), email_confirm: true, user_metadata: { username, name } });
   if (error || !data.user) fail(/registered|exists/i.test(error?.message ?? "") ? "이미 쓰고 있는 아이디예요." : "계정을 만들지 못했어요.");
   const uid = data.user!.id;
-  const m = await db.from("photo_members").insert({ user_id: uid, username, role: "student", name, grade, class_no: cls, number: num, status: "pending" });
-  const c = m.error ? m : await db.from("photo_contacts").insert({ user_id: uid, email, consent_at: new Date().toISOString(), consent_version: CONSENT_VERSION, age14: true });
+  const m = await db.from("photo_members").insert({ user_id: uid, ...row });
+  const c = m.error ? m : await db.from("photo_contacts").insert({ user_id: uid, email, consent_at: new Date().toISOString(), consent_version: CONSENT_VERSION, age14: role === "teacher" ? true : b.age14 === true });
   if (m.error || c.error) { console.error(m.error ?? c.error); await db.auth.admin.deleteUser(uid); fail("계정을 만들지 못했어요. 다시 해 주세요."); }
   return { ok: true };
 }
@@ -130,7 +163,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     const b = await req.json();
-    const fn = ({ code: sendCode, signup, findId, reset: resetPw } as Record<string, (b: any) => Promise<unknown>>)[b.action];
+    const fn = ({ code: sendCode, signup, findId, reset: resetPw, schools } as Record<string, (b: any) => Promise<unknown>>)[b.action];
     if (!fn) return reply({ error: "알 수 없는 요청이에요." });
     return reply(await fn(b));
   } catch (e) {

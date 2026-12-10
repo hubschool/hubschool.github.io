@@ -145,6 +145,90 @@ body{overflow-wrap:break-word}
 .progress{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:25;background:#fff;border:2px solid var(--blue);border-radius:12px;padding:12px 18px;font-weight:700;color:var(--blue);box-shadow:0 4px 16px rgba(0,0,0,.12)}
 .who .btn{white-space:nowrap}
 @media (max-width:760px){.bgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.bcard .bcap{padding:8px}.pill{font-size:15px;padding:0 14px}.topbar{padding:10px 12px;gap:8px}.tabs{flex-wrap:nowrap;overflow-x:auto;width:100%;padding-bottom:2px;scrollbar-width:none}.tab{flex:none}.who{width:100%;font-size:13px;gap:6px}.who>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wrap{padding:12px}}
+
+/* ===== 새 디자인 (2026-12-10, Gemini 시안 반영): 밝은 파스텔, 둥근 큰 카드, 큰 글씨 ===== */
+:root{--bg:#F4F9FF;--line:#E3EAF3;--line2:#C9D5E4;--blue:#2466C2;--blue-bg:#EAF3FF;--sky:#DDEEFF;--yellow:#FFF6D6;--lime:#E9F9E6}
+body{background:var(--bg)}
+.topbar{box-shadow:0 2px 12px rgba(36,102,194,.06);border-bottom:1px solid var(--line);padding:10px 20px}
+.brand.linkbtn{display:inline-flex;align-items:center;gap:8px;font-size:18px}
+.logo{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:12px;background:#FFE58A;font-size:20px;box-shadow:inset 0 -2px 0 rgba(0,0,0,.06)}
+.tab{border:0;border-radius:99px;background:transparent;color:var(--ink2);height:40px;padding:0 14px;font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.tab:hover{background:#F1F6FD}
+.tab.on{background:var(--blue-bg);color:var(--blue);font-weight:700;box-shadow:inset 0 0 0 2px #B9D6FB}
+.ti{font-size:16px;line-height:1}
+.card{border-radius:20px;border-color:#E6EDF5;box-shadow:0 2px 14px rgba(36,102,194,.06)}
+.btn{border-radius:12px}
+.btn.primary{background:var(--blue);border-color:var(--blue)}
+.btn.primary:hover{background:#1D56A6}
+.field input,.field select,.field textarea{border-radius:12px;min-height:46px;font-size:15px}
+.field input:focus,.field select:focus,.field textarea:focus{outline:3px solid #BFDBFE;border-color:var(--blue)}
+.item{border-radius:14px}
+.item.on{border-color:var(--blue)}
+.fgroup{border-radius:16px}
+.pcard{border-radius:20px}
+.viewer{border-radius:16px}
+.drop{border-radius:20px;border-color:#9CC3F5;background:#F2F8FF;padding:20px}
+.num{border-radius:50%}
+.num.on{background:#FDE68A;border-color:#F59E0B;color:var(--ink)}
+.note{border:0;background:#E9F9E6;color:#166534;box-shadow:inset 0 0 0 2px #BBF0C4}
+.hello h1{font-size:28px}
+.hgrid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
+.hcard{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 16px;border:2px solid #CFE3FB;border-radius:24px;background:#EEF6FF;min-height:132px;padding:22px;transition:transform .12s,box-shadow .12s}
+.hcard:hover,.hcard:focus-visible{transform:translateY(-2px);box-shadow:0 8px 20px rgba(36,102,194,.14)}
+.hcard .hicon{width:64px;height:64px;flex:none;border-radius:20px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:34px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.hcard .htxt{flex:1 1 140px;min-width:0;display:flex;flex-direction:column;gap:4px}
+.hcard b{font-size:19px}
+.hcard .chip{background:#fff}
+.hcard.c1{background:#FFF8DD;border-color:#FBE39A}
+.hcard.c2{background:#EDFAEC;border-color:#BFEBC3}
+.hcard.c3{background:#FFF1E6;border-color:#FBD3B0}
+.hcard.c4{background:#F3EEFF;border-color:#DCD0FB}
+.hcard.c5{background:#E8FAF6;border-color:#A9EBDD}
+.rolepick .hcard{flex-direction:column}
+.rolepick .hcard .hicon{width:76px;height:76px;font-size:42px}
+.rolepick .hcard:nth-child(2){background:#EDFAEC;border-color:#BFEBC3}
+.bcard{border-radius:18px;padding:8px 8px 0;box-shadow:0 4px 14px rgba(0,0,0,.08);transition:transform .12s}
+.bcard img{border-radius:10px}
+.bgrid>.bcard:nth-child(odd){transform:rotate(-1deg)}.bgrid>.bcard:nth-child(even){transform:rotate(1deg)}
+.bgrid>.bcard:hover{transform:rotate(0) translateY(-2px)}
+.pill.on{background:var(--blue);border-color:var(--blue)}
+.login{background:radial-gradient(circle at 15% 20%,#E3F0FF 0,transparent 40%),radial-gradient(circle at 85% 80%,#EAF9E4 0,transparent 40%),#F4F9FF;position:relative;overflow:hidden}
+.login::before,.login::after{position:absolute;font-size:44px;opacity:.22;letter-spacing:40px;pointer-events:none;line-height:2.2}
+.login::before{content:'✏️ 📷 📚';top:6%;left:4%;transform:rotate(-12deg)}
+.login::after{content:'📐 🖍️ 🧩';bottom:6%;right:4%;transform:rotate(10deg)}
+.login>.card,.login>form{position:relative;z-index:1;border-radius:24px;box-shadow:0 10px 30px rgba(36,102,194,.10)}
+.loginlogo{display:flex;align-items:center;gap:10px}
+.loginlogo .logo{width:48px;height:48px;font-size:26px;border-radius:16px}
+.joinbtn{height:46px;border:2px solid #86D993;border-radius:12px;background:#F3FCF2;color:#166534;font-weight:700;font-size:15px}
+/* 사이트 현황 */
+.stats{display:flex;flex-direction:column;gap:16px;max-width:1100px;margin:0 auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.kpi{border-radius:20px;padding:16px 18px;background:#EEF6FF;border:2px solid #CFE3FB;display:flex;flex-direction:column;gap:2px}
+.kpi b{font-size:30px;line-height:1.2}
+.kpi.c1{background:#FFF8DD;border-color:#FBE39A}.kpi.c2{background:#EDFAEC;border-color:#BFEBC3}.kpi.c3{background:#FFF1E6;border-color:#FBD3B0}.kpi.c4{background:#F3EEFF;border-color:#DCD0FB}
+.bars{display:flex;flex-direction:column;gap:8px}
+.bar{display:grid;grid-template-columns:96px 1fr 44px;gap:10px;align-items:center;font-size:14px}
+.bar .tr{height:16px;border-radius:99px;background:#EEF2F7;overflow:hidden}
+.bar .tr i{display:block;height:100%;border-radius:99px;background:#7DB6F5}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:end;height:150px}
+.day{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;font-size:12px;color:var(--mute)}
+.day i{display:block;width:70%;max-width:44px;border-radius:10px 10px 4px 4px;background:#9AD7A2;min-height:4px}
+.day b{color:var(--ink);font-size:13px}
+.sgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media (min-width:761px){.hgrid:has(>:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){
+ body.inapp{padding-bottom:84px}
+ .topbar .tabs{position:fixed;left:0;right:0;bottom:0;z-index:15;background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.06);padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:2px;justify-content:flex-start}
+ .topbar .tab{flex:1 0 66px;flex-direction:column;height:60px;gap:2px;padding:4px 6px;font-size:12px;border-radius:14px;white-space:nowrap}
+ .sgrid{grid-template-columns:1fr}
+ .topbar .tab .ti{font-size:22px}
+ .hgrid{grid-template-columns:1fr;gap:12px}
+ .hcard{min-height:96px;padding:16px}
+ .hcard .hicon{width:56px;height:56px;font-size:30px}
+ .hello h1{font-size:23px}
+ .login::before,.login::after{font-size:30px}
+ .bar{grid-template-columns:80px 1fr 36px}
+}
 </style>
 </head>
 <body>
@@ -468,6 +552,7 @@ const HOME_CARDS = [
   { tab: 'report', icon: '🧩', title: '사진내용 정리', desc: '사진을 AI로 정리해 2D/3D 보고서를 만들고 공개해요.', roles: ['master'], badge: () => { const n = S.files.filter(f => f.type !== 'worksheet' && f.status !== 'published' && f.status !== 'draft').length; return n ? `정리 전 ${n}개` : ''; } },
   { tab: 'feedback', icon: '💬', title: '풀이 피드백', desc: '차시 프린트 풀이에 문장 피드백을 달아요.', roles: ['master'] },
   { tab: 'lessons', icon: '🗓️', title: '차시 관리', desc: '차시와 문항, 정답을 관리해요.', roles: ['master'] },
+  { tab: 'stats', icon: '📊', title: '사이트 현황', short: '현황', desc: '가입한 사람과 올라온 사진을 한눈에 봐요.', roles: ['master'] },
   { tab: 'accounts', icon: '👥', title: '계정 관리', desc: '가입 승인, 계정 만들기, 비밀번호 초기화를 해요.', roles: ['master'], badge: () => { const n = S.users.filter(u => u.status === 'pending').length; return n ? `승인 대기 ${n}명` : ''; } },
 ];
 
@@ -477,9 +562,41 @@ function homePage() {
   const role = { student: '학생', teacher: `${S.user.subject || ''} 선생님`, master: '마스터' }[S.user.role];
   const notes = cards.map(c => c.badge && c.badge() ? `<button class="note" data-act="tab" data-v="${c.tab}">${c.icon} ${esc(c.badge())} →</button>` : '').join('');
   return `<section class="home">
-   <div class="hello"><div><div class="muted" style="font-size:14px">${esc(role)}</div><h1 style="margin:2px 0 0">${esc(name)}${S.user.role === 'master' ? '' : '님'}, 안녕하세요</h1></div></div>
+   <div class="hello"><div><div class="muted" style="font-size:14px">${esc(role)}</div><h1 style="margin:2px 0 0">${esc(name)}${S.user.role === 'master' ? '' : '님'}, 안녕하세요! 👋</h1></div></div>
    ${notes ? `<div class="notes">${notes}</div>` : ''}
-   <div class="hgrid">${cards.map(c => `<button class="hcard" data-act="tab" data-v="${c.tab}"><span class="hicon" aria-hidden="true">${c.icon}</span><b>${esc(c.title)}</b><span class="muted">${esc(c.desc)}</span>${c.badge && c.badge() ? `<span class="chip">${esc(c.badge())}</span>` : ''}</button>`).join('')}</div>
+   <div class="hgrid">${cards.map((c, i) => `<button class="hcard c${i % 6}" data-act="tab" data-v="${c.tab}"><span class="hicon" aria-hidden="true">${c.icon}</span><span class="htxt"><b>${esc(c.title)}</b><span class="muted">${esc(c.desc)}</span>${c.badge && c.badge() ? `<span><span class="chip">${esc(c.badge())}</span></span>` : ''}</span></button>`).join('')}</div>
+  </section>`;
+}
+
+/* ---------- 사이트 현황 (마스터) ---------- */
+function statsPage() {
+  const U = S.users || [], F = S.files || [];
+  const act = U.filter(u => u.status !== 'pending');
+  const nS = act.filter(u => u.role === 'student').length, nT = act.filter(u => u.role === 'teacher').length;
+  const pend = U.filter(u => u.status === 'pending').length;
+  const schools = new Set(U.filter(u => u.school).map(u => u.school)).size;
+  const pub = F.filter(f => f.status === 'published').length;
+  const bars = (pairs) => { const max = Math.max(1, ...pairs.map(p => p[1])); return `<div class="bars">${pairs.map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><span class="tr"><i style="width:${Math.round(v / max * 100)}%"></i></span><b>${v}</b></div>`).join('')}</div>`; };
+  const subjects = [...new Set([...CONFIG.SUBJECTS, ...F.map(f => f.subject).filter(Boolean)])];
+  const bySubj = subjects.map(x => [x, F.filter(f => f.subject === x).length]);
+  const byType = Object.entries(TYPES).map(([k, v]) => [v, F.filter(f => f.type === k).length]);
+  const bySt = [['정리 전', F.filter(f => f.status !== 'published' && f.status !== 'draft').length], ['AI 초안', F.filter(f => f.status === 'draft').length], ['공개됨', pub]];
+  const day0 = new Date(); day0.setHours(0, 0, 0, 0);
+  const days = [...Array(7)].map((_, i) => { const a = day0.getTime() - (6 - i) * 864e5, b = a + 864e5; const d = new Date(a); return [`${d.getMonth() + 1}/${d.getDate()}`, F.filter(f => f.createdAt >= a && f.createdAt < b).length]; });
+  const dmax = Math.max(1, ...days.map(d => d[1]));
+  const bySchool = Object.entries(act.reduce((m, u) => { if (u.school) { const k = u.schoolName || u.school; m[k] = (m[k] || 0) + 1; } return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const recent = [...F].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 6);
+  return `<section class="stats">
+   <div class="hello"><div class="muted" style="font-size:14px">마스터</div><h1 style="margin:2px 0 0">사이트 현황</h1></div>
+   <div class="kpis"><div class="kpi"><span class="muted">학생</span><b>${nS}명</b></div><div class="kpi c2"><span class="muted">선생님</span><b>${nT}명</b></div><div class="kpi c3"><span class="muted">승인 대기</span><b>${pend}명</b></div><div class="kpi c4"><span class="muted">학교</span><b>${schools}곳</b></div><div class="kpi c1"><span class="muted">올라온 사진</span><b>${F.length}장</b></div><div class="kpi c2"><span class="muted">공개된 결과물</span><b>${pub}개</b></div></div>
+   <div class="card"><b style="font-size:16px">최근 7일 올라온 사진</b><div class="days">${days.map(([k, v]) => `<div class="day"><b>${v}</b><i style="height:${Math.round(v / dmax * 100)}%"></i><span>${k}</span></div>`).join('')}</div></div>
+   <div class="sgrid">
+    <div class="card"><b style="font-size:16px">교과별 사진</b>${bars(bySubj)}</div>
+    <div class="card"><b style="font-size:16px">활동 종류별 사진</b>${bars(byType)}</div>
+    <div class="card"><b style="font-size:16px">정리 상태</b>${bars(bySt)}</div>
+    <div class="card"><b style="font-size:16px">학교별 가입 인원</b>${bySchool.length ? bars(bySchool) : '<p class="muted" style="margin:0">아직 학교가 들어간 계정이 없어요.</p>'}</div>
+   </div>
+   <div class="card"><b style="font-size:16px">최근 올라온 사진</b>${recent.length ? `<div class="scroll"><table class="t"><thead><tr><th>올린 날</th><th>학생</th><th>교과</th><th>활동</th><th>상태</th></tr></thead><tbody>${recent.map(f => `<tr><td>${f.createdAt ? new Date(f.createdAt).toLocaleDateString('ko-KR') : ''}</td><td>${esc(f.ownerName || f.owner || '')}</td><td>${esc(f.subject || '')}</td><td>${esc(TYPES[f.type] || '')}</td><td>${statusChip(f)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted" style="margin:0">아직 올라온 사진이 없어요.</p>'}</div>
   </section>`;
 }
 
@@ -487,12 +604,13 @@ function render() {
   live3d.splice(0).forEach(stop => stop());
   const app = $('#app');
   if (CONFIG.MODE === 'test') { const b = $('#banner'); b.textContent = STORAGE_OK ? '테스트 모드: 올린 사진과 결과물은 이 브라우저에만 저장됩니다. AI 결과는 예시 초안입니다.' : '테스트 모드: 이 창은 저장이 막혀 있어서 새로고침하면 올린 사진이 사라져요. 파일을 내려받아 크롬이나 엣지로 열면 저장됩니다.'; b.classList.remove('hidden'); }
+  document.body.classList.toggle('inapp', !!S.user);
   if (!S.user) { app.innerHTML = loginView(); return; }
-  const tabs = [['home', '홈'], ...HOME_CARDS.filter(c => c.roles.includes(S.user.role)).map(c => [c.tab, c.short || c.title])];
+  const tabs = [['home', '홈', '🏠'], ...HOME_CARDS.filter(c => c.roles.includes(S.user.role)).map(c => [c.tab, c.short || c.title, c.icon])];
   if (!tabs.some(t => t[0] === S.tab)) S.tab = tabs[0][0];
   const who = S.user.role === 'student' ? userName(S.user.id) : S.user.role === 'teacher' ? `${S.user.name} (${S.user.subject})` : '마스터';
-  const body = { home: homePage, board: boardPage, approve: approvePage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage }[S.tab]();
-  app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로">학교 활동 모음집</button><nav class="tabs" aria-label="메뉴">${tabs.map(([k, l]) => `<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}">${l}</button>`).join('')}</nav><div class="who"><span>${esc(who)}</span><button class="btn sm" data-act="myPw">비밀번호 변경</button><button class="btn sm" data-act="logout">로그아웃</button></div></header><div class="wrap">${S.myPw ? myPwView() : ''}${body}</div>`;
+  const body = { home: homePage, board: boardPage, approve: approvePage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage }[S.tab]();
+  app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로"><span class="logo" aria-hidden="true">📒</span>학교 활동 모음집</button><nav class="tabs" aria-label="메뉴">${tabs.map(([k, l, ic]) => `<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}"><span class="ti" aria-hidden="true">${ic}</span><span>${l}</span></button>`).join('')}</nav><div class="who"><span>${esc(who)}</span><button class="btn sm" data-act="myPw">비밀번호 변경</button><button class="btn sm" data-act="logout">로그아웃</button></div></header><div class="wrap">${S.myPw ? myPwView() : ''}${body}</div>`;
   hydrate(); boardLive();
 }
 async function hydrate() {
@@ -523,9 +641,9 @@ function loginView() {
   if (S.screen === 'join') {
     if (S.acc.done) return `<div class="login"><div class="card" style="max-width:420px">${head('가입 신청 완료')}<p>가입 신청을 받았어요. <b>${S.acc.doneRole === 'teacher' ? '마스터가' : '우리 학교 선생님이나 마스터가'} 승인하면</b> 아이디 <b>${esc(S.acc.done)}</b> 로 들어올 수 있어요.</p><div class="actions">${back}</div></div></div>`;
     if (!S.acc.role) return `<div class="login"><div class="card" style="max-width:480px">${head('회원가입')}
-   <p class="muted" style="margin:0">어떤 분으로 가입하시나요?</p>
-   <div class="rolepick"><button type="button" class="hcard" data-act="joinRole" data-v="student"><span class="hicon" aria-hidden="true">🎒</span><b>학생</b><span class="muted">우리 학교 선생님이 승인하면 들어올 수 있어요.</span></button>
-   <button type="button" class="hcard" data-act="joinRole" data-v="teacher"><span class="hicon" aria-hidden="true">🧑‍🏫</span><b>교사</b><span class="muted">마스터가 승인하면 들어올 수 있어요.</span></button></div>
+   <p style="margin:0;font-size:18px;font-weight:700">누구로 가입할까요?</p>
+   <div class="rolepick"><button type="button" class="hcard" data-act="joinRole" data-v="student"><span class="hicon" aria-hidden="true">🎒</span><b>학생이에요</b><span class="muted">우리 학교 선생님이 승인하면 들어올 수 있어요.</span></button>
+   <button type="button" class="hcard" data-act="joinRole" data-v="teacher"><span class="hicon" aria-hidden="true">🧑‍🏫</span><b>선생님이에요</b><span class="muted">마스터가 승인하면 들어올 수 있어요.</span></button></div>
    <div class="actions">${back}</div></div></div>`;
     const T = S.acc.role === 'teacher', g = S.acc.grade || '';
     const sc = S.acc.school;
@@ -566,11 +684,12 @@ function loginView() {
    ${S.acc.resetDone ? `<div class="card" style="background:var(--bg)">${S.acc.resetDone}</div>` : ''}
    <div class="actions">${back}</div></form></div>`;
   const hint = CONFIG.MODE === 'test' ? `<div class="muted">테스트 계정 (비밀번호 모두 1234)<br>학생: 20315, 20407, 10302 · 선생님: math(수학), sci(과학) · 마스터: master</div>` : '';
-  return `<div class="login"><form class="card" data-submit="login"><p style="margin:0;font-size:13px;font-weight:700;color:var(--blue)">학교 활동 모음집</p><h1 style="margin:0;font-size:26px">로그인</h1>
+  return `<div class="login"><form class="card" data-submit="login"><div class="loginlogo"><span class="logo" aria-hidden="true">📒</span><div><h1 style="margin:0;font-size:24px">학교 활동 모음집</h1><p class="muted" style="margin:0">학교 활동 사진을 모아요</p></div></div>
   <label class="field">아이디<input name="id" autocomplete="username"></label>
   <label class="field">비밀번호<input name="pw" type="password" autocomplete="current-password"></label>
-  <button class="btn primary" style="height:48px;font-size:16px">들어가기</button><p id="loginErr" class="muted" style="margin:0;color:var(--red)"></p>
-  <div class="loginlinks"><button type="button" class="linkbtn" data-act="screen" data-v="join">회원가입</button><span>|</span><button type="button" class="linkbtn" data-act="screen" data-v="findId">아이디 찾기</button><span>|</span><button type="button" class="linkbtn" data-act="screen" data-v="findPw">비밀번호 찾기</button></div>
+  <button class="btn primary" style="height:50px;font-size:17px">로그인</button><p id="loginErr" class="muted" style="margin:0;color:var(--red)"></p>
+  <div class="loginlinks"><button type="button" class="linkbtn" data-act="screen" data-v="findId">아이디 찾기</button><span>|</span><button type="button" class="linkbtn" data-act="screen" data-v="findPw">비밀번호 찾기</button></div>
+  <button type="button" class="joinbtn" data-act="screen" data-v="join">처음이에요? 회원가입</button>
   ${hint}
   <div class="actions" style="justify-content:space-between;align-items:center"><button type="button" class="linkbtn muted" data-act="screen" data-v="privacy" style="font-size:12px">개인정보 처리방침</button>${CONFIG.FIXED ? '' : '<button type="button" class="btn sm" data-act="screen" data-v="setup">Supabase 연결 설정</button>'}</div></form></div>`;
 }

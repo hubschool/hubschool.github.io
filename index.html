@@ -98,6 +98,15 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
 .hcard b{font-size:18px}
 .hicon{font-size:30px;line-height:1}
 .brand.linkbtn{font-size:17px;font-weight:700;color:var(--ink);padding:0}
+.rolepick{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.picked{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--blue);background:var(--blue-bg);border-radius:8px;padding:8px 10px;font-weight:400}
+.schoollist{max-height:240px;overflow:auto;margin-top:6px;font-weight:400}
+.subjpick{display:flex;flex-wrap:wrap;gap:6px;font-weight:400}
+.chk.subj{position:relative;border:1px solid var(--line2);border-radius:99px;padding:8px 16px;cursor:pointer;align-items:center}
+.chk.subj input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.chk.subj:has(input:focus-visible){outline:2px solid var(--blue)}
+.chk.subj:has(input:checked){border-color:var(--blue);background:var(--blue-bg);color:var(--blue);font-weight:700}
+.t .btn,.t td{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -116,7 +125,7 @@ const CONFIG = {
   SUPABASE_ANON_KEY: '',        // Supabase 프로젝트의 anon(public) key
   ID_DOMAIN: 'mathphoto.school', // 아이디만으로 로그인하도록 내부에서 아이디@도메인 형식을 씀 (메일은 보내지 않음)
   BUCKET: 'photos',
-  SUBJECTS: ['수학', '과학', '기술·가정', '미술'],
+  SUBJECTS: ['국어', '수학', '영어', '과학', '사회'], // 교과 목록 (나중에 늘릴 수 있음. account 함수의 SUBJECTS와 같게)
 };
 // 배포할 때: config.js 파일이 window.PHOTO_CONFIG로 Supabase 주소와 키를 넣어 줌
 if (window.PHOTO_CONFIG && window.PHOTO_CONFIG.SUPABASE_URL && window.PHOTO_CONFIG.SUPABASE_ANON_KEY) Object.assign(CONFIG, window.PHOTO_CONFIG, { MODE: 'supabase', FIXED: true });
@@ -213,7 +222,7 @@ const LocalStore = {
   async deleteLesson(id) { const d = this.data(); d.lessons = d.lessons.filter(x => x.id !== id); this.save(d); },
   async createUsers() { throw new Error('테스트 모드에서는 계정을 만들 수 없어요. Supabase에 연결하면 쓸 수 있어요.'); },
   async resetPassword() { throw new Error('테스트 모드에서는 비밀번호를 바꿀 수 없어요.'); },
-  async account() { throw new Error('회원가입과 찾기는 Supabase에 연결된 사이트에서만 돼요.'); },
+  async account(b) { if (b?.action === 'schools') return { ok: true, schools: [{ code: '8320104', name: '시험중학교', kind: '중학교', region: '전북특별자치도', addr: '시험시 시험로 1' }, { code: '8320105', name: '시험고등학교', kind: '고등학교', region: '전북특별자치도', addr: '시험시 시험로 2' }].filter(x => x.name.includes(b.q.slice(0, 2))) }; throw new Error('회원가입과 찾기는 Supabase에 연결된 사이트에서만 돼요.'); },
   async changeMyPassword() { throw new Error('테스트 모드에서는 비밀번호를 바꿀 수 없어요.'); },
   async approve() { throw new Error('테스트 모드에서는 쓸 수 없어요.'); },
   async resetAll() { const d = this.data(); for (const f of d.files) await idb.del(f.id); LS.del(this.key); this.urls = {}; },
@@ -233,7 +242,7 @@ const SupaStore = {
     const { data, error } = await this.client().from('photo_members').select('*').eq('user_id', userId).single();
     if (error || !data) throw new Error('이 사이트를 쓸 권한이 아직 없어요. 선생님께 등록을 요청하세요.');
     if (data.status && data.status !== 'active') { await this.client().auth.signOut(); throw new Error('가입 승인을 기다리고 있어요. 담당 선생님이 승인하면 들어올 수 있어요.'); }
-    return { id: data.username, uid: userId, role: data.role, name: data.name, grade: data.grade, cls: data.class_no, num: data.number, subject: data.subject };
+    return { id: data.username, uid: userId, role: data.role, name: data.name, grade: data.grade, cls: data.class_no, num: data.number, subject: data.subject, school: data.school_code, schoolName: data.school_name };
   },
   async login(id, pw) {
     const { data, error } = await this.client().auth.signInWithPassword({ email: id.trim() + '@' + CONFIG.ID_DOMAIN, password: pw });
@@ -255,7 +264,7 @@ const SupaStore = {
     const { data } = await this.client().from('photo_members').select('*');
     const { data: cs } = await this.client().from('photo_contacts').select('*'); // 본인과 마스터만 읽힘
     const c = Object.fromEntries((cs || []).map(x => [x.user_id, x]));
-    return (data || []).map(m => ({ id: m.username, uid: m.user_id, role: m.role, name: m.name, grade: m.grade, cls: m.class_no, num: m.number, subject: m.subject, status: m.status || 'active', email: c[m.user_id]?.email || '', consentAt: c[m.user_id]?.consent_at || null, createdAt: m.created_at }));
+    return (data || []).map(m => ({ id: m.username, uid: m.user_id, role: m.role, name: m.name, grade: m.grade, cls: m.class_no, num: m.number, subject: m.subject, school: m.school_code, schoolName: m.school_name, status: m.status || 'active', email: c[m.user_id]?.email || '', consentAt: c[m.user_id]?.consent_at || null, createdAt: m.created_at }));
   },
   row(r) { return { id: r.id, owner: r.owner_username, ownerUid: r.owner, ownerName: r.owner_name, subject: r.subject, type: r.type, lessonId: r.lesson_id, name: r.name, order: r.sort_order, createdAt: Date.parse(r.created_at), path: r.storage_path, status: r.status, report: r.report, feedback: r.feedback, regions: r.regions, studentEdit: r.student_edit }; },
   async listFiles() { const { data, error } = await this.client().from('photo_files').select('*').order('sort_order'); if (error) throw error; return data.map(r => this.row(r)); }, // 볼 수 있는 범위는 RLS가 정함
@@ -403,6 +412,7 @@ async function reload() { S.files = await Store.listFiles(S.user); S.lessons = a
 const HOME_CARDS = [
   { tab: 'files', icon: '📷', title: '사진 올리기 · 내 파일', short: '내 파일', desc: '활동지, 프린트 풀이, 만든 교구 사진을 올리고 정리해요.', roles: ['student'], badge: () => { const n = S.files.filter(f => f.status === 'published').length; return n ? `공개된 결과물 ${n}개` : ''; } },
   { tab: 'list', icon: '🗂️', title: '학생 파일', desc: '우리 교과 학생들이 올린 사진을 보고 내려받아요. Claude로 보내기도 여기서 해요.', roles: ['teacher'], badge: () => { const n = S.files.length; return n ? `자료 ${n}개` : ''; } },
+  { tab: 'approve', icon: '✅', title: '학생 가입 승인', short: '가입 승인', desc: '우리 학교 학생의 가입 신청을 승인하거나 거절해요.', roles: ['teacher'], badge: () => { const n = S.users.filter(u => u.status === 'pending' && u.role === 'student').length; return n ? `승인 대기 ${n}명` : ''; } },
   { tab: 'sheet', icon: '✏️', title: '프린트 풀이', desc: '차시 프린트 문항을 눌러 크게 보고, 풀이와 피드백을 확인해요.', roles: ['student', 'teacher'] },
   { tab: 'portfolio', icon: '📚', title: '포트폴리오', desc: '탐구 보고서를 학년별로 모아 보고 고쳐 넣어요.', roles: ['student'] },
   { tab: 'report', icon: '🧩', title: '사진내용 정리', desc: '사진을 AI로 정리해 2D/3D 보고서를 만들고 공개해요.', roles: ['master'], badge: () => { const n = S.files.filter(f => f.type !== 'worksheet' && f.status !== 'published' && f.status !== 'draft').length; return n ? `정리 전 ${n}개` : ''; } },
@@ -431,7 +441,7 @@ function render() {
   const tabs = [['home', '홈'], ...HOME_CARDS.filter(c => c.roles.includes(S.user.role)).map(c => [c.tab, c.short || c.title])];
   if (!tabs.some(t => t[0] === S.tab)) S.tab = tabs[0][0];
   const who = S.user.role === 'student' ? userName(S.user.id) : S.user.role === 'teacher' ? `${S.user.name} (${S.user.subject})` : '마스터';
-  const body = { home: homePage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage }[S.tab]();
+  const body = { home: homePage, approve: approvePage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage }[S.tab]();
   app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로">수학 활동 사진함</button><nav class="tabs" aria-label="메뉴">${tabs.map(([k, l]) => `<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}">${l}</button>`).join('')}</nav><div class="who">${esc(who)}<button class="btn sm" data-act="myPw">비밀번호 변경</button><button class="btn sm" data-act="logout">로그아웃</button></div></header><div class="wrap">${S.myPw ? myPwView() : ''}${body}</div>`;
   hydrate();
 }
@@ -459,20 +469,33 @@ function loginView() {
   const head = t => `<p style="margin:0;font-size:13px;font-weight:700;color:var(--blue)">수학 활동 사진함</p><h1 style="margin:0;font-size:24px">${t}</h1>`;
   if (S.screen === 'privacy') return `<div class="login"><div class="card" style="max-width:720px">${head('개인정보 처리방침')}${privacyHTML()}<div class="actions">${back}</div></div></div>`;
   if (S.screen === 'join') {
-    if (S.acc.done) return `<div class="login"><div class="card" style="max-width:400px">${head('가입 신청 완료')}<p>가입 신청을 받았어요. <b>담당 선생님이 승인하면</b> 아이디 <b>${esc(S.acc.done)}</b> 로 들어올 수 있어요.</p><div class="actions">${back}</div></div></div>`;
-    const g = S.acc.grade || '';
-    return `<div class="login"><form class="card" data-submit="join" style="max-width:480px">${head('회원가입')}
-   <p class="muted" style="margin:0">학생만 가입할 수 있어요. 선생님 계정은 마스터가 만들어 드려요. 가입 뒤 담당 선생님이 승인하면 들어올 수 있어요.</p>
-   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px"><label class="field">학년<select name="grade">${['', 1, 2, 3].map(v => `<option value="${v}"${String(v) === String(g) ? ' selected' : ''}>${v ? v + '학년' : '선택'}</option>`).join('')}</select></label>
+    if (S.acc.done) return `<div class="login"><div class="card" style="max-width:420px">${head('가입 신청 완료')}<p>가입 신청을 받았어요. <b>${S.acc.doneRole === 'teacher' ? '마스터가' : '우리 학교 선생님이나 마스터가'} 승인하면</b> 아이디 <b>${esc(S.acc.done)}</b> 로 들어올 수 있어요.</p><div class="actions">${back}</div></div></div>`;
+    if (!S.acc.role) return `<div class="login"><div class="card" style="max-width:480px">${head('회원가입')}
+   <p class="muted" style="margin:0">어떤 분으로 가입하시나요?</p>
+   <div class="rolepick"><button type="button" class="hcard" data-act="joinRole" data-v="student"><span class="hicon" aria-hidden="true">🎒</span><b>학생</b><span class="muted">우리 학교 선생님이 승인하면 들어올 수 있어요.</span></button>
+   <button type="button" class="hcard" data-act="joinRole" data-v="teacher"><span class="hicon" aria-hidden="true">🧑‍🏫</span><b>교사</b><span class="muted">마스터가 승인하면 들어올 수 있어요.</span></button></div>
+   <div class="actions">${back}</div></div></div>`;
+    const T = S.acc.role === 'teacher', g = S.acc.grade || '';
+    const sc = S.acc.school;
+    const school = `<div class="field">학교${sc ? `<div class="picked"><span><b>${esc(sc.name)}</b> <span class="muted">${esc([sc.region, sc.kind].filter(Boolean).join(' · '))}</span></span><button type="button" class="btn sm" data-act="schoolClear">바꾸기</button></div>`
+      : `<div style="display:flex;gap:6px"><input name="schoolQ" placeholder="학교 이름 (예: 전주중앙)" style="flex:1" value="${esc(S.acc.schoolQ || '')}" data-enter="schoolFind"><button type="button" class="btn" data-act="schoolFind">검색</button></div>
+      ${S.acc.schools ? (S.acc.schools.length ? `<div class="list schoollist">${S.acc.schools.map((x, i) => `<button type="button" class="item" data-act="schoolPick" data-v="${i}"><b>${esc(x.name)}</b><span class="muted">${esc([x.region, x.kind, x.addr].filter(Boolean).join(' · '))}</span></button>`).join('')}</div>` : '<span class="muted">찾는 학교가 없어요. 이름을 다르게 넣어 보세요.</span>') : ''}`}</div>`;
+    const who = T ? `<label class="field">이름<input name="name" autocomplete="name" value="${esc(S.acc.name || '')}"></label>
+   <div class="field">과목<div class="subjpick" role="radiogroup">${CONFIG.SUBJECTS.map(x => `<label class="chk subj"><input type="radio" name="subject" value="${esc(x)}"${S.acc.subject === x ? ' checked' : ''}><span>${esc(x)}</span></label>`).join('')}</div></div>`
+      : `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px"><label class="field">학년<select name="grade">${['', 1, 2, 3, 4, 5, 6].map(v => `<option value="${v}"${String(v) === String(g) ? ' selected' : ''}>${v ? v + '학년' : '선택'}</option>`).join('')}</select></label>
    <label class="field">반<input name="class_no" type="number" min="1" max="30" inputmode="numeric" value="${esc(S.acc.class_no || '')}"></label><label class="field">번호<input name="number" type="number" min="1" max="60" inputmode="numeric" value="${esc(S.acc.number || '')}"></label></div>
-   <label class="field">이름<input name="name" autocomplete="name" value="${esc(S.acc.name || '')}"></label>
-   <label class="field">아이디 (영문, 숫자, _ 4~20자)<input name="username" autocomplete="username" value="${esc(S.acc.username || '')}"></label>
+   <label class="field">이름<input name="name" autocomplete="name" value="${esc(S.acc.name || '')}"></label>`;
+    return `<div class="login"><form class="card" data-submit="join" style="max-width:480px">${head(T ? '교사 회원가입' : '학생 회원가입')}
+   <p class="muted" style="margin:0">${T ? '가입 뒤 마스터가 승인하면 들어올 수 있어요.' : '가입 뒤 우리 학교 선생님이나 마스터가 승인하면 들어올 수 있어요.'} <button type="button" class="linkbtn" data-act="joinRole" data-v="">${T ? '학생으로' : '교사로'} 가입하기</button></p>
+   ${school}
+   ${who}
    ${codeRow('signup')}
+   <label class="field">아이디 (영문, 숫자, _ 4~20자)<input name="username" autocomplete="username" value="${esc(S.acc.username || '')}"></label>
    <label class="field">비밀번호 (8자 이상)<input name="pw" type="password" autocomplete="new-password"></label>
    <label class="field">비밀번호 확인<input name="pw2" type="password" autocomplete="new-password"></label>
    <div class="consent">${consentHTML()}
     <label class="chk"><input type="checkbox" name="consent"><span><b>[필수]</b> 위 개인정보 수집·이용에 동의합니다.</span></label>
-    <label class="chk"><input type="checkbox" name="age14"><span><b>[필수]</b> 만 14세 이상입니다. <span class="muted">(만 14세 미만은 보호자 동의가 필요해서 담당 선생님을 통해 가입해요.)</span></span></label>
+    ${T ? '' : '<label class="chk"><input type="checkbox" name="age14"><span><b>[필수]</b> 만 14세 이상입니다. <span class="muted">(만 14세 미만은 보호자 동의가 필요해서 담당 선생님을 통해 가입해요.)</span></span></label>'}
     <button type="button" class="btn sm" data-act="screen" data-v="privacy" style="align-self:flex-start">개인정보 처리방침 전체 보기</button></div>
    <button class="btn primary" style="height:46px">가입 신청</button><p id="loginErr" class="muted" style="margin:0;color:var(--red)"></p><div class="actions">${back}</div></form></div>`;
   }
@@ -502,7 +525,7 @@ function loginView() {
 const PRIVACY = {
   owner: () => CONFIG.PRIVACY_OWNER || '수학 활동 사진함 담당 교사',
   contact: () => CONFIG.PRIVACY_CONTACT || '학교 교무실',
-  items: '이름, 학년·반·번호, 아이디, 비밀번호(암호화하여 저장), 이메일 주소',
+  items: '학교, 이름, 학년·반·번호(학생) 또는 담당 과목(교사), 아이디, 비밀번호(암호화하여 저장), 이메일 주소',
   usage: '학생이 올린 활동 사진, 그 사진으로 만든 보고서와 피드백, 로그인 기록',
   purpose: '회원 가입과 본인 확인, 수업 활동 사진 관리와 선생님 피드백·보고서 제공, 아이디 찾기와 임시 비밀번호 안내',
   keep: '졸업하거나 탈퇴를 요청할 때까지 보관하고, 그 뒤에는 지체 없이 파기합니다.',
@@ -766,19 +789,34 @@ function lessonsPage() {
 
 
 /* ---------- 마스터: 계정 관리 ---------- */
+// 가입 승인 대기 목록 (마스터: 학생+교사 / 교사: 같은 학교 학생)
+function pendingBox(pending) {
+  if (!pending.length) return '';
+  const who = u => u.role === 'teacher' ? `교사 · ${esc(u.subject || '')}` : `${u.grade}학년 ${u.cls}반 ${u.num}번`;
+  const master = S.user.role === 'master';
+  return `<div class="card" style="border-color:var(--blue);margin-bottom:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:17px">가입 승인 대기 (${pending.length})</b><div class="actions"><button class="btn sm primary" data-act="approve" data-ok="1">모두 승인</button></div></div>
+   <div class="scroll"><table class="t"><thead><tr><th>신청일</th>${master ? '<th>학교</th>' : ''}<th>구분</th><th>이름</th><th>아이디</th>${master ? '<th>이메일</th>' : ''}<th></th></tr></thead><tbody>
+   ${pending.map(u => `<tr><td>${u.createdAt ? fmtDate(u.createdAt) : ''}</td>${master ? `<td>${esc(u.schoolName || '')}</td>` : ''}<td>${who(u)}</td><td>${esc(u.name)}</td><td>${esc(u.id)}</td>${master ? `<td>${esc(u.email)}</td>` : ''}<td><div class="actions" style="flex-wrap:nowrap"><button class="btn sm primary" data-act="approve" data-ok="1" data-id="${esc(u.id)}">승인</button><button class="btn sm danger" data-act="approve" data-ok="0" data-id="${esc(u.id)}">거절</button></div></td></tr>`).join('')}
+   </tbody></table></div><p class="muted" style="margin:0">거절하면 그 가입 신청과 이메일 기록이 바로 지워져요.</p></div>`;
+}
+// 교사용 가입 승인 화면
+function approvePage() {
+  const pending = S.users.filter(u => u.status === 'pending' && u.role === 'student').sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+  const mine = S.users.filter(u => u.status !== 'pending' && u.role === 'student').length;
+  return `<div class="row"><div class="main">${pendingBox(pending) || '<div class="card"><div class="empty">승인을 기다리는 학생이 없어요.</div></div>'}
+   <p class="muted">${esc(S.user.schoolName || '우리 학교')} 학생 가입 신청만 보여요. 지금 승인된 학생은 ${mine}명이에요.</p></div></div>`;
+}
+
 function accountsPage() {
   const role = S.filt.accRole || 'student';
   const pending = S.users.filter(u => u.status === 'pending').sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
   const people = S.users.filter(u => u.status !== 'pending').sort((a, b) => (a.role > b.role ? 1 : a.role < b.role ? -1 : String(a.id).localeCompare(String(b.id))));
   const R = { student: '학생', teacher: '교과 선생님', master: '마스터' };
   const fmt = { student: '학번(아이디),이름,학년,반,번호,비밀번호\n예) 20315,홍길동,2,3,15,abc1234', teacher: '아이디,이름,교과,비밀번호\n예) math1,김선생,수학,abc1234', master: '아이디,이름,비밀번호' }[role];
-  const pendBox = pending.length ? `<div class="card" style="border-color:var(--blue);margin-bottom:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:17px">가입 승인 대기 (${pending.length})</b><div class="actions"><button class="btn sm primary" data-act="approve" data-ok="1">모두 승인</button></div></div>
-   <div class="scroll"><table class="t"><thead><tr><th>신청일</th><th>학년·반·번호</th><th>이름</th><th>아이디</th><th>이메일</th><th></th></tr></thead><tbody>
-   ${pending.map(u => `<tr><td>${u.createdAt ? fmtDate(u.createdAt) : ''}</td><td>${u.grade}학년 ${u.cls}반 ${u.num}번</td><td>${esc(u.name)}</td><td>${esc(u.id)}</td><td>${esc(u.email)}</td><td><div class="actions" style="flex-wrap:nowrap"><button class="btn sm primary" data-act="approve" data-ok="1" data-id="${esc(u.id)}">승인</button><button class="btn sm danger" data-act="approve" data-ok="0" data-id="${esc(u.id)}">거절</button></div></td></tr>`).join('')}
-   </tbody></table></div><p class="muted" style="margin:0">거절하면 그 가입 신청과 이메일 기록이 바로 지워져요.</p></div>` : '';
+  const pendBox = pendingBox(pending);
   return `<div class="row"><div class="main">${pendBox}<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">계정 (${people.length})</b>${CONFIG.MODE === 'test' ? '<span class="chip">테스트 모드: 고정 계정</span>' : ''}</div>
-   <div class="scroll"><table class="t"><thead><tr><th>역할</th><th>아이디</th><th>이름</th><th>학년·반·번호 / 교과</th><th>이메일</th><th>비밀번호</th></tr></thead><tbody>
-   ${people.map(u => `<tr><td>${R[u.role] || esc(u.role)}</td><td>${esc(u.id)}</td><td>${esc(u.name)}</td><td>${u.role === 'student' ? `${u.grade}학년 ${u.cls}반 ${u.num}번` : esc(u.subject || '')}</td><td>${esc(u.email || '')}</td><td>${S.pwFor === u.id ? `<form class="actions" data-submit="resetPw" data-id="${esc(u.id)}"><input name="pw" type="password" placeholder="새 비밀번호 6자 이상" style="height:34px;border:1px solid var(--line2);border-radius:6px;padding:0 8px"><button class="btn sm primary">바꾸기</button></form>` : `<button class="btn sm" data-act="pwFor" data-id="${esc(u.id)}">비밀번호 바꾸기</button>`}</td></tr>`).join('')}
+   <div class="scroll"><table class="t"><thead><tr><th>역할</th><th>학교</th><th>아이디</th><th>이름</th><th>학년·반·번호 / 교과</th><th>이메일</th><th>비밀번호</th></tr></thead><tbody>
+   ${people.map(u => `<tr><td>${R[u.role] || esc(u.role)}</td><td>${esc(u.schoolName || '')}</td><td>${esc(u.id)}</td><td>${esc(u.name)}</td><td>${u.role === 'student' ? `${u.grade}학년 ${u.cls}반 ${u.num}번` : esc(u.subject || '')}</td><td>${esc(u.email || '')}</td><td>${S.pwFor === u.id ? `<form class="actions" data-submit="resetPw" data-id="${esc(u.id)}"><input name="pw" type="password" placeholder="새 비밀번호 6자 이상" style="height:34px;border:1px solid var(--line2);border-radius:6px;padding:0 8px"><button class="btn sm primary">바꾸기</button></form>` : `<button class="btn sm" data-act="pwFor" data-id="${esc(u.id)}">비밀번호 바꾸기</button>`}</td></tr>`).join('')}
    </tbody></table></div></div></div>
    <aside class="side"><form class="card" data-submit="createUsers"><b style="font-size:16px">계정 한꺼번에 만들기</b>
    <label class="field">역할<select data-change="filt" data-k="accRole">${opts(Object.entries(R), role)}</select></label>
@@ -819,8 +857,18 @@ const ACT = {
     catch (e) { el.disabled = false; el.textContent = '인증번호 받기'; err.textContent = e.message; }
   },
   myPw: () => { S.myPw = !S.myPw; render(); },
+  joinRole: el => { const f = $('form[data-submit=join]'); if (f) keepAcc(f); S.acc.role = el.dataset.v || (S.acc.role === 'teacher' ? 'student' : 'teacher'); if (!el.dataset.v && el.closest('.rolepick')) S.acc.role = ''; render(); },
+  schoolFind: async el => {
+    const form = el.closest('form'); keepAcc(form); const err = $('#loginErr', form); err.textContent = '';
+    const q = (S.acc.schoolQ || '').trim(); if (q.length < 2) { err.textContent = '학교 이름을 두 글자 이상 넣어 주세요.'; return; }
+    el.disabled = true; el.textContent = '찾는 중…';
+    try { const r = await Store.account({ action: 'schools', q }); S.acc.schools = r.schools || []; render(); }
+    catch (e) { el.disabled = false; el.textContent = '검색'; err.textContent = e.message; }
+  },
+  schoolPick: el => { const f = el.closest('form'); keepAcc(f); S.acc.school = S.acc.schools[+el.dataset.v]; S.acc.schools = null; render(); },
+  schoolClear: el => { keepAcc(el.closest('form')); S.acc.school = null; render(); },
   approve: async el => {
-    const ok = el.dataset.ok === '1'; const names = el.dataset.id ? [el.dataset.id] : S.users.filter(u => u.status === 'pending').map(u => u.id);
+    const ok = el.dataset.ok === '1'; const names = el.dataset.id ? [el.dataset.id] : S.users.filter(u => u.status === 'pending' && (S.user.role === 'master' || u.role === 'student')).map(u => u.id);
     if (!names.length) return; if (!ok && !armed(el, '한 번 더 누르면 가입 신청을 지워요')) return;
     try { const r = await Store.approve(names, ok); S.users = await Store.users(); render(); toast(ok ? `${r.done}명을 승인했어요.` : `${r.done}명의 가입 신청을 지웠어요.`); } catch (e) { toast(e.message); }
   },
@@ -861,18 +909,20 @@ const ACT = {
   lessonDel: async el => { if (!armed(el, '한 번 더 누르면 삭제')) return; await Store.deleteLesson(el.dataset.id); await reload(); },
   resetAll: async el => { if (!armed(el, '한 번 더 누르면 모두 지워요 (되돌릴 수 없음)')) return; await Store.resetAll(); await reload(); toast('처음 상태로 돌렸어요.'); },
 };
-function keepAcc(form) { const d = Object.fromEntries(new FormData(form)); for (const k of ['grade', 'class_no', 'number', 'name', 'username', 'email']) if (k in d) S.acc[k] = String(d[k]).trim(); return d; }
+function keepAcc(form) { const d = Object.fromEntries(new FormData(form)); for (const k of ['grade', 'class_no', 'number', 'name', 'username', 'email', 'subject', 'schoolQ']) if (k in d) S.acc[k] = String(d[k]).trim(); return d; }
 const SUBMIT = {
   join: async form => {
-    const d = keepAcc(form), err = $('#loginErr', form); err.textContent = '';
-    const miss = !d.grade ? '학년' : !d.class_no ? '반' : !d.number ? '번호' : !d.name.trim() ? '이름' : !d.username.trim() ? '아이디' : !d.email.trim() ? '이메일' : !d.code ? '인증번호' : '';
-    if (miss) { err.textContent = miss + '을(를) 넣어 주세요.'; return; }
+    const d = keepAcc(form), err = $('#loginErr', form); err.textContent = ''; const T = S.acc.role === 'teacher';
+    const miss = !S.acc.school ? '학교' : (!T && !d.grade) ? '학년' : (!T && !d.class_no) ? '반' : (!T && !d.number) ? '번호' : !d.name.trim() ? '이름' : (T && !d.subject) ? '과목' : !d.email.trim() ? '이메일' : !d.code ? '인증번호' : !d.username.trim() ? '아이디' : '';
+    if (miss) { err.textContent = miss + (miss === '학교' ? '를 검색해서 골라 주세요.' : '을(를) 넣어 주세요.'); return; }
     if (!/^[A-Za-z0-9_]{4,20}$/.test(d.username.trim())) { err.textContent = '아이디는 영문, 숫자, _ 로 4~20자여야 해요.'; return; }
     if (d.pw.length < 8) { err.textContent = '비밀번호는 8자 이상이어야 해요.'; return; }
     if (d.pw !== d.pw2) { err.textContent = '비밀번호 확인이 맞지 않아요.'; return; }
     if (!form.consent.checked) { err.textContent = '개인정보 수집·이용에 동의해야 가입할 수 있어요.'; return; }
-    if (!form.age14.checked) { err.textContent = '만 14세 미만은 보호자 동의가 필요해요. 담당 선생님께 문의해 주세요.'; return; }
-    try { await Store.account({ action: 'signup', username: d.username.trim(), password: d.pw, name: d.name.trim(), grade: +d.grade, class_no: +d.class_no, number: +d.number, email: d.email.trim(), code: d.code.trim(), consent: true, age14: true }); S.acc = { done: d.username.trim() }; render(); }
+    if (!T && !form.age14.checked) { err.textContent = '만 14세 미만은 보호자 동의가 필요해요. 담당 선생님께 문의해 주세요.'; return; }
+    const body = { action: 'signup', role: S.acc.role, school_code: S.acc.school.code, school_name: S.acc.school.name, username: d.username.trim(), password: d.pw, name: d.name.trim(), email: d.email.trim(), code: d.code.trim(), consent: true };
+    Object.assign(body, T ? { subject: d.subject } : { grade: +d.grade, class_no: +d.class_no, number: +d.number, age14: true });
+    try { await Store.account(body); S.acc = { done: d.username.trim(), doneRole: S.acc.role }; render(); }
     catch (e) { err.textContent = e.message; }
   },
   findId: async form => {
@@ -935,6 +985,7 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (el && ACT[el.dataset.act]) { e.preventDefault(); ACT[el.dataset.act](el, e); }
 });
 document.addEventListener('submit', e => { const f = e.target.closest('form[data-submit]'); if (f) { e.preventDefault(); SUBMIT[f.dataset.submit](f); } });
+document.addEventListener('keydown', e => { const el = e.target.closest && e.target.closest('[data-enter]'); if (el && e.key === 'Enter') { e.preventDefault(); const b = el.parentElement.querySelector(`[data-act="${el.dataset.enter}"]`); if (b) b.click(); } });
 document.addEventListener('change', e => { const el = e.target.closest('[data-change]'); if (el && CHANGE[el.dataset.change]) CHANGE[el.dataset.change](el, e); });
 document.addEventListener('dragover', e => { const d = e.target.closest('[data-drop]'); if (d) { e.preventDefault(); d.classList.add('over'); } });
 document.addEventListener('dragleave', e => { const d = e.target.closest('[data-drop]'); if (d) d.classList.remove('over'); });

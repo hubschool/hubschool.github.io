@@ -41,15 +41,26 @@ Deno.serve(async (req) => {
     return reply({ ok: true });
   }
 
+  if (body.action === "proof") {
+    // 마스터만: 교사가 올린 재직증명서를 10분 동안 볼 수 있는 주소
+    const { data: m } = await admin.from("photo_members").select("proof_path").eq("username", body.username).maybeSingle();
+    if (!m?.proof_path) return reply({ error: "올린 재직증명서가 없어요." }, 404);
+    const { data, error } = await admin.storage.from("proofs").createSignedUrl(m.proof_path, 600);
+    if (error || !data) return reply({ error: "재직증명서를 열지 못했어요." }, 500);
+    return reply({ url: data.signedUrl });
+  }
+
   if (body.action === "approve") {
     // 승인: status를 active로 / 거절: 계정을 지움 (연락처와 동의 기록도 함께 지워짐)
     const names: string[] = body.usernames ?? [];
     // 교사: 같은 학교의 학생만 / 마스터: 학생과 교사 모두
-    let qy = admin.from("photo_members").select("user_id, username").in("username", names).eq("status", "pending");
+    let qy = admin.from("photo_members").select("user_id, username, proof_path").in("username", names).eq("status", "pending");
     if (role === "teacher") { if (!mySchool) return reply({ error: "학교 정보가 없는 계정이에요." }, 403); qy = qy.eq("role", "student").eq("school_code", mySchool); }
     const { data: ms } = await qy;
     let done = 0;
     for (const m of ms ?? []) {
+      // 재직증명서는 승인·거절하면 바로 지움
+      if (m.proof_path) { await admin.storage.from("proofs").remove([m.proof_path]); await admin.from("photo_members").update({ proof_path: null }).eq("user_id", m.user_id); }
       if (body.approve) { const { error } = await admin.from("photo_members").update({ status: "active" }).eq("user_id", m.user_id); if (!error) done++; }
       else { const { error } = await admin.auth.admin.deleteUser(m.user_id); if (!error) done++; }
     }

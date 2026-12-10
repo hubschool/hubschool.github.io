@@ -1,5 +1,5 @@
 // Supabase Edge Function: admin-users
-// 마스터만 호출할 수 있습니다. 학생·선생님 계정을 한꺼번에 만들고, 비밀번호를 바꿉니다.
+// 마스터만 호출할 수 있습니다(가입 승인은 같은 학교 교사도 가능). 학생·선생님 계정을 한꺼번에 만들고, 비밀번호를 바꿉니다.
 // 이 함수 안에서만 service_role 키(Supabase가 자동으로 넣어 줌)를 씁니다. HTML에는 절대 넣지 않습니다.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -12,10 +12,12 @@ Deno.serve(async (req) => {
   const url = Deno.env.get("SUPABASE_URL")!;
   const asCaller = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
   const { data: role } = await asCaller.rpc("photo_role");
-  if (role !== "master") return reply({ error: "마스터만 사용할 수 있어요." }, 403);
+  const body = await req.json();
+  // 가입 승인은 교사도 할 수 있음 (같은 학교 학생만). 나머지는 마스터만.
+  if (!(role === "master" || (role === "teacher" && body.action === "approve"))) return reply({ error: "마스터만 사용할 수 있어요." }, 403);
+  const { data: mySchool } = role === "teacher" ? await asCaller.rpc("photo_school") : { data: null };
 
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-  const body = await req.json();
 
   if (body.action === "create") {
     let created = 0; const failed: string[] = [];
@@ -42,7 +44,10 @@ Deno.serve(async (req) => {
   if (body.action === "approve") {
     // 승인: status를 active로 / 거절: 계정을 지움 (연락처와 동의 기록도 함께 지워짐)
     const names: string[] = body.usernames ?? [];
-    const { data: ms } = await admin.from("photo_members").select("user_id, username").in("username", names).eq("status", "pending");
+    // 교사: 같은 학교의 학생만 / 마스터: 학생과 교사 모두
+    let qy = admin.from("photo_members").select("user_id, username").in("username", names).eq("status", "pending");
+    if (role === "teacher") { if (!mySchool) return reply({ error: "학교 정보가 없는 계정이에요." }, 403); qy = qy.eq("role", "student").eq("school_code", mySchool); }
+    const { data: ms } = await qy;
     let done = 0;
     for (const m of ms ?? []) {
       if (body.approve) { const { error } = await admin.from("photo_members").update({ status: "active" }).eq("user_id", m.user_id); if (!error) done++; }

@@ -4,13 +4,13 @@
 // 필요한 Secrets (Edge Functions → Secrets)
 //   BREVO_API_KEY : Brevo(무료 이메일 발송)에서 만든 API 키
 //   MAIL_FROM     : Brevo에서 인증한 보내는 이메일 주소
-//   MAIL_FROM_NAME: 보내는 사람 이름 (선택, 기본 "수학 활동 사진함")
+//   MAIL_FROM_NAME: 보내는 사람 이름 (선택, 기본 "학교 활동 모음집")
 //   NEIS_API_KEY  : 나이스 교육정보 개방 포털 인증키 (선택. 없으면 학교 검색 결과가 5개까지만)
 //   EMAIL_TEST_MODE: '1' 이면 메일을 보내지 않고 화면에 인증번호를 보여 줌 (시험용, 운영에서는 지우기)
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const DOMAIN = "mathphoto.school";
-const CONSENT_VERSION = "2026-12-09";
+const CONSENT_VERSION = "2026-12-10";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "content-type": "application/json" } });
 const env = (k: string) => Deno.env.get(k) ?? "";
@@ -31,7 +31,7 @@ async function sendMail(to: string, subject: string, html: string) {
   const r = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
     headers: { "content-type": "application/json", "api-key": key },
-    body: JSON.stringify({ sender: { email: from, name: env("MAIL_FROM_NAME") || "수학 활동 사진함" }, to: [{ email: to }], subject, htmlContent: html }),
+    body: JSON.stringify({ sender: { email: from, name: env("MAIL_FROM_NAME") || "학교 활동 모음집" }, to: [{ email: to }], subject, htmlContent: html }),
   });
   if (!r.ok) { console.error("brevo", r.status, await r.text()); fail("이메일을 보내지 못했어요. 잠시 뒤 다시 해 주세요."); }
 }
@@ -61,7 +61,7 @@ async function sendCode(b: Record<string, unknown>) {
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, "0");
   await db.from("photo_codes").insert({ email, purpose, code_hash: await sha256(`${email}:${purpose}:${code}`), expires_at: new Date(Date.now() + 10 * 60e3).toISOString() });
   if (testMode()) return { ok: true, test: true, code };
-  await sendMail(email, "[수학 활동 사진함] 인증번호", `<p>수학 활동 사진함 인증번호입니다.</p><p style="font-size:24px;font-weight:700;letter-spacing:4px">${code}</p><p>10분 안에 화면에 넣어 주세요. 직접 요청하지 않았다면 이 메일은 지워도 됩니다.</p>`);
+  await sendMail(email, "[학교 활동 모음집] 인증번호", `<p>학교 활동 모음집 인증번호입니다.</p><p style="font-size:24px;font-weight:700;letter-spacing:4px">${code}</p><p>10분 안에 화면에 넣어 주세요. 직접 요청하지 않았다면 이 메일은 지워도 됩니다.</p>`);
   return { ok: true };
 }
 async function checkCode(email: string, purpose: string, code: unknown) {
@@ -99,6 +99,16 @@ async function schoolOf(b: Record<string, any>) {
 }
 
 /* ---------- 가입 ---------- */
+const PROOF_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "image/heif": "heif", "application/pdf": "pdf" };
+function proofOf(p: any) {
+  const type = String(p?.type ?? ""), ext = PROOF_TYPES[type];
+  if (!ext) fail("재직증명서는 사진(JPG, PNG 등)이나 PDF로 올려 주세요.");
+  let bytes: Uint8Array;
+  try { bytes = Uint8Array.from(atob(String(p?.data ?? "")), (ch) => ch.charCodeAt(0)); } catch { fail("재직증명서 파일을 읽지 못했어요."); }
+  if (!bytes!.length) fail("재직증명서 파일을 올려 주세요.");
+  if (bytes!.length > 5 * 1024 * 1024) fail("재직증명서는 5MB 이하로 올려 주세요.");
+  return { type, ext, bytes: bytes! };
+}
 const SUBJECTS = ["국어", "수학", "영어", "과학", "사회"]; // index.html의 CONFIG.SUBJECTS와 같게
 async function signup(b: Record<string, any>) {
   const role = b.role === "teacher" ? "teacher" : "student";
@@ -114,7 +124,10 @@ async function signup(b: Record<string, any>) {
   } else {
     if (!SUBJECTS.includes(String(b.subject))) fail("과목을 골라 주세요.");
     row.subject = String(b.subject);
+    if (!["contact", "doc"].includes(b.verify)) fail("교사 확인 방법을 골라 주세요.");
+    row.verify_method = b.verify;
   }
+  const proof = role === "teacher" && b.verify === "doc" ? proofOf(b.proof) : null;
   if (String(b.password ?? "").length < 8) fail("비밀번호는 8자 이상이어야 해요.");
   if (b.consent !== true) fail("개인정보 수집·이용에 동의해야 가입할 수 있어요.");
   if (role === "student" && b.age14 !== true) fail("만 14세 미만은 보호자 동의가 필요해요. 담당 선생님께 문의해 주세요.");
@@ -129,6 +142,12 @@ async function signup(b: Record<string, any>) {
   const m = await db.from("photo_members").insert({ user_id: uid, ...row });
   const c = m.error ? m : await db.from("photo_contacts").insert({ user_id: uid, email, consent_at: new Date().toISOString(), consent_version: CONSENT_VERSION, age14: role === "teacher" ? true : b.age14 === true });
   if (m.error || c.error) { console.error(m.error ?? c.error); await db.auth.admin.deleteUser(uid); fail("계정을 만들지 못했어요. 다시 해 주세요."); }
+  if (proof) {
+    const path = `${uid}/proof.${proof.ext}`;
+    const up = await db.storage.from("proofs").upload(path, proof.bytes, { contentType: proof.type, upsert: true });
+    const u2 = up.error ? up : await db.from("photo_members").update({ proof_path: path }).eq("user_id", uid);
+    if (up.error || u2.error) { console.error(up.error ?? u2.error); await db.storage.from("proofs").remove([path]); await db.auth.admin.deleteUser(uid); fail("재직증명서를 올리지 못했어요. 다시 해 주세요."); }
+  }
   return { ok: true };
 }
 
@@ -154,7 +173,7 @@ async function resetPw(b: Record<string, any>) {
   }
   if (!lines.length) fail("비밀번호를 바꾸지 못했어요.");
   if (testMode()) return { ok: true, test: true, html: lines.join("<br>") };
-  await sendMail(email, "[수학 활동 사진함] 임시 비밀번호",
+  await sendMail(email, "[학교 활동 모음집] 임시 비밀번호",
     `<p>${name} 님의 임시 비밀번호입니다.</p><p>${lines.join("<br>")}</p><p>로그인한 뒤 오른쪽 위 <b>비밀번호 변경</b>에서 꼭 새 비밀번호로 바꿔 주세요.</p>`);
   return { ok: true };
 }

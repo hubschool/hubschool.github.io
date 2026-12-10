@@ -228,7 +228,7 @@ const LocalStore = {
   async deleteLesson(id) { const d = this.data(); d.lessons = d.lessons.filter(x => x.id !== id); this.save(d); },
   async createUsers() { throw new Error('테스트 모드에서는 계정을 만들 수 없어요. Supabase에 연결하면 쓸 수 있어요.'); },
   async resetPassword() { throw new Error('테스트 모드에서는 비밀번호를 바꿀 수 없어요.'); },
-  async account(b) { if (b?.action === 'schools') return { ok: true, schools: [{ code: '8320104', name: '시험중학교', kind: '중학교', region: '전북특별자치도', addr: '시험시 시험로 1' }, { code: '8320105', name: '시험고등학교', kind: '고등학교', region: '전북특별자치도', addr: '시험시 시험로 2' }].filter(x => x.name.includes(b.q.slice(0, 2))) }; throw new Error('회원가입과 찾기는 Supabase에 연결된 사이트에서만 돼요.'); },
+  async account(b) { if (b?.action === 'checkId') return { ok: true, available: !this.data().users?.some?.(u => String(u.id).toLowerCase() === String(b.username).toLowerCase()) && !['20315', '20407', '10302', 'math', 'sci', 'master'].includes(String(b.username).toLowerCase()) }; if (b?.action === 'schools') return { ok: true, schools: [{ code: '8320104', name: '시험중학교', kind: '중학교', region: '전북특별자치도', addr: '시험시 시험로 1' }, { code: '8320105', name: '시험고등학교', kind: '고등학교', region: '전북특별자치도', addr: '시험시 시험로 2' }].filter(x => x.name.includes(b.q.slice(0, 2))) }; throw new Error('회원가입과 찾기는 Supabase에 연결된 사이트에서만 돼요.'); },
   async changeMyPassword() { throw new Error('테스트 모드에서는 비밀번호를 바꿀 수 없어요.'); },
   async approve() { throw new Error('테스트 모드에서는 쓸 수 없어요.'); },
   async proofUrl() { throw new Error('테스트 모드에서는 쓸 수 없어요.'); },
@@ -499,7 +499,8 @@ function loginView() {
    ${who}
    ${codeRow('signup')}
    ${T ? verifyBox() : ''}
-   <label class="field">아이디 (영문, 숫자, _ 4~20자)<input name="username" autocomplete="username" value="${esc(S.acc.username || '')}"></label>
+   <div class="field">아이디 (영문, 숫자, _ 4~20자)<div style="display:flex;gap:6px"><input name="username" autocomplete="username" style="flex:1;min-width:0" value="${esc(S.acc.username || '')}" data-enter="idCheck"><button type="button" class="btn" data-act="idCheck">중복 확인</button></div>
+    <span id="idMsg" class="muted" style="margin:0">${S.acc.idOk && S.acc.idOk === S.acc.username ? '<b style="color:var(--green)">쓸 수 있는 아이디예요.</b>' : ''}</span></div>
    <label class="field">비밀번호 (8자 이상)<input name="pw" type="password" autocomplete="new-password"></label>
    <label class="field">비밀번호 확인<input name="pw2" type="password" autocomplete="new-password"></label>
    <div class="consent">${consentHTML()}
@@ -852,6 +853,14 @@ async function download(f) { const url = await Store.url(f); const a = document.
 // 확인 창이 막힌 곳에서도 되도록: 한 번 더 누르면 실행
 function armed(el, msg) { if (el.dataset.armed) return true; const old = el.textContent; el.dataset.armed = '1'; el.textContent = msg; setTimeout(() => { if (el.isConnected) { delete el.dataset.armed; el.textContent = old; } }, 4000); return false; }
 const ACT = {
+  idCheck: async el => {
+    const f = el.closest('form'), id = f.username.value.trim(), msg = $('#idMsg', f), show = (t, ok) => { msg.innerHTML = ok ? `<b style="color:var(--green)">${t}</b>` : `<span style="color:var(--red)">${t}</span>`; };
+    S.acc.idOk = '';
+    if (!/^[A-Za-z0-9_]{4,20}$/.test(id)) return show('아이디는 영문, 숫자, _ 로 4~20자여야 해요.');
+    msg.textContent = '확인하는 중…';
+    try { const r = await Store.account({ action: 'checkId', username: id }); if (f.username.value.trim() !== id) return; if (r.available) { S.acc.idOk = id; S.acc.username = id; show('쓸 수 있는 아이디예요.', true); } else show('이미 쓰고 있는 아이디예요. 다른 아이디를 넣어 주세요.'); }
+    catch (e) { show(e.message); }
+  },
   proofView: async el => { const w = window.open('', '_blank'); try { const u = await Store.proofUrl(el.dataset.id); if (w) w.location = u; else location.href = u; } catch (e) { if (w) w.close(); toast(e.message); } },
   tab: el => { S.tab = el.dataset.v; S.sel = null; S.q = 0; S.editing = null; render(); },
   logout: async () => { await Store.logout(); S.user = null; render(); },
@@ -940,6 +949,7 @@ const SUBMIT = {
     const miss = !S.acc.school ? '학교' : (!T && !d.grade) ? '학년' : (!T && !d.class_no) ? '반' : (!T && !d.number) ? '번호' : !d.name.trim() ? '이름' : (T && !d.subject) ? '과목' : !d.email.trim() ? '이메일' : !d.code ? '인증번호' : !d.username.trim() ? '아이디' : '';
     if (miss) { err.textContent = miss + (miss === '학교' ? '를 검색해서 골라 주세요.' : '을(를) 넣어 주세요.'); return; }
     if (!/^[A-Za-z0-9_]{4,20}$/.test(d.username.trim())) { err.textContent = '아이디는 영문, 숫자, _ 로 4~20자여야 해요.'; return; }
+    if (S.acc.idOk !== d.username.trim()) { err.textContent = '아이디 옆의 "중복 확인"을 눌러 주세요.'; return; }
     if (d.pw.length < 8) { err.textContent = '비밀번호는 8자 이상이어야 해요.'; return; }
     if (d.pw !== d.pw2) { err.textContent = '비밀번호 확인이 맞지 않아요.'; return; }
     if (!form.consent.checked) { err.textContent = '개인정보 수집·이용에 동의해야 가입할 수 있어요.'; return; }
@@ -1013,6 +1023,7 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (el && ACT[el.dataset.act]) { e.preventDefault(); ACT[el.dataset.act](el, e); }
 });
 document.addEventListener('submit', e => { const f = e.target.closest('form[data-submit]'); if (f) { e.preventDefault(); SUBMIT[f.dataset.submit](f); } });
+document.addEventListener('input', e => { if (e.target.name === 'username' && e.target.closest('form[data-submit=join]') && e.target.value.trim() !== S.acc.idOk) { const m = $('#idMsg'); if (m) m.textContent = ''; } });
 document.addEventListener('keydown', e => { const el = e.target.closest && e.target.closest('[data-enter]'); if (el && e.key === 'Enter') { e.preventDefault(); const b = el.parentElement.querySelector(`[data-act="${el.dataset.enter}"]`); if (b) b.click(); } });
 document.addEventListener('change', e => { const el = e.target.closest('[data-change]'); if (el && CHANGE[el.dataset.change]) CHANGE[el.dataset.change](el, e); });
 document.addEventListener('dragover', e => { const d = e.target.closest('[data-drop]'); if (d) { e.preventDefault(); d.classList.add('over'); } });

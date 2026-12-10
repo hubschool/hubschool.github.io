@@ -88,6 +88,16 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
 .consent-t th{white-space:nowrap;width:72px;vertical-align:top}.consent-t td,.consent-t th{font-size:13px;padding:6px 8px}
 .chk{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.5}.chk input{margin-top:4px;width:18px;height:18px;flex:none}
 .login .card{width:100%}
+.home{display:flex;flex-direction:column;gap:16px;max-width:1000px;margin:0 auto}
+.hello h1{font-size:24px}
+.notes{display:flex;flex-wrap:wrap;gap:8px}
+.note{border:1px solid var(--blue);background:var(--blue-bg);color:var(--blue);border-radius:99px;padding:8px 14px;font-weight:700}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.hcard{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);min-height:150px;cursor:pointer}
+.hcard:hover,.hcard:focus-visible{border-color:var(--blue);box-shadow:0 2px 10px rgba(29,78,216,.12)}
+.hcard b{font-size:18px}
+.hicon{font-size:30px;line-height:1}
+.brand.linkbtn{font-size:17px;font-weight:700;color:var(--ink);padding:0}
 </style>
 </head>
 <body>
@@ -389,16 +399,40 @@ const opts = (arr, cur) => arr.map(([v, l]) => `<option value="${esc(v)}"${Strin
 
 async function reload() { S.files = await Store.listFiles(S.user); S.lessons = await Store.lessons(); render(); }
 
+// 홈 화면 카드: 새 기능을 넣을 때는 여기에 한 줄만 추가하고 roles로 누구에게 보일지 정합니다.
+const HOME_CARDS = [
+  { tab: 'files', icon: '📷', title: '사진 올리기 · 내 파일', short: '내 파일', desc: '활동지, 프린트 풀이, 만든 교구 사진을 올리고 정리해요.', roles: ['student'], badge: () => { const n = S.files.filter(f => f.status === 'published').length; return n ? `공개된 결과물 ${n}개` : ''; } },
+  { tab: 'list', icon: '🗂️', title: '학생 파일', desc: '우리 교과 학생들이 올린 사진을 보고 내려받아요. Claude로 보내기도 여기서 해요.', roles: ['teacher'], badge: () => { const n = S.files.length; return n ? `자료 ${n}개` : ''; } },
+  { tab: 'sheet', icon: '✏️', title: '프린트 풀이', desc: '차시 프린트 문항을 눌러 크게 보고, 풀이와 피드백을 확인해요.', roles: ['student', 'teacher'] },
+  { tab: 'portfolio', icon: '📚', title: '포트폴리오', desc: '탐구 보고서를 학년별로 모아 보고 고쳐 넣어요.', roles: ['student'] },
+  { tab: 'report', icon: '🧩', title: '사진내용 정리', desc: '사진을 AI로 정리해 2D/3D 보고서를 만들고 공개해요.', roles: ['master'], badge: () => { const n = S.files.filter(f => f.type !== 'worksheet' && f.status !== 'published' && f.status !== 'draft').length; return n ? `정리 전 ${n}개` : ''; } },
+  { tab: 'feedback', icon: '💬', title: '풀이 피드백', desc: '차시 프린트 풀이에 문장 피드백을 달아요.', roles: ['master'] },
+  { tab: 'lessons', icon: '🗓️', title: '차시 관리', desc: '차시와 문항, 정답을 관리해요.', roles: ['master'] },
+  { tab: 'accounts', icon: '👥', title: '계정 관리', desc: '가입 승인, 계정 만들기, 비밀번호 초기화를 해요.', roles: ['master'], badge: () => { const n = S.users.filter(u => u.status === 'pending').length; return n ? `승인 대기 ${n}명` : ''; } },
+];
+
+function homePage() {
+  const cards = HOME_CARDS.filter(c => c.roles.includes(S.user.role));
+  const name = S.user.role === 'student' ? (S.users.find(u => u.id === S.user.id)?.name || S.user.name || '') : S.user.role === 'teacher' ? S.user.name : '마스터';
+  const role = { student: '학생', teacher: `${S.user.subject || ''} 선생님`, master: '마스터' }[S.user.role];
+  const notes = cards.map(c => c.badge && c.badge() ? `<button class="note" data-act="tab" data-v="${c.tab}">${c.icon} ${esc(c.badge())} →</button>` : '').join('');
+  return `<section class="home">
+   <div class="hello"><div><div class="muted" style="font-size:14px">${esc(role)}</div><h1 style="margin:2px 0 0">${esc(name)}${S.user.role === 'master' ? '' : '님'}, 안녕하세요</h1></div></div>
+   ${notes ? `<div class="notes">${notes}</div>` : ''}
+   <div class="hgrid">${cards.map(c => `<button class="hcard" data-act="tab" data-v="${c.tab}"><span class="hicon" aria-hidden="true">${c.icon}</span><b>${esc(c.title)}</b><span class="muted">${esc(c.desc)}</span>${c.badge && c.badge() ? `<span class="chip">${esc(c.badge())}</span>` : ''}</button>`).join('')}</div>
+  </section>`;
+}
+
 function render() {
   live3d.splice(0).forEach(stop => stop());
   const app = $('#app');
   if (CONFIG.MODE === 'test') { const b = $('#banner'); b.textContent = STORAGE_OK ? '테스트 모드: 올린 사진과 결과물은 이 브라우저에만 저장됩니다. AI 결과는 예시 초안입니다.' : '테스트 모드: 이 창은 저장이 막혀 있어서 새로고침하면 올린 사진이 사라져요. 파일을 내려받아 크롬이나 엣지로 열면 저장됩니다.'; b.classList.remove('hidden'); }
   if (!S.user) { app.innerHTML = loginView(); return; }
-  const tabs = { student: [['files', '내 파일'], ['sheet', '프린트 풀이'], ['portfolio', '포트폴리오']], teacher: [['list', '학생 파일'], ['sheet', '프린트 풀이']], master: [['report', '사진내용 정리'], ['feedback', '풀이 피드백'], ['lessons', '차시 관리'], ['accounts', '계정 관리']] }[S.user.role];
+  const tabs = [['home', '홈'], ...HOME_CARDS.filter(c => c.roles.includes(S.user.role)).map(c => [c.tab, c.short || c.title])];
   if (!tabs.some(t => t[0] === S.tab)) S.tab = tabs[0][0];
   const who = S.user.role === 'student' ? userName(S.user.id) : S.user.role === 'teacher' ? `${S.user.name} (${S.user.subject})` : '마스터';
-  const body = { files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage }[S.tab]();
-  app.innerHTML = `<header class="topbar noprint"><span class="brand">수학 활동 사진함</span><nav class="tabs" aria-label="메뉴">${tabs.map(([k, l]) => `<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}">${l}</button>`).join('')}</nav><div class="who">${esc(who)}<button class="btn sm" data-act="myPw">비밀번호 변경</button><button class="btn sm" data-act="logout">로그아웃</button></div></header><div class="wrap">${S.myPw ? myPwView() : ''}${body}</div>`;
+  const body = { home: homePage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage }[S.tab]();
+  app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로">수학 활동 사진함</button><nav class="tabs" aria-label="메뉴">${tabs.map(([k, l]) => `<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}">${l}</button>`).join('')}</nav><div class="who">${esc(who)}<button class="btn sm" data-act="myPw">비밀번호 변경</button><button class="btn sm" data-act="logout">로그아웃</button></div></header><div class="wrap">${S.myPw ? myPwView() : ''}${body}</div>`;
   hydrate();
 }
 async function hydrate() {

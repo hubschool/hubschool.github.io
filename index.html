@@ -113,6 +113,12 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
 .filebtn{align-self:flex-start;display:inline-flex;align-items:center;cursor:pointer}
 .hcard,.vbox,.consent{word-break:keep-all}
 body{overflow-wrap:break-word}
+.fgroups{display:flex;flex-direction:column;gap:8px}
+.fgroup{border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden}
+.fghead{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 14px;background:#fff;border:0;color:var(--ink);font-weight:700;font-size:15px;cursor:pointer;text-align:left}
+.fgroup.open .fghead{background:var(--blue-bg);border-bottom:1px solid var(--line)}
+.fgarrow{font-size:20px;line-height:1;color:var(--blue)}
+.fscroll{max-height:390px;overflow-y:auto;padding:8px;overscroll-behavior:contain}
 </style>
 </head>
 <body>
@@ -593,14 +599,21 @@ function studentFiles() {
     <div class="tabs" role="tablist"><button class="tab${S.sub === 'photo' ? ' on' : ''}" data-act="sub" data-v="photo">사진</button><button class="tab${S.sub === 'result' ? ' on' : ''}" data-act="sub" data-v="result">결과물</button></div>
     ${S.sub === 'photo' ? `<div class="viewer"><img data-file="${f.id}" alt="${esc(f.name)}"></div>` : result}</div>`;
   }
-  const list = S.files.map((x, i) => `<div><button class="item${x.id === S.sel ? ' on' : ''}" data-act="pick" data-id="${x.id}"><b>${esc(x.name)}</b><span class="muted">${esc(x.subject)} · ${esc(typeLabel(x))} · ${x.status === 'published' ? '결과물 공개됨' : '확인 중'}</span></button>
-    ${x.id === S.sel ? (S.editing === x.id ? editForm(x) : `<div class="actions" style="margin-top:6px"><button class="btn sm" data-act="move" data-d="-1" ${i === 0 ? 'disabled' : ''}>위로</button><button class="btn sm" data-act="move" data-d="1" ${i === S.files.length - 1 ? 'disabled' : ''}>아래로</button><label class="btn sm" style="display:inline-flex;align-items:center">다시 올리기<input type="file" accept="image/*" class="hidden" data-change="replace" data-id="${x.id}"></label><button class="btn sm" data-act="edit">수정</button><button class="btn sm danger" data-act="del">삭제</button></div>`) : ''}</div>`).join('');
+  const fileRow = (x, i, arr) => `<div><button class="item${x.id === S.sel ? ' on' : ''}" data-act="pick" data-id="${x.id}"><b>${esc(x.name)}</b><span class="muted">${x.type === 'worksheet' && lessonOf(x) ? esc(lessonOf(x).no + '차시') + ' · ' : ''}${esc(x.subject)} · ${fmtDate(x.createdAt)} · ${x.status === 'published' ? '결과물 공개됨' : '확인 중'}</span></button>
+    ${x.id === S.sel ? (S.editing === x.id ? editForm(x) : `<div class="actions" style="margin-top:6px"><button class="btn sm" data-act="move" data-d="-1" ${i === 0 ? 'disabled' : ''}>위로</button><button class="btn sm" data-act="move" data-d="1" ${i === arr.length - 1 ? 'disabled' : ''}>아래로</button><label class="btn sm" style="display:inline-flex;align-items:center">다시 올리기<input type="file" accept="image/*" class="hidden" data-change="replace" data-id="${x.id}"></label><button class="btn sm" data-act="edit">수정</button><button class="btn sm danger" data-act="del">삭제</button></div>`) : ''}</div>`;
+  // 활동 종류별로 묶고, 화살표를 누르면 그 종류에 올린 파일이 올린 순서대로 펼쳐짐 (5개 정도 보이고 나머지는 스크롤)
+  const list = Object.entries(TYPES).map(([k, label]) => {
+    const arr = S.files.filter(x => x.type === k); if (!arr.length) return '';
+    const open = S.fgOpen?.[k] ?? arr.some(x => x.id === S.sel);
+    return `<div class="fgroup${open ? ' open' : ''}"><button type="button" class="fghead" data-act="fgroup" data-v="${k}" aria-expanded="${open}"><span>${esc(label)} <span class="muted">(${arr.length})</span></span><span class="fgarrow" aria-hidden="true">${open ? '▾' : '▸'}</span></button>
+    ${open ? `<div class="list fscroll">${arr.map((x, i) => fileRow(x, i, arr)).join('')}</div>` : ''}</div>`;
+  }).join('');
   return `<div class="row up"><div class="main">${left}</div><aside class="side"><div class="card">
   <label class="field">1. 교과<select data-change="filt" data-k="upSubject">${opts(CONFIG.SUBJECTS.map(s => [s, s]), subj)}</select></label>
   <label class="field">2. 활동 종류<select data-change="filt" data-k="upType">${opts(Object.entries(TYPES), type)}</select></label>
   ${type === 'worksheet' ? `<label class="field">차시<select data-change="filt" data-k="upLesson">${ls.length ? opts(ls.map(l => [l.id, `${l.no}차시 ${l.title}`]), S.filt.upLesson) : '<option value="">등록된 차시가 없어요</option>'}</select></label>` : ''}
-  <div class="drop" data-drop>3. 사진 올리기<div class="grid2"><label class="btn primary" style="display:flex;align-items:center;justify-content:center">사진 고르기 (여러 장)<input type="file" accept="image/*" multiple class="hidden" data-change="upload"></label><label class="btn" style="display:flex;align-items:center;justify-content:center">바로 촬영<input type="file" accept="image/*" capture="environment" class="hidden" data-change="upload"></label></div><span class="muted">PC에서는 사진을 여기로 끌어다 놓아도 돼요.</span></div>
-  <b>내 파일 (${S.files.length})</b><div class="list">${list || '<div class="muted">아직 올린 사진이 없어요.</div>'}</div></div></aside></div>`;
+  <div class="drop" data-drop>3. 사진 올리기<div class="grid2"><label class="btn primary" style="display:flex;align-items:center;justify-content:center;white-space:nowrap">사진 고르기<input type="file" accept="image/*" multiple class="hidden" data-change="upload"></label><label class="btn" style="display:flex;align-items:center;justify-content:center">바로 촬영<input type="file" accept="image/*" capture="environment" class="hidden" data-change="upload"></label></div><span class="muted">여러 장을 한 번에 고를 수 있어요. PC에서는 사진을 여기로 끌어다 놓아도 돼요.</span></div>
+  <b>내 파일 (${S.files.length})</b><div class="fgroups">${list || '<div class="muted">아직 올린 사진이 없어요.</div>'}</div></div></aside></div>`;
 }
 function editForm(x) {
   const ls = S.lessons.filter(l => l.subject === x.subject);
@@ -846,13 +859,14 @@ async function doUpload(list) {
   const imgs = [...list].filter(f => f.type.startsWith('image/')); if (!imgs.length) return toast('사진 파일만 올릴 수 있어요.');
   toast(`${imgs.length}장 올리는 중…`); let last;
   for (const file of imgs.reverse()) last = await Store.addFile(S.user, { name: file.name, subject: subj, type, lessonId }, file);
-  S.sel = last.id; S.sub = 'photo'; await reload(); toast(`${subj} 교과로 ${imgs.length}장을 올렸어요.`);
+  S.sel = last.id; S.sub = 'photo'; S.fgOpen = { ...(S.fgOpen || {}), [type]: true }; await reload(); toast(`${subj} 교과로 ${imgs.length}장을 올렸어요.`);
 }
 async function download(f) { const url = await Store.url(f); const a = document.createElement('a'); a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }
 
 // 확인 창이 막힌 곳에서도 되도록: 한 번 더 누르면 실행
 function armed(el, msg) { if (el.dataset.armed) return true; const old = el.textContent; el.dataset.armed = '1'; el.textContent = msg; setTimeout(() => { if (el.isConnected) { delete el.dataset.armed; el.textContent = old; } }, 4000); return false; }
 const ACT = {
+  fgroup: el => { const k = el.dataset.v; S.fgOpen = S.fgOpen || {}; S.fgOpen[k] = !el.closest('.fgroup').classList.contains('open'); render(); },
   idCheck: async el => {
     const f = el.closest('form'), id = f.username.value.trim(), msg = $('#idMsg', f), show = (t, ok) => { msg.innerHTML = ok ? `<b style="color:var(--green)">${t}</b>` : `<span style="color:var(--red)">${t}</span>`; };
     S.acc.idOk = '';
@@ -911,7 +925,7 @@ const ACT = {
   printPage: () => window.print(),
   download: el => download(byId(el.dataset.id)),
   bulkDownload: async () => { if (!S.checked.size) return toast('내려받을 파일을 먼저 고르세요.'); for (const id of S.checked) { const f = byId(id); if (f) { await download(f); await new Promise(r => setTimeout(r, 400)); } } },
-  move: async el => { const i = S.files.findIndex(f => f.id === S.sel), j = i + +el.dataset.d; if (j < 0 || j >= S.files.length) return; const a = S.files[i], b = S.files[j]; await Store.updateFile(a.id, { order: b.order }); await Store.updateFile(b.id, { order: a.order }); await reload(); },
+  move: async el => { const cur = byId(S.sel), arr = S.user.role === 'student' && cur ? S.files.filter(f => f.type === cur.type) : S.files; const i = arr.findIndex(f => f.id === S.sel), j = i + +el.dataset.d; if (j < 0 || j >= arr.length) return; const a = arr[i], b = arr[j]; await Store.updateFile(a.id, { order: b.order }); await Store.updateFile(b.id, { order: a.order }); await reload(); },
   edit: () => { S.editing = S.sel; render(); },
   cancelEdit: () => { S.editing = null; render(); },
   del: async el => { const f = byId(S.sel); if (!armed(el, '한 번 더 누르면 삭제')) return; await Store.deleteFile(f.id); S.sel = null; await reload(); toast('지웠어요.'); },

@@ -1052,6 +1052,7 @@ function studentFiles() {
   const mine = S.files.filter(x => x.subject === subj);
   const f = mine.find(x => x.id === S.sel) || mine[0]; S.sel = f ? f.id : null;
   const subjN = s => S.files.filter(x => x.subject === s).length;
+  const byName = LS.get('photo-site.fileSort') === 'name'; // 내 파일 정렬: 올린 순(기본, 위로/아래로로 바꿈) 또는 이름순
   const ls = S.lessons.filter(l => l.subject === subj);
   const upPill = (k, v, cur, label, n) => `<button type="button" class="pill${v === cur ? ' on' : ''}" data-act="upPick" data-k="${k}" data-v="${esc(v)}" aria-pressed="${v === cur}">${esc(label)}${n ? ` <span style="font-size:.8em;opacity:.75">${n}</span>` : ''}</button>`;
   let left = `<div class="card"><div class="empty">${S.files.length ? `${esc(subj)}에 올린 사진이나 파일이 아직 없어요. 오른쪽에서 올리면 여기에서 미리 볼 수 있어요.` : '오른쪽에서 사진을 올리면 여기에서 미리 볼 수 있어요.'}</div></div>`;
@@ -1065,10 +1066,11 @@ function studentFiles() {
     ${S.sub === 'photo' ? `<div class="viewer"><img data-file="${f.id}" alt="${esc(f.name)}"></div>` : result}</div>`;
   }
   const fileRow = (x, i, arr) => `<div><button class="item${x.id === S.sel ? ' on' : ''}" data-act="pick" data-id="${x.id}"><b>${esc(x.name)}</b><span class="muted">${x.type === 'worksheet' && lessonOf(x) ? esc(lessonOf(x).no + '차시') + ' · ' : ''}${esc(x.subject)} · ${fmtDate(x.createdAt)} · ${x.status === 'published' ? '결과물 공개됨' : '확인 중'}</span></button>
-    ${x.id === S.sel ? (S.editing === x.id ? editForm(x) : `<div class="actions" style="margin-top:6px"><button class="btn sm" data-act="move" data-d="-1" ${i === 0 ? 'disabled' : ''}>위로</button><button class="btn sm" data-act="move" data-d="1" ${i === arr.length - 1 ? 'disabled' : ''}>아래로</button><label class="btn sm" style="display:inline-flex;align-items:center">다시 올리기<input type="file" accept="${FILE_ACCEPT}" class="hidden" data-change="replace" data-id="${x.id}"></label><button class="btn sm" data-act="edit">수정</button><button class="btn sm danger" data-act="del">삭제</button></div>`) : ''}</div>`;
+    ${x.id === S.sel ? (S.editing === x.id ? editForm(x) : `<div class="actions" style="margin-top:6px">${byName ? '' : `<button class="btn sm" data-act="move" data-d="-1" ${i === 0 ? 'disabled' : ''}>위로</button><button class="btn sm" data-act="move" data-d="1" ${i === arr.length - 1 ? 'disabled' : ''}>아래로</button>`}<label class="btn sm" style="display:inline-flex;align-items:center">다시 올리기<input type="file" accept="${FILE_ACCEPT}" class="hidden" data-change="replace" data-id="${x.id}"></label><button class="btn sm" data-act="edit">수정</button><button class="btn sm danger" data-act="del">삭제</button></div>`) : ''}</div>`;
   // 활동 종류별로 묶고, 화살표를 누르면 그 종류에 올린 파일이 올린 순서대로 펼쳐짐 (5개 정도 보이고 나머지는 스크롤)
   const list = Object.entries(TYPES).map(([k, label]) => {
     const arr = mine.filter(x => x.type === k); if (!arr.length) return '';
+    if (byName) arr.sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true, sensitivity: 'base' }));
     const open = S.fgOpen?.[k] ?? arr.some(x => x.id === S.sel);
     return `<div class="fgroup${open ? ' open' : ''}"><button type="button" class="fghead" data-act="fgroup" data-v="${k}" aria-expanded="${open}"><span>${esc(label)} <span class="muted">(${arr.length})</span></span><span class="fgarrow" aria-hidden="true">${open ? '▾' : '▸'}</span></button>
     ${open ? `<div class="list fscroll">${arr.map((x, i) => fileRow(x, i, arr)).join('')}</div>` : ''}</div>`;
@@ -1078,7 +1080,7 @@ function studentFiles() {
   <div class="field">2. 활동 종류 고르기<div class="pills">${Object.entries(TYPES).map(([k, l]) => upPill('upType', k, type, l)).join('')}</div></div>
   ${type === 'worksheet' ? `<label class="field">차시<select data-change="filt" data-k="upLesson">${ls.length ? opts(ls.map(l => [l.id, `${l.no}차시 ${l.title}`]), S.filt.upLesson) : '<option value="">등록된 차시가 없어요</option>'}</select></label>` : ''}
   <div class="drop" data-drop>3. 사진 또는 파일 올리기<div class="grid2"><label class="btn primary" style="display:flex;align-items:center;justify-content:center;white-space:nowrap">사진·파일 고르기<input type="file" accept="${FILE_ACCEPT}" multiple class="hidden" data-change="upload"></label><label class="btn" style="display:flex;align-items:center;justify-content:center">바로 촬영<input type="file" accept="image/*" capture="environment" class="hidden" data-change="upload"></label></div><span class="muted">여러 개를 한 번에 고를 수 있어요. 사진과 한글·PDF·워드·엑셀·파워포인트 파일(한 개 50MB까지)을 올릴 수 있어요. PC에서는 여기로 끌어다 놓아도 돼요.</span></div>
-  <b>내 파일 · ${esc(subj)} (${mine.length})</b><div class="fgroups">${list || `<div class="muted">${esc(subj)}에 올린 사진이나 파일이 없어요.</div>`}</div></div></aside></div>`;
+  <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between"><b>내 파일 · ${esc(subj)} (${mine.length})</b><span class="pills" role="group" aria-label="정렬" style="gap:4px">${[['order', '올린 순'], ['name', '이름순']].map(([v, l]) => `<button type="button" class="pill${(v === 'name') === byName ? ' on' : ''}" style="padding:4px 12px;font-size:13px;min-height:0" data-act="fileSort" data-v="${v}" aria-pressed="${(v === 'name') === byName}">${l}</button>`).join('')}</span></div><div class="fgroups">${list || `<div class="muted">${esc(subj)}에 올린 사진이나 파일이 없어요.</div>`}</div></div></aside></div>`;
 }
 function editForm(x) {
   const ls = S.lessons.filter(l => l.subject === x.subject);
@@ -1587,6 +1589,7 @@ const ACT = {
   bStep: el => { const it = boardItems(), i = it.findIndex(x => x.id === S.boardView), j = i + +el.dataset.d; if (it[j]) { S.boardView = it[j].id; render(); } },
   bDetail: el => { const f = byId(el.dataset.id); S.boardView = null; if (S.user.role === 'student') { S.tab = 'files'; S.sel = f.id; S.sub = 'photo'; S.filt.upSubject = f.subject; S.fgOpen = { ...(S.fgOpen || {}), [f.type]: true }; } else if (S.user.role === 'teacher') { S.tab = f.type === 'worksheet' ? 'sheet' : 'list'; S.sel = f.id; } else { S.tab = f.type === 'worksheet' ? 'feedback' : 'report'; S.sel = f.id; } S.q = 0; render(); window.scrollTo(0, 0); },
   upPick: el => { S.filt[el.dataset.k] = el.dataset.v; if (el.dataset.k === 'upSubject') LS.set('photo-site.lastSubject', el.dataset.v); render(); },
+  fileSort: el => { LS.set('photo-site.fileSort', el.dataset.v); render(); },
   fgroup: el => { const k = el.dataset.v; S.fgOpen = S.fgOpen || {}; S.fgOpen[k] = !el.closest('.fgroup').classList.contains('open'); render(); },
   idCheck: async el => {
     const f = el.closest('form'), id = f.username.value.trim(), msg = $('#idMsg', f), show = (t, ok) => { msg.innerHTML = ok ? `<b style="color:var(--green)">${t}</b>` : `<span style="color:var(--red)">${t}</span>`; };

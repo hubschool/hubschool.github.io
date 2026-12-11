@@ -1226,14 +1226,18 @@ function studentSearch() {
 /* ---------- 교과 선생님 ---------- */
 function teacherList() {
   const q = '', ft = S.filt.tType || '';
-  const rows = S.files.filter(f => matchStudent(f.owner) && (!ft || f.type === ft))
-    .sort((a, b) => b.createdAt - a.createdAt);
+  // 선생님은 자기 교과 파일만 (서버 권한도 같지만 화면에서도 한 번 더 거름). 정렬은 브라우저에 기억
+  const ts = LS.get('photo-site.tSort') || 'new', num = u => (+u.grade || 0) * 1e4 + (+u.cls || 0) * 100 + (+u.num || 0);
+  const nm = (a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true, sensitivity: 'base' });
+  const cmp = { new: (a, b) => b.createdAt - a.createdAt, old: (a, b) => a.createdAt - b.createdAt, student: (a, b) => num(stuOf(a.owner)) - num(stuOf(b.owner)) || nm(a, b), name: nm }[ts] || ((a, b) => b.createdAt - a.createdAt);
+  const rows = S.files.filter(f => (S.user.role !== 'teacher' || f.subject === S.user.subject) && matchStudent(f.owner) && (!ft || f.type === ft)).sort(cmp);
   const f = byId(S.sel);
   const detail = f ? `<div class="card" style="margin-top:16px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b style="font-size:17px">${esc(userName(f.owner))} · ${esc(f.name)}</b><button class="btn sm" data-act="closeSel">닫기</button></div>
     <div class="row"><div class="main"><div class="viewer"><img data-file="${f.id}" alt="${esc(f.name)}"></div></div><div class="side">${f.type === 'worksheet' ? `<p class="muted">차시 프린트는 문항별로 확대해서 볼 수 있어요.</p><button class="btn primary" data-act="goSheet" data-id="${f.id}">문항별 풀이 보기</button>` : f.status === 'published' ? reportHTML(f.report, { weather: true }) : '<div class="empty">아직 공개된 보고서가 없어요.</div>'}</div></div></div>` : '';
   return `<div class="card"><div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between"><div style="display:flex;flex-wrap:wrap;gap:12px">
    <div class="field">내 교과<span class="chip d2" style="font-size:14px;padding:8px 14px">${esc(S.user.subject)} 사진만</span></div>
    <label class="field">종류<select data-change="filt" data-k="tType"><option value="">전체</option>${opts(Object.entries(TYPES), ft)}</select></label>
+   <div class="field">정렬<div class="pills">${[['new', '최신순'], ['old', '오래된 순'], ['student', '학생 번호순'], ['name', '파일 이름순']].map(([v, l]) => `<button type="button" class="pill${v === ts ? ' on' : ''}" data-act="tSort" data-v="${v}" aria-pressed="${v === ts}">${l}</button>`).join('')}</div></div>
 </div>
    <div class="actions"><button class="btn" data-act="toClaude">선택한 자료 Claude로 보내기 (${S.checked.size})</button><button class="btn primary" data-act="bulkDownload">선택한 파일 내려받기 (${S.checked.size})</button></div></div>
    ${S.claudeText ? `<div class="card" style="background:#FFFBF7;border-color:#F3DCC8"><b>내 Claude에서 포트폴리오 정리하기</b><p class="muted" style="margin:0">아래 글이 복사되었어요. 새 창에서 열린 Claude 대화창에 붙여 넣으세요(Ctrl+V). 사진도 함께 보게 하려면 "선택한 파일 내려받기"로 받은 사진을 대화창에 끌어다 놓으세요. 복사가 안 됐다면 아래 칸을 눌러 전체 선택 후 복사하세요.</p><textarea readonly rows="8" style="width:100%;border:1px solid var(--line2);border-radius:8px;padding:8px;line-height:1.6" onclick="this.select()">${esc(S.claudeText)}</textarea><div class="actions"><a class="btn primary" href="https://claude.ai/new" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Claude 새 대화 열기</a><button class="btn" data-act="claudeClose">닫기</button></div></div>` : ''}
@@ -1655,6 +1659,7 @@ const ACT = {
   },
   lSubj: el => { S.filt.lSubj = el.dataset.v; render(); },
   lUpSubj: el => { const f = el.closest('form'); S.filt.lTitle = f.title.value; S.filt.lDesc = f.desc.value; S.filt.lUpSubj = el.dataset.v; render(); },
+  tSort: el => { LS.set('photo-site.tSort', el.dataset.v); render(); },
   libSort: el => { LS.set('photo-site.libSort', el.dataset.v); render(); },
   lFind: () => { S.filt.lQ = ($('#libQ')?.value || '').trim(); render(); setTimeout(() => $('#libQ')?.focus(), 0); },
   lFindClear: () => { S.filt.lQ = ''; render(); },

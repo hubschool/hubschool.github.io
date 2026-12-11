@@ -476,11 +476,11 @@ const idb = {
 };
 
 const TEST_USERS = [
-  { id: '20315', pw: '1234', role: 'student', name: '테스트학생1', grade: 2, cls: 3, num: 15 },
-  { id: '20407', pw: '1234', role: 'student', name: '테스트학생2', grade: 2, cls: 4, num: 7 },
-  { id: '10302', pw: '1234', role: 'student', name: '테스트학생3', grade: 1, cls: 3, num: 2 },
-  { id: 'math', pw: '1234', role: 'teacher', name: '수학 선생님', subject: '수학' },
-  { id: 'sci', pw: '1234', role: 'teacher', name: '과학 선생님', subject: '과학' },
+  { id: '20315', pw: '1234', role: 'student', name: '테스트학생1', grade: 2, cls: 3, num: 15, school: '8320105', schoolName: '시험고등학교' },
+  { id: '20407', pw: '1234', role: 'student', name: '테스트학생2', grade: 2, cls: 4, num: 7, school: '8320105', schoolName: '시험고등학교' },
+  { id: '10302', pw: '1234', role: 'student', name: '테스트학생3', grade: 1, cls: 3, num: 2, school: '8320104', schoolName: '시험중학교' },
+  { id: 'math', pw: '1234', role: 'teacher', name: '수학 선생님', subject: '수학', school: '8320105', schoolName: '시험고등학교' },
+  { id: 'sci', pw: '1234', role: 'teacher', name: '과학 선생님', subject: '과학', school: '8320105', schoolName: '시험고등학교' },
   { id: 'master', pw: '1234', role: 'master', name: '마스터' },
 ];
 
@@ -512,6 +512,14 @@ const LocalStore = {
   async logout() { SS.del('photo-site.user'); },
   async currentUser() { try { return JSON.parse(SS.get('photo-site.user')); } catch { return null; } },
   async users() { return TEST_USERS.map(({ pw, ...u }) => u); },
+  // 여러 학교: 테스트 모드에서는 math 선생님이 시험고등학교·시험중학교 두 곳에 다님
+  msch() { const d = this.data(); if (!d.msch) { d.msch = TEST_USERS.filter(u => u.school).map(u => ({ uid: u.id, code: u.school, name: u.schoolName, status: 'active' })).concat({ uid: 'math', code: '8320104', name: '시험중학교', status: 'active' }); this.save(d); } return d; },
+  async schoolList() { const m = new Map(); for (const s of this.msch().msch) if (s.status === 'active') m.set(s.code, s.name); return [...m].map(([code, name]) => ({ code, name })).sort((a, b) => a.name.localeCompare(b.name, 'ko')); },
+  async mySchools(user) { return this.msch().msch.filter(s => s.uid === user.id).map(({ code, name, status }) => ({ code, name, status })); },
+  async useSchool(user, code) { const s = this.msch().msch.find(x => x.uid === user.id && x.code === code && x.status === 'active'); if (!s) throw new Error('이 학교에 등록된 계정이 아니에요.'); const u = { ...user, school: s.code, schoolName: s.name }; SS.set('photo-site.user', JSON.stringify(u)); return u; },
+  async requestSchool(user, s) { const d = this.msch(); if (d.msch.some(x => x.uid === user.id && x.code === s.code)) throw new Error('이미 요청한 학교예요.'); d.msch.push({ uid: user.id, code: s.code, name: s.name, status: 'pending', createdAt: Date.now() }); this.save(d); },
+  async schoolReqs() { return this.msch().msch.filter(s => s.status === 'pending'); },
+  async decideSchool(uid, code, ok) { const d = this.msch(); if (ok) d.msch.forEach(s => { if (s.uid === uid && s.code === code) s.status = 'active'; }); else d.msch = d.msch.filter(s => !(s.uid === uid && s.code === code)); this.save(d); },
   async listFiles(user) {
     let f = this.data().files;
     if (user.role === 'student') f = f.filter(x => x.owner === user.id);
@@ -578,6 +586,13 @@ const SupaStore = {
     await this.client().auth.signOut();
   },
   async logout() { await this.client().auth.signOut(); this.me = null; },
+  // 여러 학교 (supabase/migration_multi_school.sql). 표가 아직 없으면 학교 고르기를 건너뜀
+  async schoolList() { const { data, error } = await this.client().rpc('photo_school_list'); if (error) return []; return (data || []).filter(r => r.code).map(r => ({ code: r.code, name: r.name || r.code })); },
+  async mySchools(user) { const { data, error } = await this.client().from('photo_member_schools').select('school_code,school_name,status').eq('user_id', user.uid); if (error) return []; return data.map(r => ({ code: r.school_code, name: r.school_name || r.school_code, status: r.status })); },
+  async useSchool(user, code) { const { error } = await this.client().rpc('photo_use_school', { code }); if (error) throw new Error(/등록된 계정/.test(error.message) ? '고른 학교에 등록된 계정이 아니에요.' : '학교를 바꾸지 못했어요: ' + error.message); return this.me = await this.member(user.uid); },
+  async requestSchool(user, s) { const { error } = await this.client().from('photo_member_schools').insert({ user_id: user.uid, school_code: s.code, school_name: s.name, status: 'pending' }); if (error) throw new Error(/duplicate/i.test(error.message) ? '이미 요청한 학교예요.' : '요청하지 못했어요: ' + error.message); },
+  async schoolReqs() { const { data, error } = await this.client().from('photo_member_schools').select('*').eq('status', 'pending').order('created_at'); if (error) return []; return data.map(r => ({ uid: r.user_id, code: r.school_code, name: r.school_name || r.school_code, createdAt: Date.parse(r.created_at) })); },
+  async decideSchool(uid, code, ok) { const q = this.client().from('photo_member_schools'); const { error } = ok ? await q.update({ status: 'active' }).eq('user_id', uid).eq('school_code', code) : await q.delete().eq('user_id', uid).eq('school_code', code); if (error) throw new Error(error.message); },
   async admin(body) { const { data, error } = await this.client().functions.invoke('admin-users', { body }); if (error) throw new Error('계정 관리 기능(admin-users)을 부르지 못했어요: ' + error.message); if (data?.error) throw new Error(data.error); return data; },
   async currentUser() { const { data } = await this.client().auth.getSession(); if (!data.session) return null; try { return this.me = await this.member(data.session.user.id); } catch { return null; } },
   async users() {
@@ -753,7 +768,7 @@ const statusChip = f => f.status === 'published' ? '<span class="chip pub">공�
 const typeLabel = f => f.type === 'worksheet' ? `${TYPES.worksheet}${lessonOf(f) ? ' ' + lessonOf(f).no + '차시' : ''}` : TYPES[f.type] || '';
 const opts = (arr, cur) => arr.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(l)}</option>`).join('');
 
-async function reload() { S.files = await Store.listFiles(S.user); S.lessons = await Store.lessons(); try { S.lib = await Store.libList(); } catch (e) { console.warn('자료실', e); S.lib = S.lib || []; } render(); }
+async function reload() { S.files = await Store.listFiles(S.user); S.lessons = await Store.lessons(); if (S.user.role === 'master') S.schReqs = await Store.schoolReqs().catch(() => []); try { S.lib = await Store.libList(); } catch (e) { console.warn('자료실', e); S.lib = S.lib || []; } render(); }
 
 // 홈 화면 카드: 새 기능을 넣을 때는 여기에 한 줄만 추가하고 roles로 누구에게 보일지 정합니다.
 const HOME_CARDS = [
@@ -865,7 +880,7 @@ function render() {
   if (!tabs.some(t => t[0] === S.tab)) S.tab = tabs[0][0];
   const who = S.user.role === 'student' ? userName(S.user.id) : S.user.role === 'teacher' ? `${S.user.name} (${S.user.subject})` : '마스터';
   const body = { home: homePage, board: boardPage, library: libraryPage, approve: approvePage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage }[S.tab]();
-  app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로"><span class="logo" aria-hidden="true">📒</span>학교 활동 모음집</button><nav class="tabs" aria-label="메뉴">${tabs.map(([k, l, ic]) => `<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}"><span class="ti" aria-hidden="true">${ic}</span><span>${l}</span></button>`).join('')}</nav><div class="who"><span>${esc(who)}</span><button class="btn sm" data-act="myPw">비밀번호 변경</button><button class="btn sm" data-act="logout">로그아웃</button></div></header><div class="wrap">${S.myPw ? myPwView() : ''}${body}</div>`;
+  app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로"><span class="logo" aria-hidden="true">📒</span>학교 활동 모음집</button><nav class="tabs" aria-label="메뉴">${tabs.map(([k, l, ic]) => `<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}"><span class="ti" aria-hidden="true">${ic}</span><span>${l}</span></button>`).join('')}</nav><div class="who"><span>${S.user.role !== 'master' ? `<button type="button" class="linkbtn" data-act="mySch" title="내 학교 보기·바꾸기" style="font-weight:700;padding:0">🏫 ${esc(S.user.schoolName || '학교 없음')}</button> · ` : ''}${esc(who)}</span><button class="btn sm" data-act="myPw">비밀번호 변경</button><button class="btn sm" data-act="logout">로그아웃</button></div></header><div class="wrap">${S.myPw ? myPwView() : ''}${S.mySch ? mySchView() : ''}${body}</div>`;
   hydrate(); boardLive();
 }
 async function hydrate() {
@@ -879,6 +894,44 @@ async function hydrate() {
   drawViz();
 }
 
+/* ---------- 내 학교: 지금 학교, 다른 학교로 바꾸기, (선생님) 다른 학교 추가 요청 ---------- */
+function mySchView() {
+  const list = S.mySchools || [], T = S.user.role === 'teacher', F = S.schFind;
+  return `<div class="card noprint" style="max-width:560px;margin-bottom:14px"><b style="font-size:16px">🏫 내 학교</b>
+   <div class="list">${list.length ? list.map(s => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;border:1px solid #E3E8EF;border-radius:14px;background:#fff"><b>${esc(s.name)}</b><span>${s.code === S.user.school ? '<span class="chip">지금 학교</span>' : s.status === 'pending' ? '<span class="chip">승인 대기</span>' : `<button type="button" class="btn sm" data-act="schUse" data-v="${esc(s.code)}">이 학교로 바꾸기</button>`}</span></div>`).join('') : `<div class="muted">${esc(S.user.schoolName || '등록된 학교가 없어요.')}</div>`}</div>
+   ${T ? `<div class="field">다른 학교도 다니나요? 학교를 찾아 추가를 요청하세요<div style="display:flex;gap:6px"><input id="schQ" placeholder="학교 이름 (예: 전주중앙)" style="flex:1;min-width:0" value="${esc(F?.q || '')}" data-enter="schFind"><button type="button" class="btn" data-act="schFind">검색</button></div></div>
+   ${F ? (F.list.length ? `<div class="list schoollist">${F.list.map((x, i) => `<button type="button" class="item" data-act="schReq" data-v="${i}"><b>${esc(x.name)}</b><span class="muted">${esc([x.region, x.kind, x.addr].filter(Boolean).join(' · '))}</span></button>`).join('')}</div>` : '<span class="muted">찾는 학교가 없어요. 이름을 다르게 넣어 보세요.</span>') : ''}
+   <span class="muted">학교를 누르면 추가 요청이 가요. 마스터가 승인하면 로그인할 때 그 학교를 고를 수 있어요.</span>` : ''}
+   <div class="actions"><button type="button" class="btn" data-act="mySch">닫기</button></div></div>`;
+}
+function schoolReqBox() {
+  const r = S.schReqs || []; if (!r.length) return '';
+  return `<div class="card" style="border-color:var(--blue);margin-bottom:14px"><b style="font-size:17px">🏫 학교 추가 요청 (${r.length})</b>
+   <div class="scroll"><table class="t"><thead><tr><th>선생님</th><th>지금 학교</th><th>추가할 학교</th><th></th></tr></thead><tbody>
+   ${r.map(x => { const u = S.users.find(v => v.uid === x.uid || v.id === x.uid) || {}; return `<tr><td>${esc(u.name || '')} <span class="muted">${esc(u.id || '')}${u.subject ? ' · ' + esc(u.subject) : ''}</span></td><td>${esc(u.schoolName || '')}</td><td><b>${esc(x.name)}</b></td><td><div class="actions" style="flex-wrap:nowrap"><button class="btn sm primary" data-act="schDecide" data-uid="${esc(x.uid)}" data-code="${esc(x.code)}" data-ok="1">승인</button><button class="btn sm danger" data-act="schDecide" data-uid="${esc(x.uid)}" data-code="${esc(x.code)}" data-ok="0">거절</button></div></td></tr>`; }).join('')}
+   </tbody></table></div><p class="muted" style="margin:0">승인하면 그 선생님이 로그인할 때 그 학교를 골라서 그 학교 학생 자료를 볼 수 있어요.</p></div>`;
+}
+// 로그인 화면 학교 목록: 처음 한 번 불러와 고르기 칸만 채움 (적던 아이디·비밀번호가 지워지지 않게)
+function loginSchoolOpts() {
+  const last = LS.get('photo-site.lastSchool') || '', L = S.schoolList;
+  if (!L && !loginSchoolOpts.busy) { loginSchoolOpts.busy = true; Store.schoolList().catch(() => []).then(l => { S.schoolList = l; loginSchoolOpts.busy = false; const sel = $('#loginSchool'); if (sel) { const v = sel.value; sel.innerHTML = loginSchoolOpts(); if (v) sel.value = v; sel.disabled = false; sel.closest('label').hidden = !l.length; } }); }
+  if (!L) return '<option value="">학교 목록을 불러오는 중…</option>';
+  return '<option value="">학교를 골라 주세요</option>' + L.map(s => `<option value="${esc(s.code)}"${s.code === last ? ' selected' : ''}>${esc(s.name)}</option>`).join('');
+}
+async function loginWithSchool(d) {
+  let u = await Store.login(d.id, d.pw);
+  if (u.role !== 'master') {
+    const act = (await Store.mySchools(u)).filter(s => s.status === 'active');
+    if (act.length) {
+      const code = d.school || (act.length === 1 ? act[0].code : '');
+      if (!code) { await Store.logout(); throw new Error('다니는 학교가 여러 곳이에요. 맨 위에서 학교를 골라 주세요.'); }
+      if (!act.some(s => s.code === code)) { await Store.logout(); throw new Error('고른 학교에 등록된 계정이 아니에요. 학교를 다시 골라 주세요.'); }
+      if (code !== u.school) u = await Store.useSchool(u, code);
+    }
+  }
+  if (d.school) LS.set('photo-site.lastSchool', d.school);
+  return u;
+}
 function myPwView() {
   return `<form class="card noprint" data-submit="myPw" style="max-width:460px;margin-bottom:14px"><b style="font-size:16px">비밀번호 변경</b>
    <label class="field">새 비밀번호 (8자 이상)<input name="pw" type="password" autocomplete="new-password"></label>
@@ -941,8 +994,9 @@ function loginView() {
    <button class="btn primary">임시 비밀번호 받기</button><p id="loginErr" class="muted" style="margin:0;color:var(--red)"></p>
    ${S.acc.resetDone ? `<div class="card" style="background:var(--bg)">${S.acc.resetDone}</div>` : ''}
    <div class="actions">${back}</div></form></div>`;
-  const hint = CONFIG.MODE === 'test' ? `<div class="muted">테스트 계정 (비밀번호 모두 1234)<br>학생: 20315, 20407, 10302 · 선생님: math(수학), sci(과학) · 마스터: master</div>` : '';
+  const hint = CONFIG.MODE === 'test' ? `<div class="muted">테스트 계정 (비밀번호 모두 1234)<br>학생: 20315, 20407(시험고), 10302(시험중) · 선생님: math(수학, 두 학교), sci(과학) · 마스터: master</div>` : '';
   return `<div class="login"><form class="card" data-submit="login"><div class="loginlogo"><span class="logo" aria-hidden="true">📒</span><div><h1 style="margin:0;font-size:24px">학교 활동 모음집</h1><p class="muted" style="margin:0">학교 활동 사진을 모아요</p></div></div>
+  <label class="field"${S.schoolList && !S.schoolList.length ? ' hidden' : ''}>학교<select name="school" id="loginSchool"${S.schoolList ? '' : ' disabled'}>${loginSchoolOpts()}</select></label>
   <label class="field">아이디<input name="id" autocomplete="username"></label>
   <label class="field">비밀번호<input name="pw" type="password" autocomplete="current-password"></label>
   <button class="btn primary" style="height:50px;font-size:17px">로그인</button><p id="loginErr" class="muted" style="margin:0;color:var(--red)"></p>
@@ -1315,7 +1369,7 @@ function accountsPage() {
   const R = { student: '학생', teacher: '교과 선생님', master: '마스터' };
   const fmt = { student: '학번(아이디),이름,학년,반,번호,비밀번호\n예) 20315,홍길동,2,3,15,abc1234', teacher: '아이디,이름,교과,비밀번호\n예) math1,김선생,수학,abc1234', master: '아이디,이름,비밀번호' }[role];
   const pendBox = pendingBox(pending);
-  return `<div class="row"><div class="main">${pendBox}<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">계정 (${people.length})</b>${CONFIG.MODE === 'test' ? '<span class="chip">테스트 모드: 고정 계정</span>' : ''}</div>
+  return `<div class="row"><div class="main">${schoolReqBox()}${pendBox}<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">계정 (${people.length})</b>${CONFIG.MODE === 'test' ? '<span class="chip">테스트 모드: 고정 계정</span>' : ''}</div>
    <div class="scroll"><table class="t"><thead><tr><th>역할</th><th>학교</th><th>아이디</th><th>이름</th><th>학년·반·번호 / 교과</th><th>이메일</th><th>비밀번호</th></tr></thead><tbody>
    ${people.map(u => `<tr><td>${R[u.role] || esc(u.role)}</td><td>${esc(u.schoolName || '')}</td><td>${esc(u.id)}</td><td>${esc(u.name)}</td><td>${u.role === 'student' ? `${u.grade}학년 ${u.cls}반 ${u.num}번` : esc(u.subject || '')}</td><td>${esc(u.email || '')}</td><td>${S.pwFor === u.id ? `<form class="actions" data-submit="resetPw" data-id="${esc(u.id)}"><input name="pw" type="password" placeholder="새 비밀번호 6자 이상" style="height:34px;border:1px solid var(--line2);border-radius:6px;padding:0 8px"><button class="btn sm primary">바꾸기</button></form>` : `<button class="btn sm" data-act="pwFor" data-id="${esc(u.id)}">비밀번호 바꾸기</button>`}</td></tr>`).join('')}
    </tbody></table></div></div></div>
@@ -1624,7 +1678,7 @@ const ACT = {
   },
   proofView: async el => { const w = window.open('', '_blank'); try { const u = await Store.proofUrl(el.dataset.id); if (w) w.location = u; else location.href = u; } catch (e) { if (w) w.close(); toast(e.message); } },
   tab: el => { S.tab = el.dataset.v; S.sel = null; S.q = 0; S.editing = null; S.boardView = null; render(); window.scrollTo(0, 0); },
-  logout: async () => { await Store.logout(); S.user = null; S.files = []; S.users = []; S.boardView = null; render(); },
+  logout: async () => { await Store.logout(); S.user = null; S.files = []; S.users = []; S.boardView = null; S.mySch = false; S.schFind = null; S.schoolList = null; render(); },
   pick: el => { S.sel = el.dataset.id; S.editing = null; S.q = 0; render(); },
   clearSearch: () => { ['sGrade', 'sCls', 'sNum', 'sName'].forEach(k => delete S.filt[k]); render(); },
   screen: el => { const keep = S.acc.email && !S.acc.done ? { email: S.acc.email, name: S.acc.name } : {}; S.screen = el.dataset.v; S.acc = keep; render(); window.scrollTo(0, 0); },
@@ -1637,6 +1691,11 @@ const ACT = {
     catch (e) { el.disabled = false; el.textContent = '인증번호 받기'; err.textContent = e.message; }
   },
   myPw: () => { S.myPw = !S.myPw; render(); },
+  mySch: async () => { S.mySch = !S.mySch; S.schFind = null; if (S.mySch) S.mySchools = await Store.mySchools(S.user).catch(() => []); render(); },
+  schUse: async el => { el.disabled = true; try { S.user = await Store.useSchool(S.user, el.dataset.v); LS.set('photo-site.lastSchool', el.dataset.v); S.mySchools = await Store.mySchools(S.user); S.users = await Store.users(); S.tab = ''; S.sel = null; await reload(); toast(`${S.user.schoolName}(으)로 바꿨어요.`); } catch (e) { el.disabled = false; toast(e.message); } },
+  schFind: async el => { const q = ($('#schQ')?.value || '').trim(); if (q.length < 2) return toast('학교 이름을 두 글자 이상 넣어 주세요.'); el.disabled = true; el.textContent = '찾는 중…'; try { const r = await Store.account({ action: 'schools', q }); S.schFind = { q, list: r.schools || [] }; render(); } catch (e) { el.disabled = false; el.textContent = '검색'; toast(e.message); } },
+  schReq: async el => { const s = S.schFind?.list[+el.dataset.v]; if (!s) return; if ((S.mySchools || []).some(x => x.code === s.code)) return toast('이미 목록에 있는 학교예요.'); try { await Store.requestSchool(S.user, { code: s.code, name: s.name }); S.mySchools = await Store.mySchools(S.user); S.schFind = null; render(); toast('요청했어요. 마스터가 승인하면 그 학교로도 로그인할 수 있어요.'); } catch (e) { toast(e.message); } },
+  schDecide: async el => { const ok = el.dataset.ok === '1'; if (!ok && !armed(el, '한 번 더 누르면 거절')) return; try { await Store.decideSchool(el.dataset.uid, el.dataset.code, ok); S.schReqs = await Store.schoolReqs(); render(); toast(ok ? '승인했어요.' : '요청을 지웠어요.'); } catch (e) { toast(e.message); } },
   joinRole: el => { const f = $('form[data-submit=join]'); if (f) keepAcc(f); S.acc.role = el.dataset.v || (S.acc.role === 'teacher' ? 'student' : 'teacher'); if (!el.dataset.v && el.closest('.rolepick')) S.acc.role = ''; render(); },
   schoolFind: async el => {
     const form = el.closest('form'); keepAcc(form); const err = $('#loginErr', form); err.textContent = '';
@@ -1766,7 +1825,7 @@ const SUBMIT = {
   resetPw: async form => { const pw = form.pw.value; if (pw.length < 6) return toast('6자 이상으로 넣어 주세요.'); try { await Store.resetPassword(form.dataset.id, pw); S.pwFor = null; render(); toast('비밀번호를 바꿨어요.'); } catch (e) { toast(e.message); } },
   saveSetup: form => { const d = Object.fromEntries(new FormData(form)); if (!/^https:\/\/.+/.test(d.url.trim()) || d.key.trim().length < 20) return toast('주소와 키를 확인해 주세요.'); try { localStorage.setItem('photo-site.supabase', JSON.stringify({ url: d.url.trim().replace(/\/$/, ''), key: d.key.trim() })); location.reload(); } catch { toast('이 창에서는 설정을 저장할 수 없어요. 파일을 내려받아 브라우저로 열어 주세요.'); } },
   signup: async form => { const d = Object.fromEntries(new FormData(form)); const err = $('#loginErr'); if (!d.id || !d.pw || d.pw.length < 6) { err.textContent = '아이디와 6자 이상 비밀번호를 넣어 주세요.'; return; } try { await Store.signUp(d.id, d.pw, d.name || d.id); err.style.color = 'var(--green)'; err.textContent = `"${d.id}" 계정을 만들었어요. 다른 계정도 만들고, 다 만들면 SQL로 역할을 정해 주세요.`; form.reset(); } catch (e) { err.style.color = 'var(--red)'; err.textContent = e.message; } },
-  login: async form => { const d = Object.fromEntries(new FormData(form)); if (!d.id || !d.pw) { $('#loginErr').textContent = '아이디와 비밀번호를 넣어 주세요.'; return; } try { S.user = await Store.login(d.id, d.pw); S.users = await Store.users(); S.tab = ''; S.sel = null; await reload(); } catch (e) { $('#loginErr').textContent = e.message || '로그인 중 문제가 생겼어요.'; console.error(e); } },
+  login: async form => { const d = Object.fromEntries(new FormData(form)); if (!d.id || !d.pw) { $('#loginErr').textContent = '아이디와 비밀번호를 넣어 주세요.'; return; } try { S.user = await loginWithSchool(d); S.users = await Store.users(); S.tab = ''; S.sel = null; await reload(); } catch (e) { $('#loginErr').textContent = e.message || '로그인 중 문제가 생겼어요.'; console.error(e); } },
   saveEdit: async form => { const d = Object.fromEntries(new FormData(form)); await Store.updateFile(form.dataset.id, { name: d.name.trim() || '사진', subject: d.subject, type: d.type, lessonId: d.lessonId || null }); S.editing = null; if (S.user.role === 'student' && d.subject) { S.filt.upSubject = d.subject; S.sel = form.dataset.id; } await reload(); toast('고쳤어요.'); },
   savePf: async form => { const d = Object.fromEntries(new FormData(form)); await Store.updateFile(form.dataset.id, { studentEdit: d }); S.pfEdit = null; await reload(); toast('포트폴리오에 고친 내용을 저장했어요.'); },
   saveReport: async form => { const f = byId(form.dataset.id); await Store.updateFile(f.id, { report: readReportForm(form, f.report) }); await reload(); toast('저장했어요.'); },

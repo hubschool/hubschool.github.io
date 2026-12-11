@@ -309,6 +309,7 @@ const CONFIG = {
   SUPABASE_ANON_KEY: '',        // Supabase 프로젝트의 anon(public) key
   ID_DOMAIN: 'mathphoto.school', // 아이디만으로 로그인하도록 내부에서 아이디@도메인 형식을 씀 (메일은 보내지 않음)
   BUCKET: 'photos',
+  DEFAULT_SCHOOL: { code: '9999901', name: 'hub고등학교' }, // 로그인 화면에 처음 들어 있는 학교 (지금은 연습 학교)
   SUBJECTS: ['국어', '수학', '영어', '과학', '사회'], // 교과 목록 (나중에 늘릴 수 있음. account 함수의 SUBJECTS와 같게)
 };
 // 배포할 때: config.js 파일이 window.PHOTO_CONFIG로 Supabase 주소와 키를 넣어 줌
@@ -911,12 +912,19 @@ function schoolReqBox() {
    ${r.map(x => { const u = S.users.find(v => v.uid === x.uid || v.id === x.uid) || {}; return `<tr><td>${esc(u.name || '')} <span class="muted">${esc(u.id || '')}${u.subject ? ' · ' + esc(u.subject) : ''}</span></td><td>${esc(u.schoolName || '')}</td><td><b>${esc(x.name)}</b></td><td><div class="actions" style="flex-wrap:nowrap"><button class="btn sm primary" data-act="schDecide" data-uid="${esc(x.uid)}" data-code="${esc(x.code)}" data-ok="1">승인</button><button class="btn sm danger" data-act="schDecide" data-uid="${esc(x.uid)}" data-code="${esc(x.code)}" data-ok="0">거절</button></div></td></tr>`; }).join('')}
    </tbody></table></div><p class="muted" style="margin:0">승인하면 그 선생님이 로그인할 때 그 학교를 골라서 그 학교 학생 자료를 볼 수 있어요.</p></div>`;
 }
-// 로그인 화면 학교 목록: 처음 한 번 불러와 고르기 칸만 채움 (적던 아이디·비밀번호가 지워지지 않게)
-function loginSchoolOpts() {
-  const last = LS.get('photo-site.lastSchool') || '', L = S.schoolList;
-  if (!L && !loginSchoolOpts.busy) { loginSchoolOpts.busy = true; Store.schoolList().catch(() => []).then(l => { S.schoolList = l; loginSchoolOpts.busy = false; const sel = $('#loginSchool'); if (sel) { const v = sel.value; sel.innerHTML = loginSchoolOpts(); if (v) sel.value = v; sel.disabled = false; sel.closest('label').hidden = !l.length; } }); }
-  if (!L) return '<option value="">학교 목록을 불러오는 중…</option>';
-  return '<option value="">학교를 골라 주세요</option>' + L.map(s => `<option value="${esc(s.code)}"${s.code === last ? ' selected' : ''}>${esc(s.name)}</option>`).join('');
+// 로그인 화면 학교 고르기: 회원가입처럼 학교 이름으로 검색해서 고름. 고를 때 화면을 다시 그리지 않아 적던 아이디·비밀번호가 그대로 남음
+function defSchool() { return CONFIG.MODE === 'test' ? { code: '8320105', name: '시험고등학교' } : CONFIG.DEFAULT_SCHOOL; }
+function loginSchoolHTML() {
+  if (!S.schoolList && !loginSchoolHTML.busy) { loginSchoolHTML.busy = true; Store.schoolList().catch(() => []).then(l => { S.schoolList = l; loginSchoolHTML.busy = false; }); }
+  const code = LS.get('photo-site.lastSchool') || defSchool()?.code || '', name = LS.get('photo-site.lastSchoolName') || (code === defSchool()?.code ? defSchool().name : '');
+  return `<div class="field" id="lsBox">학교<input type="hidden" name="school" value="${esc(name ? code : '')}">
+   <div id="lsChosen" style="display:${name ? 'flex' : 'none'};align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border:2px solid #9CC3F5;border-radius:12px;background:#F2F8FF"><b id="lsName">🏫 ${esc(name)}</b><button type="button" class="btn sm" data-act="lsChange">바꾸기</button></div>
+   <div id="lsSearch" style="display:${name ? 'none' : 'flex'};flex-direction:column;gap:6px"><div style="display:flex;gap:6px"><input id="lsQ" placeholder="학교 이름 (예: hub고)" style="flex:1;min-width:0" data-enter="lsFind" enterkeyhint="search"><button type="button" class="btn" data-act="lsFind">검색</button></div><div id="lsList" class="list schoollist"></div></div></div>`;
+}
+async function loginSchoolPool() {
+  if (!S.schoolList) S.schoolList = await Store.schoolList().catch(() => []);
+  const m = new Map((S.schoolList || []).map(s => [s.code, s.name])); const d = defSchool(); if (d && !m.has(d.code)) m.set(d.code, d.name);
+  return [...m].map(([code, name]) => ({ code, name })).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
 }
 async function loginWithSchool(d) {
   let u = await Store.login(d.id, d.pw);
@@ -929,7 +937,7 @@ async function loginWithSchool(d) {
       if (code !== u.school) u = await Store.useSchool(u, code);
     }
   }
-  if (d.school) LS.set('photo-site.lastSchool', d.school);
+  if (d.school) { LS.set('photo-site.lastSchool', d.school); const nm = $('#lsName')?.textContent.replace('🏫', '').trim(); if (nm) LS.set('photo-site.lastSchoolName', nm); }
   return u;
 }
 function myPwView() {
@@ -996,7 +1004,7 @@ function loginView() {
    <div class="actions">${back}</div></form></div>`;
   const hint = CONFIG.MODE === 'test' ? `<div class="muted">테스트 계정 (비밀번호 모두 1234)<br>학생: 20315, 20407(시험고), 10302(시험중) · 선생님: math(수학, 두 학교), sci(과학) · 마스터: master</div>` : '';
   return `<div class="login"><form class="card" data-submit="login"><div class="loginlogo"><span class="logo" aria-hidden="true">📒</span><div><h1 style="margin:0;font-size:24px">학교 활동 모음집</h1><p class="muted" style="margin:0">학교 활동 사진을 모아요</p></div></div>
-  <label class="field"${S.schoolList && !S.schoolList.length ? ' hidden' : ''}>학교<select name="school" id="loginSchool"${S.schoolList ? '' : ' disabled'}>${loginSchoolOpts()}</select></label>
+  ${loginSchoolHTML()}
   <label class="field">아이디<input name="id" autocomplete="username"></label>
   <label class="field">비밀번호<input name="pw" type="password" autocomplete="current-password"></label>
   <button class="btn primary" style="height:50px;font-size:17px">로그인</button><p id="loginErr" class="muted" style="margin:0;color:var(--red)"></p>
@@ -1692,7 +1700,11 @@ const ACT = {
   },
   myPw: () => { S.myPw = !S.myPw; render(); },
   mySch: async () => { S.mySch = !S.mySch; S.schFind = null; if (S.mySch) S.mySchools = await Store.mySchools(S.user).catch(() => []); render(); },
-  schUse: async el => { el.disabled = true; try { S.user = await Store.useSchool(S.user, el.dataset.v); LS.set('photo-site.lastSchool', el.dataset.v); S.mySchools = await Store.mySchools(S.user); S.users = await Store.users(); S.tab = ''; S.sel = null; await reload(); toast(`${S.user.schoolName}(으)로 바꿨어요.`); } catch (e) { el.disabled = false; toast(e.message); } },
+  lsChange: () => { $('#lsChosen').style.display = 'none'; $('#lsSearch').style.display = 'flex'; $('#lsQ').focus(); ACT.lsFind(); },
+  lsFind: async () => { const q = ($('#lsQ')?.value || '').trim().toLowerCase(), box = $('#lsList'); if (!box) return; const L = (await loginSchoolPool()).filter(s => !q || s.name.toLowerCase().includes(q));
+    box.innerHTML = L.length ? L.slice(0, 30).map(s => `<button type="button" class="item" data-act="lsPick" data-code="${esc(s.code)}" data-name="${esc(s.name)}"><b>${esc(s.name)}</b></button>`).join('') : '<span class="muted">가입된 학교 중에 찾는 학교가 없어요. 처음이면 아래 회원가입을 눌러 주세요.</span>'; },
+  lsPick: el => { const f = el.closest('form'); f.school.value = el.dataset.code; $('#lsName').textContent = '🏫 ' + el.dataset.name; $('#lsChosen').style.display = 'flex'; $('#lsSearch').style.display = 'none'; $('#lsList').innerHTML = ''; f.id.focus(); },
+  schUse: async el => { el.disabled = true; try { S.user = await Store.useSchool(S.user, el.dataset.v); LS.set('photo-site.lastSchool', el.dataset.v); LS.set('photo-site.lastSchoolName', S.user.schoolName || ''); S.mySchools = await Store.mySchools(S.user); S.users = await Store.users(); S.tab = ''; S.sel = null; await reload(); toast(`${S.user.schoolName}(으)로 바꿨어요.`); } catch (e) { el.disabled = false; toast(e.message); } },
   schFind: async el => { const q = ($('#schQ')?.value || '').trim(); if (q.length < 2) return toast('학교 이름을 두 글자 이상 넣어 주세요.'); el.disabled = true; el.textContent = '찾는 중…'; try { const r = await Store.account({ action: 'schools', q }); S.schFind = { q, list: r.schools || [] }; render(); } catch (e) { el.disabled = false; el.textContent = '검색'; toast(e.message); } },
   schReq: async el => { const s = S.schFind?.list[+el.dataset.v]; if (!s) return; if ((S.mySchools || []).some(x => x.code === s.code)) return toast('이미 목록에 있는 학교예요.'); try { await Store.requestSchool(S.user, { code: s.code, name: s.name }); S.mySchools = await Store.mySchools(S.user); S.schFind = null; render(); toast('요청했어요. 마스터가 승인하면 그 학교로도 로그인할 수 있어요.'); } catch (e) { toast(e.message); } },
   schDecide: async el => { const ok = el.dataset.ok === '1'; if (!ok && !armed(el, '한 번 더 누르면 거절')) return; try { await Store.decideSchool(el.dataset.uid, el.dataset.code, ok); S.schReqs = await Store.schoolReqs(); render(); toast(ok ? '승인했어요.' : '요청을 지웠어요.'); } catch (e) { toast(e.message); } },

@@ -1508,7 +1508,7 @@ const PE = {
     else if (a === 'close') { if (this.dirty && this.drawn()) return this.ask('저장하지 않고 닫을까요?', '그린 내용이 사라져요.', [['저장 안 하고 닫기', 'danger', () => this.shut()], ['계속 그리기', '', null]]); this.shut(); }
     else if (a === 'save') {
       if (!this.drawn()) return toast('아직 그린 것이 없어요.');
-      if (this.doc) { const n = this.drawn(); return this.ask('새 그림 파일로 저장해요', `그린 ${n}쪽이 새 그림 파일(PNG) ${n}개로 저장돼요. 원래 문서 파일은 그대로 남아요.`, [['저장', 'primary', () => this.save(true)], ['취소', '', null]]); }
+      if (this.doc) { const n = this.pages.length; return this.ask('새 그림 파일로 저장해요', `${n > 1 ? `모든 쪽(${n}쪽)이 그린 내용과 함께 새 그림 파일(PNG) ${n}개로` : '새 그림 파일(PNG)로'} 저장돼요. 원래 문서 파일은 그대로 남아요.`, [['저장', 'primary', () => this.save(true)], ['취소', '', null]]); }
       this.ask('⚠️ 원본 파일이 변경됩니다', '지금 그린 내용이 원래 사진에 합쳐져서 저장돼요. 저장한 뒤에는 원래 사진으로 되돌릴 수 없어요. 원래 사진을 남기고 싶으면 "새 파일로 저장"을 고르세요.',
         [['원본에 덮어쓰기', 'primary', () => this.save(false)], ['새 파일로 저장', '', () => this.save(true)], ['취소', '', null]]);
     }
@@ -1524,20 +1524,22 @@ const PE = {
     if (this.doc) {
       try {
         const f = this.f, stem = f.name.replace(/\.[^.]+$/, ''), cur = this.pages[this.pi]; cur.strokes = this.strokes;
-        const ink = document.createElement('canvas'), ic = ink.getContext('2d'), sv = [this.ctx, this.W, this.H]; let last = null, k = 0;
-        for (const [i, p] of this.pages.entries()) {
-          if (!p.strokes.length) continue;
+        const ink = document.createElement('canvas'), ic = ink.getContext('2d'), sv = [this.ctx, this.W, this.H]; let first = null, k = 0;
+        const n = this.pages.length;
+        for (let i = n - 1; i >= 0; i--) { // 그리지 않은 쪽도 모두 저장 (2026-12-11 사용자 요청). 목록 맨 위에 1쪽이 오도록 뒤 쪽부터
+          btn.textContent = `저장 중… (${n - i}/${n})`;
+          const p = await this.loadPage(i);
           ink.width = p.W; ink.height = p.H; this.ctx = ic; this.W = p.W; this.H = p.H;
           for (const s of p.strokes) s.tool === 'text' ? this.drawText(ic, s) : this.drawStroke(ic, s);
           const out = document.createElement('canvas'); out.width = p.W; out.height = p.H; const c = out.getContext('2d');
           c.drawImage(p.img, 0, 0); c.drawImage(ink, 0, 0);
           const png = p.W * p.H <= 4000000;
           const blob = await new Promise(r => out.toBlob(r, png ? 'image/png' : 'image/jpeg', 0.92)); if (!blob) throw new Error('그림을 파일로 만들지 못했어요.');
-          btn.textContent = `저장 중… (${++k}/${this.drawn()})`;
-          last = await Store.addFile(S.user, { subject: f.subject, type: f.type, lessonId: f.lessonId || null, name: `${stem}${this.pages.length > 1 ? ` ${i + 1}쪽` : ''} (그림)${png ? '.png' : '.jpg'}` }, blob);
+          k++; const nf = await Store.addFile(S.user, { subject: f.subject, type: f.type, lessonId: f.lessonId || null, name: `${stem}${this.pages.length > 1 ? ` ${i + 1}쪽` : ''} (그림)${png ? '.png' : '.jpg'}` }, blob);
+          first = nf;
         }
         [this.ctx, this.W, this.H] = sv;
-        if (last) { S.sel = last.id; S.sub = 'photo'; S.fgOpen = { ...(S.fgOpen || {}), [f.type]: true }; }
+        if (first) { S.sel = first.id; S.sub = 'photo'; S.fgOpen = { ...(S.fgOpen || {}), [f.type]: true }; }
         this.dirty = false; this.shut(); await reload(); toast(`그림 파일 ${k}개로 저장했어요. 원래 문서는 그대로예요.`);
       } catch (e) { console.error(e); btn.disabled = false; btn.textContent = '저장'; toast('저장하지 못했어요: ' + (e.message || '인터넷 연결을 확인해 주세요.')); }
       return;

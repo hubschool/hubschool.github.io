@@ -223,7 +223,9 @@ body{background:var(--bg)}
 .litem .ltx{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:3px}
 .litem .ltx b{font-size:17px;word-break:break-all}
 .litem .ltx p{margin:0;color:var(--ink2);line-height:1.6;white-space:pre-wrap}
-.litem .lact{display:flex;gap:8px;flex-wrap:wrap}
+.litem .lact{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.litem .lmove{display:flex;flex-direction:column;gap:2px}.litem .lmove .btn{height:24px;min-width:34px;padding:0 6px;font-size:11px;line-height:1}
+.ltools{display:flex;flex-direction:column;gap:12px}
 .litem .btn.big{height:48px;padding:0 20px;font-size:16px;font-weight:700}
 .lgroup:nth-of-type(5n+1) .lic{background:#FFF8DD}.lgroup:nth-of-type(5n+2) .lic{background:#EDFAEC}.lgroup:nth-of-type(5n+3) .lic{background:#FFF1E6}.lgroup:nth-of-type(5n+4) .lic{background:#F3EEFF}
 .lup{background:#F2F8FF;border:2px dashed #9CC3F5}
@@ -537,7 +539,8 @@ const LocalStore = {
   async approve() { throw new Error('테스트 모드에서는 쓸 수 없어요.'); },
   async proofUrl() { throw new Error('테스트 모드에서는 쓸 수 없어요.'); },
   async resetAll() { const d = this.data(); for (const f of d.files) await idb.del(f.id); LS.del(this.key); this.urls = {}; },
-  async libList() { return (this.data().lib || []).slice(); },
+  async libList() { return (this.data().lib || []).map(x => ({ ...x, sortOrder: x.sortOrder ?? -x.createdAt / 1000 })); },
+  async libMove(id, order) { const d = this.data(); const x = (d.lib || []).find(v => v.id === id); if (x) { x.sortOrder = order; this.save(d); } },
   async libAdd(user, meta, file) { const d = this.data(); const id = uid(); await idb.put('lib:' + id, file); (d.lib = d.lib || []).push({ id, ...meta, fileName: file.name, size: file.size, mime: file.type, uploader: user.uid || user.id, uploaderName: user.name, createdAt: Date.now() }); this.save(d); },
   async libDel(id) { const d = this.data(); d.lib = (d.lib || []).filter(x => x.id !== id); this.save(d); await idb.del('lib:' + id); },
   async libUrl(x) { const b = await idb.get('lib:' + x.id); return b ? URL.createObjectURL(b) : ''; },
@@ -609,7 +612,7 @@ const SupaStore = {
     const need = files.filter(f => f.path && !(this.urls[f.id]?.exp > Date.now())); if (!need.length) return;
     for (let i = 0; i < need.length; i += 100) { const part = need.slice(i, i + 100); const { data } = await this.client().storage.from(CONFIG.BUCKET).createSignedUrls(part.map(f => f.path), 3600); (data || []).forEach((d, k) => { if (d?.signedUrl) this.urls[part[k].id] = { u: d.signedUrl, exp: Date.now() + 50 * 60000 }; }); }
   },
-  libRow(r) { return { id: r.id, school: r.school_code, subject: r.subject, title: r.title, desc: r.description || '', fileName: r.file_name, path: r.storage_path, size: r.size, mime: r.mime, uploader: r.uploader, uploaderName: r.uploader_name, createdAt: Date.parse(r.created_at) }; },
+  libRow(r) { return { id: r.id, school: r.school_code, subject: r.subject, title: r.title, desc: r.description || '', fileName: r.file_name, path: r.storage_path, size: r.size, mime: r.mime, uploader: r.uploader, uploaderName: r.uploader_name, createdAt: Date.parse(r.created_at), sortOrder: r.sort_order ?? -Date.parse(r.created_at) / 1000 }; },
   async libList() { const { data, error } = await this.client().from('photo_library').select('*').order('created_at', { ascending: false }); if (error) throw error; return data.map(r => this.libRow(r)); },
   async libAdd(user, meta, file) {
     const id = crypto.randomUUID(), ext = (file.name.match(/\.([A-Za-z0-9]{1,8})$/) || [])[1] || 'bin', path = `${user.uid}/${id}.${ext.toLowerCase()}`;
@@ -618,6 +621,7 @@ const SupaStore = {
     const { error } = await this.client().from('photo_library').insert({ id, school_code: user.role === 'master' ? null : user.school, school_name: user.role === 'master' ? null : user.schoolName, subject: meta.subject, title: meta.title, description: meta.desc || null, file_name: file.name, storage_path: path, size: file.size, mime: file.type || null, uploader: user.uid, uploader_name: user.name });
     if (error) { await this.client().storage.from('library').remove([path]); throw new Error('자료를 등록하지 못했어요: ' + error.message); }
   },
+  async libMove(id, order) { const { error } = await this.client().from('photo_library').update({ sort_order: order }).eq('id', id); if (error) throw new Error(error.message); },
   async libDel(id) { const x = (S.lib || []).find(v => v.id === id); const { error } = await this.client().from('photo_library').delete().eq('id', id); if (error) throw error; if (x) await this.client().storage.from('library').remove([x.path]); },
   async libUrl(x) { const { data, error } = await this.client().storage.from('library').createSignedUrl(x.path, 600, { download: x.fileName }); if (error) throw new Error('내려받기 주소를 만들지 못했어요.'); return data.signedUrl; },
   watch(cb) { // 새 사진이 올라오면 바로 알려 줌 (Supabase Realtime). 설정이 꺼져 있으면 아무 일도 안 일어나고 주기적 새로 고침이 대신함
@@ -786,7 +790,10 @@ function libraryPage() {
   const role = S.user.role, all = S.lib || [], q = (S.filt.lQ || '').trim();
   const subj = S.filt.lSubj ?? (role === 'teacher' ? S.user.subject : '');
   const subjects = [...new Set([...CONFIG.SUBJECTS, ...all.map(x => x.subject)])];
-  const items = all.filter(x => (!subj || x.subject === subj) && (!q || (x.title + ' ' + x.desc + ' ' + x.fileName).includes(q)));
+  // 정렬: 정한 순서(▲▼로 바꾼 순서, 기본) / 최신순 / 오래된 순 / 이름순
+  const sort = LS.get('photo-site.libSort') || 'pos', ql = q.toLowerCase();
+  const cmp = { pos: (a, b) => a.sortOrder - b.sortOrder || b.createdAt - a.createdAt, new: (a, b) => b.createdAt - a.createdAt, old: (a, b) => a.createdAt - b.createdAt, name: (a, b) => a.title.localeCompare(b.title, 'ko', { numeric: true, sensitivity: 'base' }) }[sort] || ((a, b) => a.sortOrder - b.sortOrder);
+  const items = all.filter(x => (!subj || x.subject === subj) && (!ql || [x.title, x.desc, x.fileName, x.uploaderName].join(' ').toLowerCase().includes(ql))).sort(cmp);
   const pill = (v, label) => `<button class="pill${v === subj ? ' on' : ''}" data-act="lSubj" data-v="${esc(v)}" aria-pressed="${v === subj}">${esc(label)}${v ? ` <span style="opacity:.7">${all.filter(x => x.subject === v).length}</span>` : ''}</button>`;
   const canUp = role === 'teacher' || role === 'master';
   const pend = S.libFiles || [];
@@ -800,16 +807,20 @@ function libraryPage() {
     <label class="field">설명 (선택)<textarea name="desc" maxlength="500" placeholder="예: 3단원 복습 활동지예요. 인쇄해서 풀어 오세요.">${esc(S.filt.lDesc || '')}</textarea></label>
     <div class="actions"><button class="btn primary" ${pend.length ? '' : 'disabled'}>올리기${pend.length ? ` (${pend.length}개)` : ''}</button>${pend.length ? '<button type="button" class="btn" data-act="libClear">취소</button>' : ''}</div></form>`;
   const mine = x => role === 'master' || x.uploader === S.user.uid || x.uploader === S.user.id;
-  const row = x => `<div class="litem"><span class="lic" aria-hidden="true">${fileIcon(x.fileName)}</span><span class="ltx"><b>${esc(x.title)}</b>${x.desc ? `<p>${esc(x.desc)}</p>` : ''}<span class="muted">${esc(x.uploaderName || '')}${/선생님$|마스터/.test(x.uploaderName || '') ? '' : ' 선생님'} · ${fmtDate(x.createdAt)} · ${esc(x.fileName)}${x.size ? ' · ' + fileSize(x.size) : ''}${role === 'master' ? ' · ' + esc(x.school ? (S.users.find(u => u.school === x.school)?.schoolName || x.school) : '모든 학교') : ''}</span></span>
-    <span class="lact"><button class="btn primary big" data-act="libGet" data-id="${x.id}">⬇️ 내려받기</button>${mine(x) ? `<button class="btn danger" data-act="libDel" data-id="${x.id}">삭제</button>` : ''}</span></div>`;
+  const canMove = sort === 'pos' && canUp;
+  const row = (x, i, arr) => `<div class="litem"><span class="lic" aria-hidden="true">${fileIcon(x.fileName)}</span><span class="ltx"><b>${esc(x.title)}</b>${x.desc ? `<p>${esc(x.desc)}</p>` : ''}<span class="muted">${esc(x.uploaderName || '')}${/선생님$|마스터/.test(x.uploaderName || '') ? '' : ' 선생님'} · ${fmtDate(x.createdAt)} · ${esc(x.fileName)}${x.size ? ' · ' + fileSize(x.size) : ''}${role === 'master' ? ' · ' + esc(x.school ? (S.users.find(u => u.school === x.school)?.schoolName || x.school) : '모든 학교') : ''}</span></span>
+    <span class="lact"><button class="btn primary big" data-act="libGet" data-id="${x.id}">⬇️ 내려받기</button>${mine(x) ? `<button class="btn danger" data-act="libDel" data-id="${x.id}">삭제</button>` : ''}${canMove && mine(x) ? `<span class="lmove"><button class="btn sm" data-act="libMove" data-id="${x.id}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="위로" title="위로">▲</button><button class="btn sm" data-act="libMove" data-id="${x.id}" data-d="1" ${i === arr.length - 1 ? 'disabled' : ''} aria-label="아래로" title="아래로">▼</button></span>` : ''}</span></div>`;
   const groups = subj ? [[subj, items]] : subjects.map(v => [v, items.filter(x => x.subject === v)]).filter(g => g[1].length);
-  const list = items.length ? groups.map(([g, arr]) => `<section class="lgroup"><h2>📁 ${esc(g)} <span class="muted" style="font-size:14px">${arr.length}개</span></h2>${arr.map(row).join('')}</section>`).join('')
+  const list = items.length ? groups.map(([g, arr]) => `<section class="lgroup"><h2>📁 ${esc(g)} <span class="muted" style="font-size:14px">${arr.length}개</span></h2>${arr.map((x, i) => row(x, i, arr)).join('')}</section>`).join('')
     : `<div class="card"><div class="empty">${q ? '찾는 자료가 없어요.' : subj ? `${esc(subj)} 자료실에 아직 자료가 없어요.` : '아직 올라온 자료가 없어요.'}${canUp && !q ? '<br>위의 "자료 올리기"로 첫 자료를 올려 보세요.' : ''}</div></div>`;
   return `<section class="lib">
    <div class="hello"><div class="muted" style="font-size:14px">${role === 'student' ? '선생님이 올린 자료를 내려받아요' : '교과별 학습 자료'}</div><h1 style="margin:2px 0 0">📂 자료실</h1></div>
-   <div class="card"><div class="field">교과<div class="pills">${pill('', '전체')}${subjects.map(v => pill(v, v)).join('')}</div></div>
-   <label class="field">자료 찾기<input data-change="filt" data-k="lQ" value="${esc(q)}" placeholder="제목이나 설명으로 찾기" enterkeyhint="search"></label></div>
-   ${up}${list}</section>`;
+   <div class="card"><div class="field">교과<div class="pills">${pill('', '전체')}${subjects.map(v => pill(v, v)).join('')}</div></div></div>
+   ${up}
+   <div class="card ltools"><div class="field">🔍 자료 찾기<div style="display:flex;gap:6px;max-width:640px"><input id="libQ" value="${esc(q)}" placeholder="제목, 설명, 파일 이름, 선생님 이름" enterkeyhint="search" data-enter="lFind" style="flex:1;min-width:0"><button type="button" class="btn primary" data-act="lFind">찾기</button>${q ? '<button type="button" class="btn" data-act="lFindClear">✕ 지우기</button>' : ''}</div></div>
+   <div class="field">정렬<div class="pills">${[['pos', '정한 순서'], ['new', '최신순'], ['old', '오래된 순'], ['name', '이름순']].map(([v, l]) => `<button type="button" class="pill${v === sort ? ' on' : ''}" data-act="libSort" data-v="${v}" aria-pressed="${v === sort}">${l}</button>`).join('')}</div>${canUp ? `<span class="muted">${sort === 'pos' ? '내가 올린 자료는 ▲▼로 위치를 바꿀 수 있어요.' : '▲▼로 위치를 바꾸려면 "정한 순서"를 고르세요.'}</span>` : ''}</div>
+   ${q ? `<div class="muted">"${esc(q)}" 찾은 자료 ${items.length}개</div>` : ''}</div>
+   ${list}</section>`;
 }
 
 /* ---------- 사이트 현황 (마스터) ---------- */
@@ -1581,6 +1592,16 @@ const ACT = {
   },
   lSubj: el => { S.filt.lSubj = el.dataset.v; render(); },
   lUpSubj: el => { const f = el.closest('form'); S.filt.lTitle = f.title.value; S.filt.lDesc = f.desc.value; S.filt.lUpSubj = el.dataset.v; render(); },
+  libSort: el => { LS.set('photo-site.libSort', el.dataset.v); render(); },
+  lFind: () => { S.filt.lQ = ($('#libQ')?.value || '').trim(); render(); setTimeout(() => $('#libQ')?.focus(), 0); },
+  lFindClear: () => { S.filt.lQ = ''; render(); },
+  libMove: async el => { // 바로 옆 자료 너머로 순서 값을 옮김 (내 자료 한 줄만 고치므로 다른 선생님 자료는 안 건드림)
+    const sec = el.closest('.lgroup'), ids = [...sec.querySelectorAll('[data-act=libGet]')].map(b => b.dataset.id), L = S.lib || [];
+    const arr = ids.map(id => L.find(v => v.id === id)), i = ids.indexOf(el.dataset.id), d = +el.dataset.d, j = i + d; if (!arr[j]) return;
+    const k = arr[j + d], o = k ? (arr[j].sortOrder + k.sortOrder) / 2 : arr[j].sortOrder + d;
+    el.disabled = true;
+    try { await Store.libMove(el.dataset.id, o); S.lib = await Store.libList(); render(); } catch (e) { toast('위치를 바꾸지 못했어요: ' + e.message); el.disabled = false; }
+  },
   libClear: () => { S.libFiles = []; S.filt.lTitle = S.filt.lDesc = ''; render(); },
   libGet: async el => { const x = (S.lib || []).find(v => v.id === el.dataset.id); if (!x) return; el.disabled = true; try { const url = await Store.libUrl(x); const a = document.createElement('a'); a.href = url; a.download = x.fileName; document.body.appendChild(a); a.click(); a.remove(); toast('내려받기를 시작했어요.'); } catch (e) { toast(e.message); } finally { el.disabled = false; } },
   libDel: async el => { if (!armed(el, '한 번 더 누르면 삭제')) return; try { await Store.libDel(el.dataset.id); S.lib = await Store.libList(); render(); toast('자료를 지웠어요.'); } catch (e) { toast('지우지 못했어요: ' + e.message); } },

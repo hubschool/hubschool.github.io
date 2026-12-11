@@ -249,6 +249,7 @@ body.pe-open .toast{z-index:60}
 .pe{position:fixed;inset:0;z-index:50;background:#2b2f36;display:flex;flex-direction:column}
 .pebar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;background:#fff;border-bottom:1px solid #dfe3ea}
 .pegrp{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.pepno{min-width:64px;text-align:center;font-size:15px}
 .pebtn{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:52px;min-height:48px;padding:2px 6px;border:2px solid transparent;border-radius:12px;background:#f2f4f8;font-size:20px;line-height:1.1;cursor:pointer;color:inherit}
 .pebtn span{font-size:11px;font-weight:600}
 .pebtn.on{border-color:#4a66c5;background:#e8eeff}
@@ -1046,17 +1047,20 @@ async function boardRefresh(force) {
 }
 
 function studentFiles() {
-  const f = byId(S.sel) || S.files[0]; if (f) S.sel = f.id;
   const subj = S.filt.upSubject || LS.get('photo-site.lastSubject') || CONFIG.SUBJECTS[0], type = S.filt.upType || 'inquiry';
+  // 오른쪽에서 고른 교과에 올린 파일만 보여 줌
+  const mine = S.files.filter(x => x.subject === subj);
+  const f = mine.find(x => x.id === S.sel) || mine[0]; S.sel = f ? f.id : null;
+  const subjN = s => S.files.filter(x => x.subject === s).length;
   const ls = S.lessons.filter(l => l.subject === subj);
-  const upPill = (k, v, cur, label) => `<button type="button" class="pill${v === cur ? ' on' : ''}" data-act="upPick" data-k="${k}" data-v="${esc(v)}" aria-pressed="${v === cur}">${esc(label)}</button>`;
-  let left = '<div class="card"><div class="empty">오른쪽에서 사진을 올리면 여기에서 미리 볼 수 있어요.</div></div>';
+  const upPill = (k, v, cur, label, n) => `<button type="button" class="pill${v === cur ? ' on' : ''}" data-act="upPick" data-k="${k}" data-v="${esc(v)}" aria-pressed="${v === cur}">${esc(label)}${n ? ` <span style="font-size:.8em;opacity:.75">${n}</span>` : ''}</button>`;
+  let left = `<div class="card"><div class="empty">${S.files.length ? `${esc(subj)}에 올린 사진이나 파일이 아직 없어요. 오른쪽에서 올리면 여기에서 미리 볼 수 있어요.` : '오른쪽에서 사진을 올리면 여기에서 미리 볼 수 있어요.'}</div></div>`;
   if (f) {
     const result = f.status === 'published'
       ? (f.type === 'worksheet' ? `<div class="empty">문항별 풀이와 피드백이 공개됐어요.<br><br><button class="btn primary" data-act="goSheet" data-id="${f.id}">문항별로 보기</button></div>` : reportHTML(f.report))
       : '<div class="empty">선생님이 확인하고 공개하면 여기에 결과물이 나와요.</div>';
     left = `<div class="card"><div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center"><div><b style="font-size:17px;word-break:break-all">${esc(f.name)}</b><div class="muted">${esc(f.subject)} · ${esc(typeLabel(f))} · ${fmtDate(f.createdAt)}</div></div>
-    <div class="actions">${typeof isDocFile === 'function' && isDocFile(f) ? '' : `<button class="btn" data-act="draw" data-id="${f.id}" title="사진 위에 펜으로 쓰거나 그려요">✏️ 그리기</button>`}<button class="btn" data-act="print" data-id="${f.id}">인쇄</button><button class="btn primary" data-act="download" data-id="${f.id}">다운로드</button></div></div>
+    <div class="actions">${typeof isDocFile === 'function' && isDocFile(f) ? `<button class="btn" data-act="draw" data-id="${f.id}" title="문서 쪽 위에 펜으로 쓰거나 그려요 (새 그림 파일로 저장)">✏️ 그리기</button>` : `<button class="btn" data-act="draw" data-id="${f.id}" title="사진 위에 펜으로 쓰거나 그려요">✏️ 그리기</button>`}<button class="btn" data-act="print" data-id="${f.id}">인쇄</button><button class="btn primary" data-act="download" data-id="${f.id}">다운로드</button></div></div>
     <div class="tabs" role="tablist"><button class="tab${S.sub === 'photo' ? ' on' : ''}" data-act="sub" data-v="photo">${isDocFile(f) ? '미리보기' : '사진'}</button><button class="tab${S.sub === 'result' ? ' on' : ''}" data-act="sub" data-v="result">결과물</button></div>
     ${S.sub === 'photo' ? `<div class="viewer"><img data-file="${f.id}" alt="${esc(f.name)}"></div>` : result}</div>`;
   }
@@ -1064,17 +1068,17 @@ function studentFiles() {
     ${x.id === S.sel ? (S.editing === x.id ? editForm(x) : `<div class="actions" style="margin-top:6px"><button class="btn sm" data-act="move" data-d="-1" ${i === 0 ? 'disabled' : ''}>위로</button><button class="btn sm" data-act="move" data-d="1" ${i === arr.length - 1 ? 'disabled' : ''}>아래로</button><label class="btn sm" style="display:inline-flex;align-items:center">다시 올리기<input type="file" accept="${FILE_ACCEPT}" class="hidden" data-change="replace" data-id="${x.id}"></label><button class="btn sm" data-act="edit">수정</button><button class="btn sm danger" data-act="del">삭제</button></div>`) : ''}</div>`;
   // 활동 종류별로 묶고, 화살표를 누르면 그 종류에 올린 파일이 올린 순서대로 펼쳐짐 (5개 정도 보이고 나머지는 스크롤)
   const list = Object.entries(TYPES).map(([k, label]) => {
-    const arr = S.files.filter(x => x.type === k); if (!arr.length) return '';
+    const arr = mine.filter(x => x.type === k); if (!arr.length) return '';
     const open = S.fgOpen?.[k] ?? arr.some(x => x.id === S.sel);
     return `<div class="fgroup${open ? ' open' : ''}"><button type="button" class="fghead" data-act="fgroup" data-v="${k}" aria-expanded="${open}"><span>${esc(label)} <span class="muted">(${arr.length})</span></span><span class="fgarrow" aria-hidden="true">${open ? '▾' : '▸'}</span></button>
     ${open ? `<div class="list fscroll">${arr.map((x, i) => fileRow(x, i, arr)).join('')}</div>` : ''}</div>`;
   }).join('');
   return `<div class="row up"><div class="main">${left}</div><aside class="side"><div class="card">
-  <div class="field">1. 교과 고르기<div class="pills">${CONFIG.SUBJECTS.map(s => upPill('upSubject', s, subj, s)).join('')}</div></div>
+  <div class="field">1. 교과 고르기<div class="pills">${CONFIG.SUBJECTS.map(s => upPill('upSubject', s, subj, s, subjN(s))).join('')}</div><span class="muted">고른 교과에 올린 파일만 아래 '내 파일'에 보여요.</span></div>
   <div class="field">2. 활동 종류 고르기<div class="pills">${Object.entries(TYPES).map(([k, l]) => upPill('upType', k, type, l)).join('')}</div></div>
   ${type === 'worksheet' ? `<label class="field">차시<select data-change="filt" data-k="upLesson">${ls.length ? opts(ls.map(l => [l.id, `${l.no}차시 ${l.title}`]), S.filt.upLesson) : '<option value="">등록된 차시가 없어요</option>'}</select></label>` : ''}
   <div class="drop" data-drop>3. 사진 또는 파일 올리기<div class="grid2"><label class="btn primary" style="display:flex;align-items:center;justify-content:center;white-space:nowrap">사진·파일 고르기<input type="file" accept="${FILE_ACCEPT}" multiple class="hidden" data-change="upload"></label><label class="btn" style="display:flex;align-items:center;justify-content:center">바로 촬영<input type="file" accept="image/*" capture="environment" class="hidden" data-change="upload"></label></div><span class="muted">여러 개를 한 번에 고를 수 있어요. 사진과 한글·PDF·워드·엑셀·파워포인트 파일(한 개 50MB까지)을 올릴 수 있어요. PC에서는 여기로 끌어다 놓아도 돼요.</span></div>
-  <b>내 파일 (${S.files.length})</b><div class="fgroups">${list || '<div class="muted">아직 올린 사진이나 파일이 없어요.</div>'}</div></div></aside></div>`;
+  <b>내 파일 · ${esc(subj)} (${mine.length})</b><div class="fgroups">${list || `<div class="muted">${esc(subj)}에 올린 사진이나 파일이 없어요.</div>`}</div></div></aside></div>`;
 }
 function editForm(x) {
   const ls = S.lessons.filter(l => l.subject === x.subject);
@@ -1347,18 +1351,28 @@ const PE = {
   f: null, img: null, W: 0, H: 0, ink: null, view: null, strokes: [], redo: [], cur: null,
   tool: 'pen', color: '#e53935', size: 6, dirty: false, ptrs: new Set(),
   COLORS: ['#111111', '#e53935', '#1e63d6', '#13924a', '#f5c400', '#ffffff'],
-  async open(f) {
-    if (!f) return; toast('사진을 불러오는 중…');
+  // docEls: 문서 미리보기의 쪽(canvas 또는 img)들. 있으면 쪽마다 그림으로 바꿔 그 위에 그림 (원래 문서는 안 바뀜)
+  async open(f, docEls) {
+    if (!f) return; toast(docEls ? '쪽을 그림으로 바꾸는 중…' : '사진을 불러오는 중…');
+    this.doc = !!docEls; this.pages = null; this.pi = 0;
     try {
-      const b = await Store.blob(f); if (!b) throw new Error('no blob');
-      const bmp = await createImageBitmap(b, { imageOrientation: 'from-image' }).catch(() => createImageBitmap(b));
-      const k = Math.min(1, 4000 / Math.max(bmp.width, bmp.height)); // 너무 큰 사진은 긴 변 4000px로
-      this.f = f; this.img = bmp; this.W = Math.round(bmp.width * k); this.H = Math.round(bmp.height * k); this.srcType = b.type;
-    } catch (e) { console.error(e); return toast('사진을 열지 못했어요. 잠시 뒤 다시 해 주세요.'); }
+      if (docEls) {
+        this.pages = docEls.map(el => ({ el, img: null, W: 0, H: 0, strokes: [], redo: [] }));
+        await this.loadPage(0); const p = this.pages[0];
+        this.f = f; this.img = p.img; this.W = p.W; this.H = p.H; this.srcType = 'image/png';
+      } else {
+        const b = await Store.blob(f); if (!b) throw new Error('no blob');
+        const bmp = await createImageBitmap(b, { imageOrientation: 'from-image' }).catch(() => createImageBitmap(b));
+        const k = Math.min(1, 4000 / Math.max(bmp.width, bmp.height)); // 너무 큰 사진은 긴 변 4000px로
+        this.f = f; this.img = bmp; this.W = Math.round(bmp.width * k); this.H = Math.round(bmp.height * k); this.srcType = b.type;
+      }
+    } catch (e) { console.error(e); return toast(docEls ? '이 문서는 그림으로 바꾸지 못했어요.' : '사진을 열지 못했어요. 잠시 뒤 다시 해 주세요.'); }
     this.strokes = []; this.redo = []; this.cur = null; this.dirty = false; this.ptrs.clear();
     const fz = this.W / 900 * 1.0; this.size = Math.max(3, Math.round(6 * Math.max(1, fz)));
-    const d = document.createElement('div'); d.className = 'pe'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', '사진에 그리기');
-    d.innerHTML = `<div class="pebar">
+    const d = document.createElement('div'); d.className = 'pe'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', this.doc ? '문서에 그리기' : '사진에 그리기');
+    const np = this.pages ? this.pages.length : 0;
+    d.innerHTML = `<div class="pebar">${np > 1 ? `
+      <div class="pegrp pepage" role="group" aria-label="쪽"><button type="button" class="pebtn" data-pe="page" data-v="-1" title="앞 쪽">◀<span>앞 쪽</span></button><b class="pepno" aria-live="polite"></b><button type="button" class="pebtn" data-pe="page" data-v="1" title="다음 쪽">▶<span>다음 쪽</span></button></div>` : ''}
       <div class="pegrp" role="group" aria-label="도구">
         <button type="button" class="pebtn" data-pe="tool" data-v="pen" title="펜">✏️<span>펜</span></button>
         <button type="button" class="pebtn" data-pe="tool" data-v="hl" title="형광펜">🖍️<span>형광펜</span></button>
@@ -1375,7 +1389,7 @@ const PE = {
       <div class="pegrp peend"><button type="button" class="btn" data-pe="close">닫기</button><button type="button" class="btn primary" data-pe="save">저장</button></div>
     </div>
     <div class="pestage"><div class="pebox"><canvas class="pebase"></canvas><canvas class="peink"></canvas></div></div>
-    <div class="pehint muted">손가락·마우스·전자펜으로 그려요. 지우개는 내가 그린 것만 지우고 원래 사진은 지우지 않아요.</div>`;
+    <div class="pehint muted">${this.doc ? '문서 쪽을 그림으로 바꿔서 그 위에 그려요. 저장하면 그린 쪽마다 새 그림 파일이 생기고, 원래 문서 파일은 그대로 남아요.' : '손가락·마우스·전자펜으로 그려요. 지우개는 내가 그린 것만 지우고 원래 사진은 지우지 않아요.'}</div>`;
     document.body.appendChild(d); document.body.classList.add('pe-open'); this.el = d;
     const base = d.querySelector('.pebase'), ink = d.querySelector('.peink');
     for (const c of [base, ink]) { c.width = this.W; c.height = this.H; }
@@ -1392,6 +1406,29 @@ const PE = {
     document.addEventListener('keydown', this._kd);
     this._bu = e => { if (this.dirty) { e.preventDefault(); e.returnValue = ''; } }; window.addEventListener('beforeunload', this._bu);
   },
+  async loadPage(i) { // 문서 i쪽을 그림(캔버스)으로 만듦. 한 번 만든 쪽은 기억
+    const p = this.pages[i]; if (p.img) return p;
+    const el = p.el; let w, h;
+    if (el.tagName === 'IMG') { if (!el.complete || !el.naturalWidth) await el.decode(); w = el.naturalWidth || 800; h = el.naturalHeight || 1131; }
+    else { w = el.width; h = el.height; }
+    const k = Math.min(4000 / Math.max(w, h), Math.max(1, 1600 / w)); // 글씨가 또렷하도록 폭 1600px 정도로
+    const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(el, 0, 0, c.width, c.height);
+    c.toDataURL('image/png', 0).length; // 그림으로 저장할 수 있는지 미리 확인 (안 되면 여기서 오류)
+    p.img = c; p.W = c.width; p.H = c.height; return p;
+  },
+  async goPage(d) {
+    const j = this.pi + d; if (!this.pages || !this.pages[j] || this._busy) return;
+    this._busy = true;
+    try {
+      const cur = this.pages[this.pi]; cur.strokes = this.strokes; cur.redo = this.redo;
+      const p = await this.loadPage(j); this.pi = j;
+      this.img = p.img; this.W = p.W; this.H = p.H; this.strokes = p.strokes; this.redo = p.redo; this.cur = null;
+      const base = this.el.querySelector('.pebase'); for (const c of [base, this.ink]) { c.width = this.W; c.height = this.H; }
+      base.getContext('2d').drawImage(this.img, 0, 0, this.W, this.H); this.redraw(); this.fit(); this.ui();
+    } catch (e) { console.error(e); toast('이 쪽은 그림으로 바꾸지 못했어요.'); }
+    finally { this._busy = false; }
+  },
   fit() { // 화면에 맞게 보이는 크기만 바꿈 (실제 그림 크기는 그대로)
     const st = this.el.querySelector('.pestage'), r = st.getBoundingClientRect();
     const k = Math.min((r.width - 8) / this.W, (r.height - 8) / this.H, 2);
@@ -1406,7 +1443,9 @@ const PE = {
     const dot = e.querySelector('.pedot'), px = Math.max(3, Math.min(30, this.size / this.scale())); dot.style.width = dot.style.height = px + 'px'; dot.style.background = this.tool === 'eraser' ? '#fff' : this.color;
     e.querySelector('[data-pe=undo]').disabled = !this.strokes.length; e.querySelector('[data-pe=redo]').disabled = !this.redo.length; e.querySelector('[data-pe=clear]').disabled = !this.strokes.length;
     this.ink.style.cursor = this.tool === 'text' ? 'text' : 'crosshair';
+    const pn = e.querySelector('.pepno'); if (pn) { const n = this.pages.length; pn.textContent = `${this.pi + 1} / ${n}쪽`; e.querySelector('[data-pe=page][data-v="-1"]').disabled = this.pi <= 0; e.querySelector('[data-pe=page][data-v="1"]').disabled = this.pi >= n - 1; }
   },
+  drawn() { return this.pages ? this.pages.filter((p, i) => (i === this.pi ? this.strokes : p.strokes).length).length : (this.strokes.length ? 1 : 0); },
   pt(e) { const r = this.ink.getBoundingClientRect(), k = this.W / r.width; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k, e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : 0.5]; },
   down(e) {
     if (e.button > 0 && e.pointerType === 'mouse') return;
@@ -1458,14 +1497,16 @@ const PE = {
     t.addEventListener('blur', commit);
   },
   act(a, v) {
-    if (a === 'tool') { this.tool = v; this.ui(); }
+    if (a === 'page') { const t = this.el.querySelector('.petext'); if (t) t.blur(); this.goPage(+v); }
+    else if (a === 'tool') { this.tool = v; this.ui(); }
     else if (a === 'color') { this.color = v; if (this.tool === 'eraser') this.tool = 'pen'; this.ui(); }
     else if (a === 'undo') { const s = this.strokes.pop(); if (s) { this.redo.push(s); this.dirty = true; this.redraw(); this.ui(); } }
     else if (a === 'redo') { const s = this.redo.pop(); if (s) { this.strokes.push(s); this.dirty = true; this.redraw(); this.ui(); } }
     else if (a === 'clear') { if (!this.strokes.length) return; this.redo = this.strokes.reverse(); this.strokes = []; this.dirty = true; this.redraw(); this.ui(); toast('그린 것을 모두 지웠어요. ↪️ 다시를 누르면 되살아나요.'); }
-    else if (a === 'close') { if (this.dirty && this.strokes.length) return this.ask('저장하지 않고 닫을까요?', '그린 내용이 사라져요.', [['저장 안 하고 닫기', 'danger', () => this.shut()], ['계속 그리기', '', null]]); this.shut(); }
+    else if (a === 'close') { if (this.dirty && this.drawn()) return this.ask('저장하지 않고 닫을까요?', '그린 내용이 사라져요.', [['저장 안 하고 닫기', 'danger', () => this.shut()], ['계속 그리기', '', null]]); this.shut(); }
     else if (a === 'save') {
-      if (!this.strokes.length) return toast('아직 그린 것이 없어요.');
+      if (!this.drawn()) return toast('아직 그린 것이 없어요.');
+      if (this.doc) { const n = this.drawn(); return this.ask('새 그림 파일로 저장해요', `그린 ${n}쪽이 새 그림 파일(PNG) ${n}개로 저장돼요. 원래 문서 파일은 그대로 남아요.`, [['저장', 'primary', () => this.save(true)], ['취소', '', null]]); }
       this.ask('⚠️ 원본 파일이 변경됩니다', '지금 그린 내용이 원래 사진에 합쳐져서 저장돼요. 저장한 뒤에는 원래 사진으로 되돌릴 수 없어요. 원래 사진을 남기고 싶으면 "새 파일로 저장"을 고르세요.',
         [['원본에 덮어쓰기', 'primary', () => this.save(false)], ['새 파일로 저장', '', () => this.save(true)], ['취소', '', null]]);
     }
@@ -1478,6 +1519,27 @@ const PE = {
   },
   async save(asNew) {
     const btn = this.el.querySelector('[data-pe=save]'); btn.disabled = true; btn.textContent = '저장 중…';
+    if (this.doc) {
+      try {
+        const f = this.f, stem = f.name.replace(/\.[^.]+$/, ''), cur = this.pages[this.pi]; cur.strokes = this.strokes;
+        const ink = document.createElement('canvas'), ic = ink.getContext('2d'), sv = [this.ctx, this.W, this.H]; let last = null, k = 0;
+        for (const [i, p] of this.pages.entries()) {
+          if (!p.strokes.length) continue;
+          ink.width = p.W; ink.height = p.H; this.ctx = ic; this.W = p.W; this.H = p.H;
+          for (const s of p.strokes) s.tool === 'text' ? this.drawText(ic, s) : this.drawStroke(ic, s);
+          const out = document.createElement('canvas'); out.width = p.W; out.height = p.H; const c = out.getContext('2d');
+          c.drawImage(p.img, 0, 0); c.drawImage(ink, 0, 0);
+          const png = p.W * p.H <= 4000000;
+          const blob = await new Promise(r => out.toBlob(r, png ? 'image/png' : 'image/jpeg', 0.92)); if (!blob) throw new Error('그림을 파일로 만들지 못했어요.');
+          btn.textContent = `저장 중… (${++k}/${this.drawn()})`;
+          last = await Store.addFile(S.user, { subject: f.subject, type: f.type, lessonId: f.lessonId || null, name: `${stem}${this.pages.length > 1 ? ` ${i + 1}쪽` : ''} (그림)${png ? '.png' : '.jpg'}` }, blob);
+        }
+        [this.ctx, this.W, this.H] = sv;
+        if (last) { S.sel = last.id; S.sub = 'photo'; S.fgOpen = { ...(S.fgOpen || {}), [f.type]: true }; }
+        this.dirty = false; this.shut(); await reload(); toast(`그림 파일 ${k}개로 저장했어요. 원래 문서는 그대로예요.`);
+      } catch (e) { console.error(e); btn.disabled = false; btn.textContent = '저장'; toast('저장하지 못했어요: ' + (e.message || '인터넷 연결을 확인해 주세요.')); }
+      return;
+    }
     try {
       const out = document.createElement('canvas'); out.width = this.W; out.height = this.H; const c = out.getContext('2d');
       c.drawImage(this.img, 0, 0, this.W, this.H); c.drawImage(this.ink, 0, 0);
@@ -1497,12 +1559,22 @@ const PE = {
   },
   shut() {
     window.removeEventListener('resize', this._rs); document.removeEventListener('keydown', this._kd); window.removeEventListener('beforeunload', this._bu);
-    this.el?.remove(); this.el = null; document.body.classList.remove('pe-open'); this.img?.close?.(); this.img = null; this.strokes = []; this.redo = [];
+    this.el?.remove(); this.el = null; document.body.classList.remove('pe-open'); this.img?.close?.(); this.img = null; this.strokes = []; this.redo = []; this.pages = null; this.doc = false;
   },
 };
 
 const ACT = {
-  draw: el => { const f = byId(el.dataset.id); if (typeof isDocFile === 'function' && isDocFile(f)) return toast('그리기는 사진에만 할 수 있어요.'); PE.open(f); },
+  draw: async el => {
+    const f = byId(el.dataset.id); if (!f) return;
+    if (!isDocFile(f)) return PE.open(f);
+    // 문서: 미리보기에 그려진 쪽(한글·PDF·파워포인트)을 그림으로 바꿔 그 위에 그림
+    const node = DOC_CACHE.get(f.id + '|' + f.path);
+    if (!node) { S.sub = 'photo'; render(); return toast('미리보기가 다 뜬 뒤에 그리기를 다시 눌러 주세요.'); }
+    if (node._job) { toast('미리보기를 준비하고 있어요…'); await node._job; }
+    const els = [...node.querySelectorAll('.docpage > canvas, .docpage > img')];
+    if (!els.length) return toast('그리기는 사진, 한글, PDF, 파워포인트(pptx) 파일에 할 수 있어요. 워드·엑셀·메모 파일은 안 돼요.');
+    PE.open(f, els);
+  },
   lSubj: el => { S.filt.lSubj = el.dataset.v; render(); },
   lUpSubj: el => { const f = el.closest('form'); S.filt.lTitle = f.title.value; S.filt.lDesc = f.desc.value; S.filt.lUpSubj = el.dataset.v; render(); },
   libClear: () => { S.libFiles = []; S.filt.lTitle = S.filt.lDesc = ''; render(); },
@@ -1513,7 +1585,7 @@ const ACT = {
   bOpen: el => { S.boardView = el.dataset.id; S.boardNew?.delete(el.dataset.id); render(); },
   bClose: (el, e) => { if (el.dataset.self && e && e.target !== el) return; S.boardView = null; render(); },
   bStep: el => { const it = boardItems(), i = it.findIndex(x => x.id === S.boardView), j = i + +el.dataset.d; if (it[j]) { S.boardView = it[j].id; render(); } },
-  bDetail: el => { const f = byId(el.dataset.id); S.boardView = null; if (S.user.role === 'student') { S.tab = 'files'; S.sel = f.id; S.sub = 'photo'; S.fgOpen = { ...(S.fgOpen || {}), [f.type]: true }; } else if (S.user.role === 'teacher') { S.tab = f.type === 'worksheet' ? 'sheet' : 'list'; S.sel = f.id; } else { S.tab = f.type === 'worksheet' ? 'feedback' : 'report'; S.sel = f.id; } S.q = 0; render(); window.scrollTo(0, 0); },
+  bDetail: el => { const f = byId(el.dataset.id); S.boardView = null; if (S.user.role === 'student') { S.tab = 'files'; S.sel = f.id; S.sub = 'photo'; S.filt.upSubject = f.subject; S.fgOpen = { ...(S.fgOpen || {}), [f.type]: true }; } else if (S.user.role === 'teacher') { S.tab = f.type === 'worksheet' ? 'sheet' : 'list'; S.sel = f.id; } else { S.tab = f.type === 'worksheet' ? 'feedback' : 'report'; S.sel = f.id; } S.q = 0; render(); window.scrollTo(0, 0); },
   upPick: el => { S.filt[el.dataset.k] = el.dataset.v; if (el.dataset.k === 'upSubject') LS.set('photo-site.lastSubject', el.dataset.v); render(); },
   fgroup: el => { const k = el.dataset.v; S.fgOpen = S.fgOpen || {}; S.fgOpen[k] = !el.closest('.fgroup').classList.contains('open'); render(); },
   idCheck: async el => {
@@ -1574,7 +1646,7 @@ const ACT = {
   printPage: () => window.print(),
   download: el => download(byId(el.dataset.id)),
   bulkDownload: async () => { if (!S.checked.size) return toast('내려받을 파일을 먼저 고르세요.'); for (const id of S.checked) { const f = byId(id); if (f) { await download(f); await new Promise(r => setTimeout(r, 400)); } } },
-  move: async el => { const cur = byId(S.sel), arr = S.user.role === 'student' && cur ? S.files.filter(f => f.type === cur.type) : S.files; const i = arr.findIndex(f => f.id === S.sel), j = i + +el.dataset.d; if (j < 0 || j >= arr.length) return; const a = arr[i], b = arr[j]; await Store.updateFile(a.id, { order: b.order }); await Store.updateFile(b.id, { order: a.order }); await reload(); },
+  move: async el => { const cur = byId(S.sel), arr = S.user.role === 'student' && cur ? S.files.filter(f => f.type === cur.type && f.subject === cur.subject) : S.files; const i = arr.findIndex(f => f.id === S.sel), j = i + +el.dataset.d; if (j < 0 || j >= arr.length) return; const a = arr[i], b = arr[j]; await Store.updateFile(a.id, { order: b.order }); await Store.updateFile(b.id, { order: a.order }); await reload(); },
   edit: () => { S.editing = S.sel; render(); },
   cancelEdit: () => { S.editing = null; render(); },
   del: async el => { const f = byId(S.sel); if (!armed(el, '한 번 더 누르면 삭제')) return; await Store.deleteFile(f.id); S.sel = null; await reload(); toast('지웠어요.'); },
@@ -1669,7 +1741,7 @@ const SUBMIT = {
   saveSetup: form => { const d = Object.fromEntries(new FormData(form)); if (!/^https:\/\/.+/.test(d.url.trim()) || d.key.trim().length < 20) return toast('주소와 키를 확인해 주세요.'); try { localStorage.setItem('photo-site.supabase', JSON.stringify({ url: d.url.trim().replace(/\/$/, ''), key: d.key.trim() })); location.reload(); } catch { toast('이 창에서는 설정을 저장할 수 없어요. 파일을 내려받아 브라우저로 열어 주세요.'); } },
   signup: async form => { const d = Object.fromEntries(new FormData(form)); const err = $('#loginErr'); if (!d.id || !d.pw || d.pw.length < 6) { err.textContent = '아이디와 6자 이상 비밀번호를 넣어 주세요.'; return; } try { await Store.signUp(d.id, d.pw, d.name || d.id); err.style.color = 'var(--green)'; err.textContent = `"${d.id}" 계정을 만들었어요. 다른 계정도 만들고, 다 만들면 SQL로 역할을 정해 주세요.`; form.reset(); } catch (e) { err.style.color = 'var(--red)'; err.textContent = e.message; } },
   login: async form => { const d = Object.fromEntries(new FormData(form)); if (!d.id || !d.pw) { $('#loginErr').textContent = '아이디와 비밀번호를 넣어 주세요.'; return; } try { S.user = await Store.login(d.id, d.pw); S.users = await Store.users(); S.tab = ''; S.sel = null; await reload(); } catch (e) { $('#loginErr').textContent = e.message || '로그인 중 문제가 생겼어요.'; console.error(e); } },
-  saveEdit: async form => { const d = Object.fromEntries(new FormData(form)); await Store.updateFile(form.dataset.id, { name: d.name.trim() || '사진', subject: d.subject, type: d.type, lessonId: d.lessonId || null }); S.editing = null; await reload(); toast('고쳤어요.'); },
+  saveEdit: async form => { const d = Object.fromEntries(new FormData(form)); await Store.updateFile(form.dataset.id, { name: d.name.trim() || '사진', subject: d.subject, type: d.type, lessonId: d.lessonId || null }); S.editing = null; if (S.user.role === 'student' && d.subject) { S.filt.upSubject = d.subject; S.sel = form.dataset.id; } await reload(); toast('고쳤어요.'); },
   savePf: async form => { const d = Object.fromEntries(new FormData(form)); await Store.updateFile(form.dataset.id, { studentEdit: d }); S.pfEdit = null; await reload(); toast('포트폴리오에 고친 내용을 저장했어요.'); },
   saveReport: async form => { const f = byId(form.dataset.id); await Store.updateFile(f.id, { report: readReportForm(form, f.report) }); await reload(); toast('저장했어요.'); },
   saveLesson: async form => { const d = Object.fromEntries(new FormData(form)); const problems = d.problems.split('\n').map(s => s.trim()).filter(Boolean).map(s => { const [q, ...a] = s.split('|'); return { q: q.trim(), answer: a.join('|').trim() }; }); await Store.saveLesson({ ...S.editLesson, subject: d.subject, no: +d.no, unit: d.unit, title: d.title, problems }); S.editLesson = null; await reload(); toast('차시를 저장했어요.'); },

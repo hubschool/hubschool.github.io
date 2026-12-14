@@ -40,6 +40,7 @@ a{color:var(--blue)}
 .field textarea{min-height:70px;line-height:1.6;resize:vertical}
 .chip{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700;background:#EEF0F3;color:var(--ink2)}
 .chip.pub{background:var(--green-bg);color:var(--green)}
+.chip.score{background:#FFF1D6;color:#9A5B00;font-size:13px}.scorebox{border:2px solid #F5D9A6;background:#FFFBF2;border-radius:14px;padding:12px;margin-bottom:12px}.scorebox canvas{display:block;max-width:100%;border-radius:8px;border:1px solid var(--line2);background:#fff;margin:6px 0}.scorebox input{font-size:20px;font-weight:700;width:110px;text-align:center}
 .chip.draft{background:var(--orange-bg);color:#9A3412}
 .chip.d2{background:#E6EEFD;color:#1E40AF}
 .chip.d3{background:var(--orange-bg);color:#9A3412}
@@ -540,6 +541,7 @@ const LocalStore = {
     await idb.put(id, blob); d.files.push(f); this.save(d); return f;
   },
   async updateFile(id, patch) { const d = this.data(); const f = d.files.find(x => x.id === id); Object.assign(f, patch); this.save(d); return f; },
+  async setScore(id, score, by) { return this.updateFile(id, { score: score || null, scoredAt: score ? Date.now() : null, scoredBy: score ? by : null }); },
   async replaceBlob(id, blob, ext = '') { await idb.put(id, blob); const d = this.data(), f = d.files.find(x => x.id === id); if (f) { f.ext = ext; this.save(d); } delete this.urls[id]; },
   async deleteFile(id) { const d = this.data(); d.files = d.files.filter(x => x.id !== id); this.save(d); await idb.del(id); delete this.urls[id]; },
   async blob(f) { return idb.get(f.id); },
@@ -608,7 +610,9 @@ const SupaStore = {
     const c = Object.fromEntries((cs || []).map(x => [x.user_id, x]));
     return (data || []).map(m => ({ id: m.username, uid: m.user_id, role: m.role, name: m.name, grade: m.grade, cls: m.class_no, num: m.number, subject: m.subject, school: m.school_code, schoolName: m.school_name, verify: m.verify_method || '', status: m.status || 'active', email: c[m.user_id]?.email || '', consentAt: c[m.user_id]?.consent_at || null, createdAt: m.created_at }));
   },
-  row(r) { return { id: r.id, owner: r.owner_username, ownerUid: r.owner, ownerName: r.owner_name, subject: r.subject, type: r.type, lessonId: r.lesson_id, name: r.name, order: r.sort_order, createdAt: Date.parse(r.created_at), path: r.storage_path, status: r.status, report: r.report, feedback: r.feedback, regions: r.regions, studentEdit: r.student_edit, bundle: r.bundle_id || null }; },
+  row(r) { return { id: r.id, owner: r.owner_username, ownerUid: r.owner, ownerName: r.owner_name, subject: r.subject, type: r.type, lessonId: r.lesson_id, name: r.name, order: r.sort_order, createdAt: Date.parse(r.created_at), path: r.storage_path, status: r.status, report: r.report, feedback: r.feedback, regions: r.regions, studentEdit: r.student_edit, bundle: r.bundle_id || null, score: r.score ?? null, scoredAt: r.scored_at ? Date.parse(r.scored_at) : null, scoredBy: r.scored_by || null }; },
+  // 점수는 선생님(같은 학교·자기 교과)과 마스터만 저장 (서버 함수 photo_set_score가 확인)
+  async setScore(id, score) { const { error } = await this.client().rpc('photo_set_score', { p_id: id, p_score: score || null }); if (error) throw new Error(/photo_set_score/.test(error.message || '') && /function|find/i.test(error.message || '') ? '점수 저장 칸이 아직 없어요. 관리자가 Supabase에서 migration_score.sql을 실행해야 해요.' : error.message); },
   async listFiles() { const { data, error } = await this.client().from('photo_files').select('*').order('sort_order'); if (error) throw error; return data.map(r => this.row(r)); }, // 볼 수 있는 범위는 RLS가 정함
   async addFile(user, meta, blob) {
     const id = crypto.randomUUID(); const path = `${user.uid}/${id}${meta.ext ? '.' + meta.ext : ''}`;
@@ -1253,8 +1257,8 @@ function teacherList() {
   const cmp = { new: (a, b) => b.createdAt - a.createdAt, old: (a, b) => a.createdAt - b.createdAt, student: (a, b) => num(stuOf(a.owner)) - num(stuOf(b.owner)) || nm(a, b), name: nm }[ts] || ((a, b) => b.createdAt - a.createdAt);
   const rows = S.files.filter(f => (S.user.role !== 'teacher' || f.subject === S.user.subject) && matchStudent(f.owner) && (!ft || f.type === ft)).sort(cmp);
   const f = byId(S.sel);
-  const detail = f ? `<div class="card" style="margin-top:16px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b style="font-size:17px">${esc(userName(f.owner))} · ${esc(f.name)}</b><button class="btn sm" data-act="closeSel">닫기</button></div>
-    <div class="row"><div class="main"><div class="viewer"><img data-file="${f.id}" alt="${esc(f.name)}"></div></div><div class="side">${f.type === 'worksheet' ? `<p class="muted">차시 프린트는 문항별로 확대해서 볼 수 있어요.</p><button class="btn primary" data-act="goSheet" data-id="${f.id}">문항별 풀이 보기</button>` : f.status === 'published' ? reportHTML(f.report, { weather: true }) : '<div class="empty">아직 공개된 보고서가 없어요.</div>'}</div></div></div>` : '';
+  const detail = f ? `<div class="card" style="margin-top:16px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b style="font-size:17px">${esc(userName(f.owner))} · ${esc(f.name)}</b><span style="display:flex;gap:8px;align-items:center">${scoreChip(f)}<button class="btn sm" data-act="closeSel">닫기</button></span></div>
+    <div class="row"><div class="main"><div class="viewer"><img data-file="${f.id}" alt="${esc(f.name)}"></div></div><div class="side">${scoreBox(f)}${f.type === 'worksheet' ? `<p class="muted">차시 프린트는 문항별로 확대해서 볼 수 있어요.</p><button class="btn primary" data-act="goSheet" data-id="${f.id}">문항별 풀이 보기</button>` : f.status === 'published' ? reportHTML(f.report, { weather: true }) : '<div class="empty">아직 공개된 보고서가 없어요.</div>'}</div></div></div>` : '';
   return `<div class="card"><div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between"><div style="display:flex;flex-wrap:wrap;gap:12px">
    <div class="field">내 교과<span class="chip d2" style="font-size:14px;padding:8px 14px">${esc(S.user.subject)} 사진만</span></div>
    <label class="field">종류<select data-change="filt" data-k="tType"><option value="">전체</option>${opts(Object.entries(TYPES), ft)}</select></label>
@@ -1263,11 +1267,21 @@ function teacherList() {
    <div class="actions"><button class="btn" data-act="toClaude">선택한 자료 Claude로 보내기 (${S.checked.size})</button><button class="btn primary" data-act="bulkDownload">선택한 파일 내려받기 (${S.checked.size})</button></div></div>
    ${S.claudeText ? `<div class="card" style="background:#FFFBF7;border-color:#F3DCC8"><b>내 Claude에서 포트폴리오 정리하기</b><p class="muted" style="margin:0">아래 글이 복사되었어요. 새 창에서 열린 Claude 대화창에 붙여 넣으세요(Ctrl+V). 사진도 함께 보게 하려면 "선택한 파일 내려받기"로 받은 사진을 대화창에 끌어다 놓으세요. 복사가 안 됐다면 아래 칸을 눌러 전체 선택 후 복사하세요.</p><textarea readonly rows="8" style="width:100%;border:1px solid var(--line2);border-radius:8px;padding:8px;line-height:1.6" onclick="this.select()">${esc(S.claudeText)}</textarea><div class="actions"><a class="btn primary" href="https://claude.ai/new" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Claude 새 대화 열기</a><button class="btn" data-act="claudeClose">닫기</button></div></div>` : ''}
    ${studentSearch()}<div class="muted">${rows.length}개 파일</div>
-   <div class="scroll"><table class="t"><thead><tr><th style="width:4%"><input type="checkbox" aria-label="전체 선택" data-change="checkAll" ${rows.length && rows.every(r => S.checked.has(r.id)) ? 'checked' : ''}></th><th style="width:18%">학생</th><th style="width:26%">사진</th><th style="width:14%">종류</th><th style="width:12%">올린 날짜</th><th style="width:10%">결과물</th><th style="width:16%">작업</th></tr></thead><tbody>
-   ${rows.map(f => `<tr><td><input type="checkbox" aria-label="선택" data-change="check" data-id="${f.id}" ${S.checked.has(f.id) ? 'checked' : ''}></td><td>${esc(userName(f.owner))}</td><td style="word-break:break-all">${esc(f.name)}</td><td>${esc(typeLabel(f))}</td><td>${fmtDate(f.createdAt)}</td><td>${f.status === 'published' ? '<span class="chip pub">공개됨</span>' : '<span class="chip">준비 중</span>'}</td><td><div class="actions"><button class="btn sm" data-act="pick" data-id="${f.id}">보기</button><button class="btn sm" data-act="download" data-id="${f.id}">다운로드</button></div></td></tr>`).join('') || '<tr><td colspan="7"><div class="empty">조건에 맞는 사진이 없어요.</div></td></tr>'}
+   <div class="scroll"><table class="t"><thead><tr><th style="width:4%"><input type="checkbox" aria-label="전체 선택" data-change="checkAll" ${rows.length && rows.every(r => S.checked.has(r.id)) ? 'checked' : ''}></th><th style="width:17%">학생</th><th style="width:24%">사진</th><th style="width:12%">종류</th><th style="width:11%">올린 날짜</th><th style="width:8%">점수</th><th style="width:9%">결과물</th><th style="width:15%">작업</th></tr></thead><tbody>
+   ${rows.map(f => `<tr><td><input type="checkbox" aria-label="선택" data-change="check" data-id="${f.id}" ${S.checked.has(f.id) ? 'checked' : ''}></td><td>${esc(userName(f.owner))}</td><td style="word-break:break-all">${esc(f.name)}</td><td>${esc(typeLabel(f))}</td><td>${fmtDate(f.createdAt)}</td><td>${scoreChip(f) || '<span class="muted">-</span>'}</td><td>${f.status === 'published' ? '<span class="chip pub">공개됨</span>' : '<span class="chip">준비 중</span>'}</td><td><div class="actions"><button class="btn sm" data-act="pick" data-id="${f.id}">보기</button><button class="btn sm" data-act="download" data-id="${f.id}">다운로드</button></div></td></tr>`).join('') || '<tr><td colspan="8"><div class="empty">조건에 맞는 사진이 없어요.</div></td></tr>'}
    </tbody></table></div></div>${detail}`;
 }
 
+
+/* ---------- 교과 선생님: 점수 (학생 화면에는 안 보임) ---------- */
+function scoreChip(f) { return f && f.score ? `<span class="chip score" title="선생님이 저장한 점수">${esc(f.score)}점</span>` : ''; }
+function scoreBox(f) {
+  // 사진이면 오른쪽 위를 확대해 보여 줌: 학생이 쓴 점수(또는 채점 표시)를 보고 바로 옮겨 적을 수 있게
+  const crop = isDocFile(f) ? '' : `<div class="muted" style="font-size:13px">사진 오른쪽 위 (확대)</div><canvas data-crop="${f.id}" data-region='${JSON.stringify({ x: 0.55, y: 0, w: 0.45, h: 0.16 })}'></canvas>`;
+  return `<form class="scorebox" data-submit="saveScore" data-id="${f.id}"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>점수</b>${f.score ? `<span class="muted" style="font-size:12px">${esc(f.scoredBy || '')}${f.scoredAt ? ' · ' + fmtDate(f.scoredAt) : ''} 저장</span>` : '<span class="muted" style="font-size:12px">아직 없음</span>'}</div>${crop}
+   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input name="score" value="${esc(f.score || '')}" maxlength="12" inputmode="decimal" placeholder="예: 85" aria-label="점수"><span>점</span><button class="btn primary sm">저장</button>${f.score ? '<button type="button" class="btn sm" data-act="clearScore">지우기</button>' : ''}</div>
+   <div class="muted" style="font-size:12px;margin-top:6px">점수는 선생님과 마스터만 봐요. 숫자 말고 "8/10", "A"처럼 써도 돼요.</div></form>`;
+}
 
 /* ---------- 교과 선생님: 선택한 자료를 내 Claude로 보내기 ---------- */
 function claudePrompt(files) {
@@ -1764,6 +1778,7 @@ const ACT = {
   },
   claudeClose: () => { S.claudeText = ''; render(); },
   closeSel: () => { S.sel = null; render(); },
+  clearScore: async el => { if (!armed(el, '한 번 더 누르면 지움')) return; try { await Store.setScore(S.sel, null, S.user.name); await reload(); toast('점수를 지웠어요.'); } catch (e) { toast(e.message); } },
   sub: el => { S.sub = el.dataset.v; render(); },
   mTab: el => { S.mTab = el.dataset.v; render(); },
   q: el => { S.q = +el.dataset.v; render(); },
@@ -1877,6 +1892,7 @@ const SUBMIT = {
   saveSetup: form => { const d = Object.fromEntries(new FormData(form)); if (!/^https:\/\/.+/.test(d.url.trim()) || d.key.trim().length < 20) return toast('주소와 키를 확인해 주세요.'); try { localStorage.setItem('photo-site.supabase', JSON.stringify({ url: d.url.trim().replace(/\/$/, ''), key: d.key.trim() })); location.reload(); } catch { toast('이 창에서는 설정을 저장할 수 없어요. 파일을 내려받아 브라우저로 열어 주세요.'); } },
   signup: async form => { const d = Object.fromEntries(new FormData(form)); const err = $('#loginErr'); if (!d.id || !d.pw || d.pw.length < 6) { err.textContent = '아이디와 6자 이상 비밀번호를 넣어 주세요.'; return; } try { await Store.signUp(d.id, d.pw, d.name || d.id); err.style.color = 'var(--green)'; err.textContent = `"${d.id}" 계정을 만들었어요. 다른 계정도 만들고, 다 만들면 SQL로 역할을 정해 주세요.`; form.reset(); } catch (e) { err.style.color = 'var(--red)'; err.textContent = e.message; } },
   login: async form => { const d = Object.fromEntries(new FormData(form)); if (!d.id || !d.pw) { $('#loginErr').textContent = '아이디와 비밀번호를 넣어 주세요.'; return; } try { S.user = await loginWithSchool(d); S.users = await Store.users(); S.tab = ''; S.sel = null; await reload(); } catch (e) { $('#loginErr').textContent = e.message || '로그인 중 문제가 생겼어요.'; console.error(e); } },
+  saveScore: async form => { const v = (new FormData(form).get('score') || '').toString().trim().replace(/\s*점$/, ''); if (!v) return toast('점수를 넣어 주세요.'); try { await Store.setScore(form.dataset.id, v, S.user.name); await reload(); toast(`${v}점으로 저장했어요.`); } catch (e) { toast(e.message); } },
   saveEdit: async form => { const d = Object.fromEntries(new FormData(form)); const p = { subject: d.subject, type: d.type, lessonId: d.lessonId || null }; if (form.dataset.bundle) { for (const x of S.files.filter(x => x.bundle === form.dataset.bundle)) await Store.updateFile(x.id, p); } else await Store.updateFile(form.dataset.id, { name: (d.name || '').trim() || '사진', ...p }); S.editing = null; if (S.user.role === 'student' && d.subject) { S.filt.upSubject = d.subject; S.sel = form.dataset.id; } await reload(); toast('고쳤어요.'); },
   savePf: async form => { const d = Object.fromEntries(new FormData(form)); await Store.updateFile(form.dataset.id, { studentEdit: d }); S.pfEdit = null; await reload(); toast('포트폴리오에 고친 내용을 저장했어요.'); },
   saveReport: async form => { const f = byId(form.dataset.id); await Store.updateFile(f.id, { report: readReportForm(form, f.report) }); await reload(); toast('저장했어요.'); },

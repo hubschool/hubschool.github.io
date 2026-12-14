@@ -1807,10 +1807,10 @@ function verifyBox() {
    ${v === 'doc' ? `<div class="vbox"><span>재직증명서 올리기 <span class="muted">(사진 또는 PDF, 5MB 이하)</span></span><label class="btn sm filebtn">${S.acc.proofName ? '다른 파일 고르기' : '파일 고르기'}<input type="file" name="proof" accept="image/*,application/pdf" data-change="proofPick" hidden></label>
     ${S.acc.proofName ? `<span class="muted">올릴 파일: <b>${esc(S.acc.proofName)}</b></span>` : ''}<span class="muted">재직증명서는 마스터만 볼 수 있고, 승인하거나 거절하면 바로 지워져요.</span></div>` : ''}</div>`;
 }
-// 큰 사진은 긴 변 2000px JPEG로 줄여서 보냄 (PDF는 그대로)
+// 저장 공간(무료 1GB)을 아끼려고 300KB가 넘는 사진은 긴 변 1600px, JPEG 품질 0.8로 줄여서 보냄 (문서는 그대로)
 async function shrinkImage(f) {
-  if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size < 1.5 * 1024 * 1024) return f;
-  try { const bmp = await createImageBitmap(f), k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height)); const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85)); return b && b.size < f.size ? new File([b], f.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : f; } catch { return f; }
+  if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size < 300 * 1024) return f;
+  try { const bmp = await createImageBitmap(f), k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)); const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height); const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8)); return b && b.size < f.size ? new File([b], f.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : f; } catch { return f; }
 }
 function joinRerender(form, fn) { keepAcc(form); const keep = ['pw', 'pw2', 'code'].map(n => [n, form[n]?.value || '']), chk = ['consent', 'age14'].map(n => [n, !!form[n]?.checked]); fn(); render(); const f = $('form[data-submit=join]'); if (!f) return; keep.forEach(([n, v]) => { if (f[n]) f[n].value = v; }); chk.forEach(([n, v]) => { if (f[n]) f[n].checked = v; }); }
 function keepAcc(form) { const d = Object.fromEntries(new FormData(form)); for (const k of ['grade', 'class_no', 'number', 'name', 'username', 'email', 'subject', 'schoolQ']) if (k in d) S.acc[k] = String(d[k]).trim(); return d; }

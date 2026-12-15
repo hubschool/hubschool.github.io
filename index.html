@@ -295,6 +295,80 @@ body.pe-open .toast{z-index:60}
 .docframe{width:100%;min-height:300px;border:0;background:#fff;border-radius:4px;display:block}
 .docwait,.docmore{padding:30px 10px;text-align:center;color:var(--ink2,#555);font-weight:500}.docmore{padding:6px}
 .regionbox .docview{max-height:none}
+/* 방과후·교사 권한 화면 */
+.ab-page{display:flex;flex-direction:column;gap:16px;max-width:1180px;margin:0 auto;width:100%}
+.ab-title h2{margin:0;font-size:24px;letter-spacing:-.3px}.ab-title p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.ab-row{display:flex;justify-content:space-between;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.ab-h{margin:4px 0 10px;font-size:17px;display:flex;align-items:center;gap:8px}.ab-h .n,.ab-seg .n{display:inline-block;min-width:22px;padding:1px 7px;border-radius:99px;background:#DDE7F5;color:var(--blue);font-size:12px;font-weight:700;text-align:center}
+.btn.lg{height:46px;padding:0 20px;font-size:15px;border-radius:12px}
+.ab-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.ab-stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 1px 6px rgba(30,60,110,.04)}
+.ab-stat .ic{flex:none;width:44px;height:44px;border-radius:13px;display:grid;place-items:center;font-size:20px}
+.ab-stat b{font-size:24px;display:block;line-height:1.15}.ab-stat span{font-size:13px;color:var(--mute)}
+.ab-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.ab-list{display:flex;flex-direction:column;gap:14px}
+.ab-card{position:relative;background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px 18px 16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 2px 12px rgba(30,60,110,.05);overflow:hidden;min-width:0}
+.ab-card::before{content:"";position:absolute;left:0;top:0;right:0;height:5px;background:var(--acc,#C9D8EE)}
+.ab-card.ab-body::before,.ab-card.ab-emptycard::before{display:none}.ab-card.ab-body{padding:18px}
+button.ab-card{text-align:left;cursor:pointer;font:inherit;color:inherit;transition:transform .15s,box-shadow .15s}
+button.ab-card:hover,button.ab-card:focus-visible{transform:translateY(-2px);box-shadow:0 10px 26px rgba(30,60,110,.12);outline:none}
+.ab-card h3{margin:0;font-size:17px;line-height:1.4;letter-spacing:-.2px;flex:1;min-width:0}
+.ab-meta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute)}
+.ab-desc{margin:0;white-space:pre-line;line-height:1.65;color:var(--ink2);font-size:14px}
+.ab-bar{height:8px;border-radius:99px;background:#EDF1F7;overflow:hidden}.ab-bar>i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--acc,#5B9BE6),#7FB8F0);transition:width .3s}
+.ab-st{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap;flex:none}
+.ab-st.open{background:#E7F7EC;color:#15803D}.ab-st.wait{background:#FFF4D6;color:#A16207}.ab-st.closed{background:#EEF1F5;color:#475569}.ab-st.done{background:#F1F3F6;color:#64748B}.ab-st.rej{background:#FDECEC;color:#B42318}.ab-st.soon{background:#EAF3FF;color:#2466C2}
+.ab-note{padding:12px 14px;border-radius:12px;background:#F5F8FC;color:var(--ink2);font-size:14px;line-height:1.55}.ab-note.warn{background:#FFF8E6;color:#7A5300}.ab-note b{margin-right:6px}
+.ab-sub{border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;background:#FBFCFE}
+.ab-big{font-size:22px;font-weight:800;color:var(--blue)}.ab-big small{font-size:13px;font-weight:500;color:var(--mute)}
+.ab-att{display:flex;flex-direction:column;gap:6px}.ab-att .r{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:12px;background:#fff;border:1px solid #EEF2F7}
+.ab-att .d{font-weight:700;font-size:14px}.ab-att .d small{font-weight:400;color:var(--mute)}.ab-att .mks{display:flex;gap:6px}
+.mk{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;font-size:15px;font-weight:800;line-height:1}
+.mk.O{background:#E3F6E8;color:#15803D}.mk.L{background:#FFF1C9;color:#A16207}.mk.E{background:#FDE6D3;color:#C2410C}.mk.X{background:#FDE3E3;color:#B42318}.mk.none{background:#F3F5F8;color:#C3CAD5}
+.ab-legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--mute);align-items:center}.ab-legend span{display:inline-flex;align-items:center;gap:5px}.ab-legend .mk{width:22px;height:22px;font-size:12px;border-radius:7px}
+.ab-stars{display:inline-flex;flex-direction:row-reverse;justify-content:flex-end;gap:2px}.ab-stars input{position:absolute;opacity:0;width:1px;height:1px}
+.ab-stars label{font-size:34px;line-height:1;color:#D9E0EA;cursor:pointer;padding:0 2px;transition:color .1s,transform .1s}
+.ab-stars input:checked~label,.ab-stars label:hover,.ab-stars label:hover~label{color:#F5B400}.ab-stars input:focus-visible+label{outline:2px solid var(--blue);border-radius:6px}.ab-stars label:active{transform:scale(.9)}
+.ab-pend{background:#FFFBEF;border:1px solid #F6E2A8;border-radius:18px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.ab-prow{display:flex;justify-content:space-between;align-items:center;gap:10px 14px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.ab-hero{background:linear-gradient(135deg,#EAF3FF 0%,#F2FAF3 100%);border:1px solid #DCE8F7;border-radius:22px;padding:22px}
+.ab-hero h2{font-size:24px;letter-spacing:-.3px}
+.ab-info{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:14px}
+.ab-info div{background:rgba(255,255,255,.8);border-radius:12px;padding:9px 12px;font-size:12px;color:var(--mute)}.ab-info b{display:block;color:var(--ink);font-size:14px;margin-top:2px}
+.ab-seg{display:flex;gap:4px;background:#E9EEF5;padding:5px;border-radius:15px;overflow-x:auto;scrollbar-width:none}
+.ab-seg button{flex:1 0 auto;border:0;background:transparent;border-radius:11px;padding:10px 14px;font:inherit;font-size:14px;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.ab-seg button.on{background:#fff;color:var(--blue);font-weight:700;box-shadow:0 1px 5px rgba(20,40,80,.1)}
+.ab-t td{white-space:nowrap}
+.ab-add{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;padding:12px;border-radius:14px;background:#F5F8FC}
+.ab-foot{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:4px}
+.abgrid{border-collapse:separate;border-spacing:0}.abgrid th,.abgrid td{text-align:center;padding:6px}
+.abgrid th.abday{background:#EAF3FF;color:var(--blue);font-size:13px;border-left:2px solid #fff}.abgrid th.per{font-weight:400;font-size:11px;color:var(--mute);background:#F6F8FB}.abgrid th.cum{font-weight:400;font-size:11px;color:#9AA4B2;background:#F6F8FB}
+.abgrid .nm{position:sticky;left:0;background:#fff;z-index:1;text-align:left}.abgrid thead .nm{background:#F1F4F9}
+.abcell{cursor:pointer;user-select:none}.abcell:hover .mk{box-shadow:0 0 0 2px #B9D6FB}.abcell.ch .mk{box-shadow:0 0 0 2px var(--blue)}
+.ab-allo{margin-top:4px;border:1px solid #C9DCF5;background:#fff;color:var(--blue);border-radius:99px;font-size:11px;padding:2px 8px;cursor:pointer}
+.ab-hrs{display:inline-block;min-width:30px;padding:3px 8px;border-radius:99px;background:#EAF3FF;color:var(--blue);font-weight:800}
+.ab-tl{display:flex;flex-direction:column;gap:10px}
+.ab-ti{display:flex;gap:12px;align-items:stretch}
+.ab-date{flex:none;width:62px;border-radius:14px;background:#EAF3FF;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 0}.ab-date b{font-size:22px;color:var(--blue);line-height:1}.ab-date span{font-size:11px;color:var(--mute);margin-top:3px}
+.ab-tc{flex:1;min-width:0;border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.ab-quote{display:flex;gap:12px;padding:14px;border:1px solid var(--line);border-radius:16px;background:#fff}.ab-quote p{margin:6px 0 0;white-space:pre-line;line-height:1.65}
+.ab-quote .wish{margin-top:8px;padding:8px 12px;border-radius:10px;background:#FFF8E6;font-size:14px;white-space:pre-line}
+.av{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#DCEBFF,#E6F6E9);color:var(--blue);font-weight:800;font-size:13px}
+.ab-sv{color:#F5B400;letter-spacing:1px;font-size:15px}.ab-sv i{font-style:normal;color:#DDE3EB}
+.ab-sec{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.ab-sec h4{margin:0;font-size:16px;display:flex;align-items:center;gap:8px}.ab-sec h4 span{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--blue);color:#fff;font-size:13px}
+.ab-form{max-width:820px}
+.ab-tgs{display:flex;flex-wrap:wrap;gap:6px}
+.ab-tg{position:relative;cursor:pointer}.ab-tg input{position:absolute;opacity:0;width:1px;height:1px}
+.ab-tg span{display:inline-flex;align-items:center;gap:4px;padding:7px 12px;border-radius:99px;border:1.5px solid var(--line2);background:#fff;font-size:13px;color:var(--ink2);transition:all .12s}
+.ab-tg input:checked+span{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}.ab-tg input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
+.ab-tg.dis{cursor:not-allowed;opacity:.55}
+.ab-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.ab-opt{position:relative;cursor:pointer}.ab-opt input{position:absolute;opacity:0}
+.ab-opt span{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line2);background:#fff}.ab-opt small{color:var(--mute);font-size:12px}
+.ab-opt input:checked+span{border-color:var(--blue);background:#F0F6FF;box-shadow:0 0 0 1px var(--blue) inset}.ab-opt input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
+.ab-plist{display:flex;flex-direction:column;gap:8px}.ab-who{display:flex;align-items:center;gap:10px;min-width:180px}
+@media (max-width:760px){.ab-title h2,.ab-hero h2{font-size:21px}.ab-hero{padding:18px;border-radius:18px}.ab-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ab-stat{padding:12px}.ab-stat .ic{width:38px;height:38px;font-size:18px}.ab-stat b{font-size:20px}.ab-info{grid-template-columns:repeat(2,minmax(0,1fr))}.ab-grid{grid-template-columns:1fr}.ab-seg button{padding:9px 11px;font-size:13px}.ab-date{width:52px}.ab-prow .actions{width:100%}}
 </style>
 </head>
 <body>
@@ -2030,7 +2104,6 @@ function abStatus(c) {
   if (c.applyFrom && t < c.applyFrom) return ['신청 전', ''];
   return ['신청 중', 'pub'];
 }
-const abChip = c => { const [l, k] = abStatus(c); return `<span class="chip ${k === 'pub' ? 'pub' : k === 'draft' ? 'draft' : ''}"${k === 'red' ? ' style="background:#FDECEC;color:var(--red)"' : ''}>${l}</span>`; };
 const abPeriod = c => `${md(c.startDate)} ~ ${md(c.endDate)}`;
 
 function afterPage() {
@@ -2043,6 +2116,14 @@ function afterPage() {
 }
 async function abReload() { try { S.ab = await Store.abLoad(S.user); } catch (e) { console.error(e); S.ab = { courses: [], enroll: [], sessions: [], attend: [], reflect: [], err: e.message }; } render(); }
 
+const AB_ST = { '신청 중': ['open', '🟢'], '승인 대기': ['wait', '⏳'], '신청 마감': ['closed', '🔒'], '운영 끝': ['done', '🏁'], '반려됨': ['rej', '⛔'], '신청 전': ['soon', '🗓️'] };
+const abStKey = c => (AB_ST[abStatus(c)[0]] || ['done'])[0];
+const abChip = c => { const l = abStatus(c)[0], [k, ic] = AB_ST[l] || ['done', '']; return `<span class="ab-st ${k}"><span aria-hidden="true">${ic}</span>${l}</span>`; };
+const abTeach = n => `${esc(n || '')}${/선생님$/.test(n || '') ? '' : ' 선생님'}`;
+const abBar = (n, cap) => cap ? `<div class="ab-bar" role="img" aria-label="정원 ${cap}명 중 ${n}명"><i style="width:${Math.min(100, Math.round(n / cap * 100))}%"></i></div>` : '';
+const abMk = v => `<span class="mk ${v || 'none'}" title="${v ? AB_MARK[v][1] : '미입력'}">${v ? AB_MARK[v][0] : '·'}</span>`;
+const abLegend = () => `<div class="ab-legend">${Object.entries(AB_MARK).map(([k, [s, l]]) => `<span>${abMk(k)} ${l}</span>`).join('')}</div>`;
+
 /* ----- 학생 ----- */
 function abStudentPage() {
   const st = abState(), me = meKey(), t = today();
@@ -2051,22 +2132,32 @@ function abStudentPage() {
   const open = st.courses.filter(c => c.status === 'open' && !mineIds.has(c.id) && abStatus(c)[0] === '신청 중' && (!c.grades?.length || c.grades.includes(+S.user.grade)));
   const mine = st.courses.filter(c => mineIds.has(c.id));
   const n = c => c.filled ?? st.enroll.filter(e => e.course === c.id && e.status !== 'cancelled' && e.status !== 'wait').length;
-  const card = (c, body) => `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-start"><div><b style="font-size:18px">${esc(c.title)}</b><div class="muted">${esc(c.teacherName)}${/선생님$/.test(c.teacherName) ? '' : ' 선생님'} · ${esc(c.room || '')} · ${abPeriod(c)}${c.planHours ? ` · ${c.planHours}시간` : ''}</div></div>${abChip(c)}</div>${c.desc ? `<p style="white-space:pre-line;margin:8px 0">${esc(c.desc)}</p>` : ''}${body}</div>`;
+  const head = c => `<div class="ab-row" style="align-items:flex-start"><h3>${esc(c.title)}</h3>${abChip(c)}</div>
+    <div class="ab-meta"><span>👩‍🏫 ${abTeach(c.teacherName)}</span>${c.room ? `<span>🏫 ${esc(c.room)}</span>` : ''}<span>📅 ${abPeriod(c)}</span>${c.planHours ? `<span>⏱️ ${c.planHours}시간</span>` : ''}</div>
+    ${c.desc ? `<p class="ab-desc">${esc(c.desc)}</p>` : ''}`;
   const mineHTML = mine.map(c => {
     const wn = waitNo(c);
-    if (wn) return card(c, `<div style="margin-top:6px"><span class="chip draft">대기 ${wn}번</span> <span class="muted">정원이 차서 대기 중이에요. 선생님이 명단에 넣으면 수강할 수 있어요.</span></div>${abStatus(c)[0] === '신청 중' ? `<div class="actions" style="margin-top:8px"><button class="btn sm" data-act="abCancel" data-id="${c.id}">대기 취소</button></div>` : ''}`);
+    if (wn) return `<div class="ab-card" style="--acc:#F2C14E">${head(c)}<div class="ab-note warn"><b>대기 ${wn}번</b> 정원이 차서 기다리는 중이에요. 선생님이 명단에 넣으면 수강할 수 있어요.</div>${abStatus(c)[0] === '신청 중' ? `<div class="actions"><button class="btn sm" data-act="abCancel" data-id="${c.id}">대기 취소</button></div>` : ''}</div>`;
     const ss = abSessions(c.id), done = c.endDate && t >= c.endDate, r = st.reflect.find(x => x.course === c.id && x.student === me);
-    const att = ss.length ? `<div class="scroll"><table class="t"><thead><tr><th>날짜</th><th>시간</th><th>내 출석</th></tr></thead><tbody>${ss.map(s => { const m = abMarks(s.id, me); return `<tr><td>${md(s.date)}(${ymd(s.date).w})</td><td>${esc((s.periods || []).join(', '))}</td><td>${(s.periods || []).map((_, i) => m[i] ? `<span title="${AB_MARK[m[i]][1]}">${AB_MARK[m[i]][0]}</span>` : '<span class="muted">-</span>').join(' ')}</td></tr>`; }).join('')}</tbody></table></div><div class="muted">누계 출석 ${abHours(c.id, me)}시간</div>` : '<div class="muted">아직 수업 일정이 없어요.</div>';
-    const refl = done ? `<form class="card" style="background:#F7FBFF;margin-top:10px" data-submit="abReflect" data-id="${c.id}"><b>소감문과 피드백 ${r ? '<span class="chip pub">제출함</span>' : ''}</b>
-      <label class="field">소감문 (배운 점, 느낀 점)<textarea name="text" rows="5" required>${esc(r?.text || '')}</textarea></label>
-      <div class="field">만족도<div class="pills">${[1, 2, 3, 4, 5].map(k => `<label class="pill${(r?.rating || 0) === k ? ' on' : ''}" style="cursor:pointer"><input type="radio" name="rating" value="${k}" ${(r?.rating || 0) === k ? 'checked' : ''} style="display:none" data-change="abStar">${'★'.repeat(k)}</label>`).join('')}</div></div>
-      <label class="field">선생님께 바라는 점 (피드백)<textarea name="wish" rows="3">${esc(r?.wish || '')}</textarea></label>
+    const hrs = abHours(c.id, me), plan = c.planHours || ss.reduce((a, s) => a + (s.periods || []).length, 0);
+    const att = ss.length ? `<div class="ab-sub"><div class="ab-row"><b>내 출석</b><span class="ab-big">${hrs}<small> / ${plan || '-'}시간</small></span></div>${abBar(hrs, plan)}
+      <div class="ab-att">${ss.map(s => { const m = abMarks(s.id, me); return `<div class="r"><span class="d">${md(s.date)} <small>(${ymd(s.date).w})</small></span><span class="mks">${(s.periods || []).map((p, i) => `<span class="pm" title="${esc(p)}">${abMk(m[i])}</span>`).join('')}</span></div>`; }).join('')}</div>${abLegend()}</div>`
+      : '<div class="ab-note">아직 수업 일정이 없어요. 선생님이 일정을 넣으면 여기에 보여요.</div>';
+    const refl = done ? `<form class="ab-sub ab-refl" data-submit="abReflect" data-id="${c.id}"><div class="ab-row"><b>✍️ 소감문과 피드백</b>${r ? '<span class="ab-st open">제출함</span>' : ''}</div>
+      <label class="field">배운 점, 느낀 점<textarea name="text" rows="5" required placeholder="이 방과후에서 무엇을 배우고 느꼈는지 적어 보세요.">${esc(r?.text || '')}</textarea></label>
+      <div class="field">만족도<div class="ab-stars" role="radiogroup" aria-label="만족도">${[5, 4, 3, 2, 1].map(k => `<input type="radio" id="st${c.id}${k}" name="rating" value="${k}" ${(r?.rating || 0) === k ? 'checked' : ''}><label for="st${c.id}${k}" title="${k}점">★</label>`).join('')}</div></div>
+      <label class="field">선생님께 바라는 점<textarea name="wish" rows="3" placeholder="더 하고 싶은 활동이나 바라는 점이 있으면 적어 주세요.">${esc(r?.wish || '')}</textarea></label>
+      ${r?.editedBy ? `<p class="muted" style="margin:0;font-size:12px">${esc(r.editedBy)}${/선생님$/.test(r.editedBy) ? '' : ' 선생님'}이 고친 글이에요.</p>` : ''}
       <div class="actions"><button class="btn primary">${r ? '고쳐서 저장' : '제출하기'}</button></div></form>`
-      : `<div class="muted" style="margin-top:8px">수업이 끝나면(${md(c.endDate)} 이후) 여기에서 소감문과 피드백을 쓸 수 있어요.</div>${abStatus(c)[0] === '신청 중' ? `<div class="actions" style="margin-top:8px"><button class="btn sm" data-act="abCancel" data-id="${c.id}">신청 취소</button></div>` : ''}`;
-    return card(c, att + refl);
+      : `<div class="ab-note">🗓️ 수업이 끝나면(${md(c.endDate)}부터) 여기에서 소감문을 쓸 수 있어요.</div>${abStatus(c)[0] === '신청 중' ? `<div class="actions"><button class="btn sm" data-act="abCancel" data-id="${c.id}">신청 취소</button></div>` : ''}`;
+    return `<div class="ab-card" style="--acc:#5B9BE6">${head(c)}${att}${refl}</div>`;
   }).join('');
-  return `<div class="row"><div class="main"><h2 style="margin:4px 0 10px">내 방과후</h2>${mineHTML || '<div class="card"><div class="empty">신청한 방과후가 없어요. 오른쪽에서 신청해 보세요.</div></div>'}</div>
-   <aside class="side"><h2 style="margin:4px 0 10px">신청할 수 있는 방과후</h2>${open.map(c => card(c, `<div class="muted">신청 기간 ${md(c.applyFrom)} ~ ${md(c.applyTo)} · 정원 ${n(c)} / ${c.capacity || '제한 없음'}</div><div class="actions" style="margin-top:8px">${c.capacity && n(c) >= c.capacity ? (c.waitlist ? `<span class="chip">정원이 찼어요</span> <button class="btn" data-act="abApply" data-id="${c.id}">대기자로 신청하기${(c.waiting || []).length ? ` (지금 대기 ${c.waiting.length}명)` : ''}</button>` : '<span class="chip">정원이 찼어요</span>') : `<button class="btn primary" data-act="abApply" data-id="${c.id}">신청하기</button>`}</div>`)).join('') || '<div class="card"><div class="empty">지금 신청할 수 있는 방과후가 없어요.</div></div>'}</aside></div>`;
+  const openHTML = open.map(c => { const k = n(c), full = c.capacity && k >= c.capacity;
+    return `<div class="ab-card" style="--acc:#6CC08B">${head(c)}<div class="ab-row"><span class="muted" style="font-size:13px">신청 ${md(c.applyFrom)} ~ ${md(c.applyTo)}</span><span style="font-size:13px"><b>${k}</b> / ${c.capacity || '제한 없음'}명</span></div>${abBar(k, c.capacity)}
+      <div class="actions">${full ? (c.waitlist ? `<button class="btn" data-act="abApply" data-id="${c.id}">대기자로 신청하기${(c.waiting || []).length ? ` (대기 ${c.waiting.length}명)` : ''}</button>` : '<span class="ab-st closed">정원이 찼어요</span>') : `<button class="btn primary" data-act="abApply" data-id="${c.id}">신청하기</button>`}</div></div>`; }).join('');
+  return `<div class="ab-page"><div class="ab-title"><h2>🏫 방과후</h2><p>신청한 방과후의 출석을 보고, 끝나면 소감문을 써요.</p></div>
+   <div class="row"><div class="main"><h3 class="ab-h">내 방과후 <span class="n">${mine.length}</span></h3><div class="ab-list">${mineHTML || '<div class="ab-card ab-emptycard"><div class="empty">아직 신청한 방과후가 없어요.<br>신청할 수 있는 방과후를 골라 보세요.</div></div>'}</div></div>
+   <aside class="side"><h3 class="ab-h">신청할 수 있는 방과후 <span class="n">${open.length}</span></h3><div class="ab-list">${openHTML || '<div class="ab-card ab-emptycard"><div class="empty">지금 신청할 수 있는 방과후가 없어요.</div></div>'}</div></aside></div></div>`;
 }
 
 /* ----- 교사: 목록 ----- */
@@ -2074,102 +2165,116 @@ function abTeacherList() {
   const st = abState(), list = st.courses.filter(abMine).sort((a, b) => String(b.startDate).localeCompare(String(a.startDate)));
   const canOpen = can('ab') || can('abhead');
   const n = c => st.enroll.filter(e => e.course === c.id && e.status !== 'cancelled' && e.status !== 'wait').length;
-  const pend = list.filter(c => c.status === 'pending');
-  return `${st.err ? `<div class="card" style="color:var(--red)">방과후 정보를 불러오지 못했어요: ${esc(st.err)}</div>` : ''}
-   ${can('abhead') && pend.length ? `<div class="card" style="border-color:var(--blue)"><b style="font-size:17px">개설 승인 대기 (${pend.length})</b><div class="list" style="margin-top:8px">${pend.map(c => `<div class="litem"><span class="ltx"><b>${esc(c.title)}</b><p>${esc(c.teacherName)} · ${abPeriod(c)} · 정원 ${c.capacity || '-'}</p></span><span class="actions"><button class="btn sm" data-act="abOpenC" data-id="${c.id}">보기</button><button class="btn sm primary" data-act="abDecide" data-id="${c.id}" data-ok="1">승인</button><button class="btn sm danger" data-act="abDecide" data-id="${c.id}" data-ok="0">반려</button></span></div>`).join('')}</div></div>` : ''}
-   <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:17px">${can('abhead') || can('record') || S.user.role === 'master' ? '우리 학교 방과후' : '내 방과후'} (${list.length})</b>${canOpen ? '<button class="btn primary" data-act="abNew">+ 방과후 개설</button>' : ''}</div>
-   <div class="scroll"><table class="t"><thead><tr><th>프로그램</th><th>지도 교사</th><th>운영 기간</th><th>신청 / 정원</th><th>상태</th><th></th></tr></thead><tbody>
-   ${list.map(c => `<tr><td><b>${esc(c.title)}</b><div class="muted" style="font-size:12px">${esc(c.term || '')}</div></td><td>${esc(c.teacherName)}</td><td>${abPeriod(c)}</td><td>${n(c)} / ${c.capacity || '-'}</td><td>${abChip(c)}</td><td><button class="btn sm primary" data-act="abOpenC" data-id="${c.id}">열기</button></td></tr>`).join('') || `<tr><td colspan="6"><div class="empty">${canOpen ? '아직 개설한 방과후가 없어요. "방과후 개설"을 눌러 만들어 보세요.' : '볼 수 있는 방과후가 없어요.'}</div></td></tr>`}
-   </tbody></table></div></div>`;
+  const w = c => st.enroll.filter(e => e.course === c.id && e.status === 'wait').length;
+  const pend = list.filter(c => c.status === 'pending'), t = today();
+  const run = list.filter(c => c.status !== 'pending' && c.status !== 'rejected' && c.startDate <= t && t <= c.endDate).length;
+  const recv = list.filter(c => abStatus(c)[0] === '신청 중').length;
+  const ACC = { open: '#6CC08B', wait: '#F2C14E', closed: '#94A3B8', done: '#B8C2D0', rej: '#E58A8A', soon: '#5B9BE6' };
+  const card = c => { const k = n(c), wk = w(c);
+    return `<button type="button" class="ab-card" style="--acc:${ACC[abStKey(c)]}" data-act="abOpenC" data-id="${c.id}"><div class="ab-row" style="align-items:flex-start"><h3>${esc(c.title)}</h3>${abChip(c)}</div>
+      <div class="ab-meta"><span>👩‍🏫 ${abTeach(c.teacherName)}</span><span>📅 ${abPeriod(c)}</span>${c.room ? `<span>🏫 ${esc(c.room)}</span>` : ''}</div>
+      <div class="ab-row" style="font-size:13px"><span class="muted">신청</span><span><b>${k}</b> / ${c.capacity || '제한 없음'}명${wk ? ` · 대기 ${wk}` : ''}</span></div>${abBar(k, c.capacity)}</button>`; };
+  return `<div class="ab-page">${st.err ? `<div class="ab-note warn">방과후 정보를 불러오지 못했어요: ${esc(st.err)}</div>` : ''}
+   <div class="ab-title ab-row"><div><h2>🏫 방과후</h2><p>${can('abhead') || can('record') || S.user.role === 'master' ? '우리 학교 방과후를 한눈에 보고 관리해요.' : '내가 맡은 방과후를 관리해요.'}</p></div>${canOpen ? '<button class="btn primary lg" data-act="abNew">＋ 방과후 개설</button>' : ''}</div>
+   <div class="ab-stats"><div class="ab-stat"><span class="ic" style="background:#E7F7EC">🟢</span><div><b>${recv}</b><span>신청 받는 중</span></div></div><div class="ab-stat"><span class="ic" style="background:#EAF3FF">📚</span><div><b>${run}</b><span>운영 중</span></div></div><div class="ab-stat"><span class="ic" style="background:#FFF4D6">⏳</span><div><b>${pend.length}</b><span>승인 대기</span></div></div><div class="ab-stat"><span class="ic" style="background:#F1ECFF">👥</span><div><b>${list.reduce((a, c) => a + n(c), 0)}</b><span>수강 학생</span></div></div></div>
+   ${can('abhead') && pend.length ? `<div class="ab-pend"><div class="ab-row"><b>⏳ 개설 승인 대기 ${pend.length}건</b><span class="muted" style="font-size:13px">승인하면 바로 학생에게 보여요</span></div>${pend.map(c => `<div class="ab-prow"><div><b>${esc(c.title)}</b><div class="ab-meta"><span>👩‍🏫 ${abTeach(c.teacherName)}</span><span>📅 ${abPeriod(c)}</span><span>👥 정원 ${c.capacity || '제한 없음'}</span></div></div><div class="actions" style="flex-wrap:nowrap"><button class="btn sm" data-act="abOpenC" data-id="${c.id}">보기</button><button class="btn sm primary" data-act="abDecide" data-id="${c.id}" data-ok="1">승인</button><button class="btn sm danger" data-act="abDecide" data-id="${c.id}" data-ok="0">반려</button></div></div>`).join('')}</div>` : ''}
+   <h3 class="ab-h">${can('abhead') || can('record') || S.user.role === 'master' ? '우리 학교 방과후' : '내 방과후'} <span class="n">${list.length}</span></h3>
+   ${list.length ? `<div class="ab-grid">${list.map(card).join('')}</div>` : `<div class="ab-card ab-emptycard"><div class="empty">${canOpen ? '아직 개설한 방과후가 없어요.<br>오른쪽 위 "방과후 개설"을 눌러 만들어 보세요.' : '볼 수 있는 방과후가 없어요.'}</div></div>`}</div>`;
 }
 
 /* ----- 교사: 개설·수정 ----- */
 function abCourseForm(c) {
   const g = c.grades || [1, 2, 3], y = new Date().getFullYear();
-  return `<form class="card" data-submit="abSaveCourse" data-id="${esc(c.id || '')}" style="max-width:760px"><b style="font-size:18px">${c.id ? '방과후 고치기' : '방과후 개설'}</b>
-   <div class="grid2"><label class="field">프로그램명<input name="title" required value="${esc(c.title || '')}" placeholder="예: AI 활용 능력 양성 과정 1반"></label>
+  return `<form class="ab-page ab-form" data-submit="abSaveCourse" data-id="${esc(c.id || '')}"><button type="button" class="linkbtn" data-act="abBack">← 방과후 목록</button>
+   <div class="ab-title"><h2>${c.id ? '✏️ 방과후 고치기' : '＋ 방과후 개설'}</h2><p>${can('abhead') ? '방과후 총괄 선생님이 만들면 바로 학생에게 공개돼요.' : '저장하면 방과후 총괄 선생님이 승인한 뒤 학생에게 보여요.'}</p></div>
+   <section class="ab-sec"><h4><span>1</span> 기본 정보</h4><div class="grid2"><label class="field" style="grid-column:1/-1">프로그램명<input name="title" required value="${esc(c.title || '')}" placeholder="예: AI 활용 능력 양성 과정 1반"></label>
    <label class="field">학기<input name="term" value="${esc(c.term || `${y}학년도 ${new Date().getMonth() < 7 ? 1 : 2}학기`)}"></label>
    <label class="field">지도 교사<input name="teacherName" value="${esc(c.teacherName || S.user.name)}"></label>
    <label class="field">강의실<input name="room" value="${esc(c.room || '')}" placeholder="예: 1-1반 교실"></label>
-   <label class="field">정원 (0이면 제한 없음)<input name="capacity" type="number" min="0" value="${esc(c.capacity ?? 20)}"></label>
-   <div class="field" style="grid-column:1/-1">정원이 차면<div class="pills"><label class="pill" style="cursor:pointer"><input type="radio" name="waitlist" value="0" ${c.waitlist ? '' : 'checked'}> 선착순, 신청 마감</label><label class="pill" style="cursor:pointer"><input type="radio" name="waitlist" value="1" ${c.waitlist ? 'checked' : ''}> 대기자로 더 받기 (선생님이 명단에 넣음)</label></div></div>
-   <label class="field">계획 시간 (총 몇 시간)<input name="planHours" type="number" min="0" value="${esc(c.planHours ?? '')}"></label>
-   <label class="field">신청 시작<input name="applyFrom" type="date" required value="${esc(c.applyFrom || today())}"></label>
+   <label class="field">계획 시간 (총 몇 시간)<input name="planHours" type="number" min="0" value="${esc(c.planHours ?? '')}"></label></div>
+   <label class="field">소개 (학생에게 보여요)<textarea name="desc" rows="3" placeholder="무엇을 배우는지 한두 줄로 적어 주세요.">${esc(c.desc || '')}</textarea></label></section>
+   <section class="ab-sec"><h4><span>2</span> 날짜</h4><div class="grid2"><label class="field">신청 시작<input name="applyFrom" type="date" required value="${esc(c.applyFrom || today())}"></label>
    <label class="field">신청 마감<input name="applyTo" type="date" required value="${esc(c.applyTo || '')}"></label>
    <label class="field">운영 시작<input name="startDate" type="date" required value="${esc(c.startDate || '')}"></label>
-   <label class="field">운영 끝<input name="endDate" type="date" required value="${esc(c.endDate || '')}"></label></div>
-   <div class="field">대상 학년<div class="pills">${[1, 2, 3].map(k => `<label class="pill" style="cursor:pointer"><input type="checkbox" name="grades" value="${k}" ${g.includes(k) ? 'checked' : ''}> ${k}학년</label>`).join('')}</div></div>
-   <label class="field">소개 (학생에게 보여요)<textarea name="desc" rows="4">${esc(c.desc || '')}</textarea></label>
-   <p class="muted" style="margin:0">${can('abhead') ? '방과후 총괄 선생님이 만들면 바로 학생에게 공개돼요.' : '저장하면 방과후 총괄 선생님이 승인한 뒤 학생에게 보여요.'}</p>
-   <div class="actions"><button class="btn primary">저장</button><button type="button" class="btn" data-act="abBack">취소</button></div></form>`;
+   <label class="field">운영 끝<input name="endDate" type="date" required value="${esc(c.endDate || '')}"></label></div></section>
+   <section class="ab-sec"><h4><span>3</span> 신청 받기</h4><div class="field">대상 학년<div class="ab-tgs">${[1, 2, 3].map(k => `<label class="ab-tg"><input type="checkbox" name="grades" value="${k}" ${g.includes(k) ? 'checked' : ''}><span>${k}학년</span></label>`).join('')}</div></div>
+   <label class="field" style="max-width:240px">정원 (0이면 제한 없음)<input name="capacity" type="number" min="0" value="${esc(c.capacity ?? 20)}"></label>
+   <div class="field">정원이 차면<div class="ab-opts"><label class="ab-opt"><input type="radio" name="waitlist" value="0" ${c.waitlist ? '' : 'checked'}><span><b>선착순, 신청 마감</b><small>정원이 차면 더 받지 않아요.</small></span></label><label class="ab-opt"><input type="radio" name="waitlist" value="1" ${c.waitlist ? 'checked' : ''}><span><b>대기자로 더 받기</b><small>선생님이 대기자를 골라 명단에 넣어요.</small></span></label></div></div></section>
+   <div class="actions"><button class="btn primary lg">저장</button><button type="button" class="btn lg" data-act="abBack">취소</button></div></form>`;
 }
 
-/* ----- 교사: 한 프로그램 (신청 명단 / 출석부 / 운영일지 / 소감문) ----- */
+/* ----- 교사: 한 프로그램 ----- */
 function abCoursePage(c) {
   const tab = S.abTab || 'roster', ed = abEditable(c);
-  const tabs = [['roster', `신청 명단 (${abRoster(c.id).length})`], ['attend', '출석부'], ['log', '운영일지'], ['reflect', `소감문 (${abState().reflect.filter(r => r.course === c.id).length})`]];
+  const tabs = [['roster', '👥', '신청 명단', abRoster(c.id).length], ['attend', '✅', '출석부', ''], ['log', '📝', '운영일지', abSessions(c.id).length], ['reflect', '💬', '소감문', abState().reflect.filter(r => r.course === c.id).length]];
   const body = { roster: abRosterTab, attend: abAttendTab, log: abLogTab, reflect: abReflectTab }[tab](c, ed);
-  return `<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start"><div><button class="linkbtn" data-act="abBack">← 방과후 목록</button><h2 style="margin:4px 0">${esc(c.title)} ${abChip(c)}</h2><div class="muted">${esc(c.term || '')} · 지도 교사 ${esc(c.teacherName)} · ${esc(c.room || '')} · 운영 ${abPeriod(c)} · 신청 ${md(c.applyFrom)} ~ ${md(c.applyTo)} · 대상 ${(c.grades || []).join('·')}학년 · 정원 ${c.capacity || '제한 없음'}</div></div>
-   <div class="actions">${ed ? `<button class="btn sm" data-act="abEditC" data-id="${c.id}">고치기</button>${c.status === 'open' ? `<button class="btn sm" data-act="abClose" data-id="${c.id}">신청 마감</button>` : c.status === 'closed' ? `<button class="btn sm" data-act="abReopen" data-id="${c.id}">신청 다시 받기</button>` : ''}<button class="btn sm danger" data-act="abDelC" data-id="${c.id}">삭제</button>` : ''}</div></div>
-   <div class="tabs" role="tablist" style="margin-top:10px">${tabs.map(([k, l]) => `<button class="tab${tab === k ? ' on' : ''}" data-act="abTab" data-v="${k}">${l}</button>`).join('')}</div>${body}</div>`;
+  const k = abRoster(c.id).length;
+  return `<div class="ab-page"><button class="linkbtn" data-act="abBack">← 방과후 목록</button>
+   <div class="ab-hero"><div class="ab-row" style="align-items:flex-start"><div><div class="muted" style="font-size:13px">${esc(c.term || '')}</div><h2 style="margin:2px 0 6px">${esc(c.title)}</h2>${abChip(c)}</div>
+   <div class="actions">${ed ? `<button class="btn sm" data-act="abEditC" data-id="${c.id}">✏️ 고치기</button>${c.status === 'open' ? `<button class="btn sm" data-act="abClose" data-id="${c.id}">🔒 신청 마감</button>` : c.status === 'closed' ? `<button class="btn sm" data-act="abReopen" data-id="${c.id}">🔓 신청 다시 받기</button>` : ''}<button class="btn sm danger" data-act="abDelC" data-id="${c.id}">삭제</button>` : ''}</div></div>
+   ${c.desc ? `<p class="ab-desc" style="margin-top:10px">${esc(c.desc)}</p>` : ''}
+   <div class="ab-info"><div>지도 교사<b>${abTeach(c.teacherName)}</b></div><div>운영 기간<b>${abPeriod(c)}</b></div><div>신청 기간<b>${md(c.applyFrom)} ~ ${md(c.applyTo)}</b></div><div>강의실<b>${esc(c.room || '-')}</b></div><div>대상<b>${(c.grades || []).join('·')}학년</b></div><div>신청 / 정원<b>${k} / ${c.capacity || '제한 없음'}${c.waitlist ? ' · 대기 받음' : ''}</b></div></div></div>
+   <div class="ab-seg" role="tablist">${tabs.map(([v, ic, l, nn]) => `<button role="tab" aria-selected="${tab === v}" class="${tab === v ? 'on' : ''}" data-act="abTab" data-v="${v}"><span aria-hidden="true">${ic}</span> ${l}${nn !== '' ? `<span class="n">${nn}</span>` : ''}</button>`).join('')}</div>
+   <div class="ab-card ab-body">${body}</div></div>`;
 }
 function abRosterTab(c, ed) {
   const ro = abRoster(c.id), wl = abWaitlist(c.id), have = new Set([...ro, ...wl].map(e => e.student));
   const cand = S.users.filter(u => u.role === 'student' && u.status !== 'pending' && (!c.school || !u.school || u.school === c.school) && !have.has(u.uid || u.id) && (!c.grades?.length || c.grades.includes(+u.grade))).sort((a, b) => hakbun(a).localeCompare(hakbun(b), 'ko', { numeric: true }));
-  return `<div class="scroll"><table class="t"><thead><tr><th>순</th><th>학번</th><th>성명</th><th>신청일</th><th>누계 출석</th>${ed ? '<th></th>' : ''}</tr></thead><tbody>
-   ${ro.map((e, i) => `<tr><td>${i + 1}</td><td>${esc(hakbun(e))}</td><td>${esc(e.name)}</td><td>${e.createdAt ? fmtDate(e.createdAt) : ''}${e.byTeacher ? ' <span class="chip">교사 추가</span>' : ''}</td><td>${abHours(c.id, e.student)}시간</td>${ed ? `<td><button class="btn sm danger" data-act="abDrop" data-id="${c.id}" data-u="${esc(e.student)}">빼기</button></td>` : ''}</tr>`).join('') || `<tr><td colspan="6"><div class="empty">아직 신청한 학생이 없어요.</div></td></tr>`}
+  return `<div class="ab-row"><p class="muted" style="margin:0;font-size:13px">${c.waitlist ? '정원이 차면 대기자로 더 받아요.' : '선착순이라 정원이 차면 신청이 마감돼요.'} 선생님이 직접 넣는 학생은 정원과 상관없이 들어가요.</p><button class="btn sm" data-act="abCopyNames" data-id="${c.id}">📋 명단 복사</button></div>
+   <div class="scroll"><table class="t ab-t"><thead><tr><th>순</th><th>학번</th><th>성명</th><th>신청일</th><th>누계 출석</th>${ed ? '<th></th>' : ''}</tr></thead><tbody>
+   ${ro.map((e, i) => `<tr><td class="muted">${i + 1}</td><td>${esc(hakbun(e))}</td><td><b>${esc(e.name)}</b>${e.byTeacher ? ' <span class="ab-st soon">교사 추가</span>' : ''}</td><td class="muted">${e.createdAt ? fmtDate(e.createdAt) : ''}</td><td><b>${abHours(c.id, e.student)}</b>시간</td>${ed ? `<td style="text-align:right"><button class="btn sm danger" data-act="abDrop" data-id="${c.id}" data-u="${esc(e.student)}">빼기</button></td>` : ''}</tr>`).join('') || `<tr><td colspan="6"><div class="empty">아직 신청한 학생이 없어요.</div></td></tr>`}
    </tbody></table></div>
-   ${ed ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:10px"><label class="field" style="min-width:260px">학생 직접 추가<select id="abAddSel">${cand.length ? opts(cand.map(u => [u.uid || u.id, `${hakbun(u)} ${u.name}`])) : '<option value="">추가할 학생이 없어요</option>'}</select></label><button class="btn" data-act="abAdd" data-id="${c.id}" ${cand.length ? '' : 'disabled'}>추가</button>
-   <button class="btn" data-act="abCopyNames" data-id="${c.id}">명단 복사</button></div>` : ''}
-   <p class="muted" style="margin:8px 0 0">${c.waitlist ? '정원이 차면 대기자로 더 받아요.' : '선착순이라 정원이 차면 신청이 마감돼요.'} 선생님이 직접 넣는 학생은 정원과 상관없이 들어가요.</p>
-   ${wl.length ? `<div class="card" style="background:#FFF8EC;margin-top:10px"><b>대기자 (${wl.length})</b><div class="scroll"><table class="t"><thead><tr><th>대기</th><th>학번</th><th>성명</th><th>신청일</th>${ed ? '<th></th>' : ''}</tr></thead><tbody>${wl.map((e, i) => `<tr><td>${i + 1}번</td><td>${esc(hakbun(e))}</td><td>${esc(e.name)}</td><td>${e.createdAt ? fmtDate(e.createdAt) : ''}</td>${ed ? `<td><div class="actions" style="flex-wrap:nowrap"><button class="btn sm primary" data-act="abPromote" data-id="${c.id}" data-u="${esc(e.student)}">명단에 넣기</button><button class="btn sm danger" data-act="abDrop" data-id="${c.id}" data-u="${esc(e.student)}">빼기</button></div></td>` : ''}</tr>`).join('')}</tbody></table></div></div>` : ''}`;
+   ${ed ? `<div class="ab-add"><label class="field" style="flex:1;min-width:220px;margin:0">학생 직접 넣기<select id="abAddSel">${cand.length ? opts(cand.map(u => [u.uid || u.id, `${hakbun(u)} ${u.name}`])) : '<option value="">넣을 학생이 없어요</option>'}</select></label><button class="btn primary" data-act="abAdd" data-id="${c.id}" ${cand.length ? '' : 'disabled'}>＋ 넣기</button></div>` : ''}
+   ${wl.length ? `<div class="ab-sub" style="background:#FFF9EA;border-color:#F6E2A8"><b>⏳ 대기자 ${wl.length}명</b><div class="scroll"><table class="t ab-t"><thead><tr><th>대기</th><th>학번</th><th>성명</th><th>신청일</th>${ed ? '<th></th>' : ''}</tr></thead><tbody>${wl.map((e, i) => `<tr><td><b>${i + 1}번</b></td><td>${esc(hakbun(e))}</td><td>${esc(e.name)}</td><td class="muted">${e.createdAt ? fmtDate(e.createdAt) : ''}</td>${ed ? `<td style="text-align:right"><div class="actions" style="flex-wrap:nowrap;justify-content:flex-end"><button class="btn sm primary" data-act="abPromote" data-id="${c.id}" data-u="${esc(e.student)}">명단에 넣기</button><button class="btn sm danger" data-act="abDrop" data-id="${c.id}" data-u="${esc(e.student)}">빼기</button></div></td>` : ''}</tr>`).join('')}</tbody></table></div></div>` : ''}`;
 }
 // 출석부: 줄 = 학생, 열 = 날짜별 교시. 칸을 누를 때마다 ○ → △ → ◁ → × → 빈칸
 function abAttendTab(c, ed) {
   const ss = abSessions(c.id), ro = abRoster(c.id), draft = S.abDraft || {};
-  if (!ss.length) return '<div class="empty">운영일지에서 수업 날짜와 시간을 먼저 넣어 주세요. 넣은 날짜가 출석부 칸이 돼요.</div>';
+  if (!ss.length) return '<div class="empty">📝 운영일지에서 수업 날짜와 시간을 먼저 넣어 주세요.<br>넣은 날짜가 출석부 칸이 돼요.</div>';
   const mk = (s, e, i) => { const k = `${s.id}|${e.student}|${i}`; return k in draft ? draft[k] : (abMarks(s.id, e.student)[i] || ''); };
-  let cum = 0;
-  const cumRow = ss.map(s => (s.periods || []).map(() => `<th class="muted" style="font-weight:400">${++cum}</th>`).join('')).join('');
-  return `<div class="muted" style="margin:6px 0">${ed ? '칸을 누를 때마다 ○ 출석 → △ 지각 → ◁ 조퇴 → × 결석 → 빈칸으로 바뀌어요. 다 넣고 저장을 누르세요.' : '읽기 전용이에요.'} 출석·지각·조퇴는 그 시간을 들은 것으로 셈해요.</div>
-   <div class="scroll"><table class="t abgrid"><thead><tr><th rowspan="3">순</th><th rowspan="3">학번</th><th rowspan="3">성명</th><th rowspan="3">누계<br>출석<br>시간</th>${ss.map(s => `<th colspan="${(s.periods || []).length || 1}">${md(s.date)}(${ymd(s.date).w})${ed ? ` <button class="linkbtn" style="font-size:12px" data-act="abAllO" data-s="${s.id}" title="이 날 모두 출석">모두○</button>` : ''}</th>`).join('')}</tr>
-   <tr>${ss.map(s => (s.periods || []).map(p => `<th style="font-weight:400;font-size:12px">${esc(p)}</th>`).join('')).join('')}</tr><tr>${cumRow}</tr></thead><tbody>
-   ${ro.map((e, n) => { let h = 0; const cells = ss.map(s => (s.periods || []).map((_, i) => { const v = mk(s, e, i); if (v === 'O' || v === 'L' || v === 'E') h++; return `<td class="abcell${v === 'X' ? ' x' : ''}"${ed ? ` data-act="abMark" data-s="${s.id}" data-u="${esc(e.student)}" data-i="${i}" role="button" tabindex="0"` : ''} title="${v ? AB_MARK[v][1] : '미입력'}">${v ? AB_MARK[v][0] : ''}</td>`; }).join('')).join('');
-     return `<tr><td>${n + 1}</td><td>${esc(hakbun(e))}</td><td>${esc(e.name)}</td><td><b>${h}</b></td>${cells}</tr>`; }).join('') || `<tr><td colspan="${4 + cum}"><div class="empty">신청한 학생이 없어요.</div></td></tr>`}
+  let cum = 0; const nd = Object.keys(draft).length;
+  const cumRow = ss.map(s => (s.periods || []).map(() => `<th class="cum">${++cum}</th>`).join('')).join('');
+  return `<div class="ab-row"><p class="muted" style="margin:0;font-size:13px">${ed ? '칸을 누를 때마다 ○ → △ → ◁ → × → 빈칸으로 바뀌어요. 다 넣고 저장을 누르세요.' : '읽기 전용이에요.'} 출석·지각·조퇴는 그 시간을 들은 것으로 셈해요.</p>${abLegend()}</div>
+   <div class="scroll"><table class="t abgrid"><thead><tr><th rowspan="3">순</th><th rowspan="3">학번</th><th rowspan="3" class="nm">성명</th><th rowspan="3">누계</th>${ss.map(s => `<th colspan="${(s.periods || []).length || 1}" class="abday">${md(s.date)} <small>(${ymd(s.date).w})</small>${ed ? `<br><button class="ab-allo" data-act="abAllO" data-s="${s.id}" title="이 날 빈칸을 모두 출석으로">모두 ○</button>` : ''}</th>`).join('')}</tr>
+   <tr>${ss.map(s => (s.periods || []).map(p => `<th class="per">${esc(p)}</th>`).join('')).join('')}</tr><tr>${cumRow}</tr></thead><tbody>
+   ${ro.map((e, n) => { let h = 0; const cells = ss.map(s => (s.periods || []).map((_, i) => { const v = mk(s, e, i); if (v === 'O' || v === 'L' || v === 'E') h++; const ch = `${s.id}|${e.student}|${i}` in draft; return `<td class="abcell${ch ? ' ch' : ''}"${ed ? ` data-act="abMark" data-s="${s.id}" data-u="${esc(e.student)}" data-i="${i}" role="button" tabindex="0"` : ''}>${abMk(v)}</td>`; }).join('')).join('');
+     return `<tr><td class="muted">${n + 1}</td><td>${esc(hakbun(e))}</td><td class="nm"><b>${esc(e.name)}</b></td><td><span class="ab-hrs">${h}</span></td>${cells}</tr>`; }).join('') || `<tr><td colspan="${4 + cum}"><div class="empty">신청한 학생이 없어요.</div></td></tr>`}
    </tbody></table></div>
-   <div class="actions" style="margin-top:10px">${ed ? `<button class="btn primary" data-act="abSaveAtt" data-id="${c.id}" ${Object.keys(draft).length ? '' : 'disabled'}>출석 저장${Object.keys(draft).length ? ` (${Object.keys(draft).length}칸 바뀜)` : ''}</button>` : ''}<button class="btn" data-act="abXlsx" data-k="attend" data-id="${c.id}">엑셀로 내려받기</button><button class="btn" data-act="abPrint" data-k="attend" data-id="${c.id}">인쇄</button></div>`;
+   <div class="ab-foot">${ed ? `<button class="btn primary" data-act="abSaveAtt" data-id="${c.id}" ${nd ? '' : 'disabled'}>💾 출석 저장${nd ? ` (${nd}칸 바뀜)` : ''}</button>` : ''}<span style="flex:1"></span><button class="btn" data-act="abXlsx" data-k="attend" data-id="${c.id}">📊 엑셀로 내려받기</button><button class="btn" data-act="abPrint" data-k="attend" data-id="${c.id}">🖨️ 인쇄</button></div>`;
 }
 // 운영일지: 수업 날짜마다 한 줄 (교시 여러 개)
 function abLogTab(c, ed) {
   const ss = abSessions(c.id), ro = abRoster(c.id); let cum = 0;
-  const done = ss.reduce((n, s) => n + (s.periods || []).length, 0);
+  const done = ss.reduce((n, s) => n + (s.periods || []).length, 0), plan = c.planHours || 0;
   const editing = S.abSess;
-  const form = ed && editing ? `<form class="card" style="background:#F7FBFF" data-submit="abSaveSess" data-id="${esc(c.id)}" data-sid="${esc(editing.id || '')}"><b>${editing.id ? '수업 고치기' : '수업 넣기'}</b>
+  const form = ed && editing ? `<form class="ab-sub" style="background:#F5F9FF" data-submit="abSaveSess" data-id="${esc(c.id)}" data-sid="${esc(editing.id || '')}"><b>${editing.id ? '✏️ 수업 고치기' : '＋ 수업 넣기'}</b>
      <div class="grid2"><label class="field">날짜<input type="date" name="date" required value="${esc(editing.date || today())}"></label><label class="field">강의실<input name="room" value="${esc(editing.room ?? c.room ?? '')}"></label></div>
      <label class="field">시간 (한 줄에 한 교시)<textarea name="periods" rows="3" placeholder="15:30~16:20&#10;16:30~17:20">${esc((editing.periods || []).join('\n'))}</textarea></label>
      <label class="field">지도 내용<textarea name="content" rows="5" placeholder="◇ 주제&#10;1. ...&#10;2. ...">${esc(editing.content || '')}</textarea></label>
      <label class="field">비고<input name="note" value="${esc(editing.note || '')}"></label>
      <div class="actions"><button class="btn primary">저장</button><button type="button" class="btn" data-act="abSessCancel">취소</button>${editing.id ? `<button type="button" class="btn danger" data-act="abSessDel" data-id="${editing.id}">이 수업 삭제</button>` : ''}</div></form>` : '';
-  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0"><div><b>계획 시간 ${c.planHours || '-'}시간 · 실행 시간 ${done}시간</b></div><div class="actions">${ed && !editing ? '<button class="btn primary" data-act="abSessNew">+ 수업 넣기</button>' : ''}<button class="btn" data-act="abXlsx" data-k="log" data-id="${c.id}">엑셀로 내려받기</button><button class="btn" data-act="abPrint" data-k="log" data-id="${c.id}">인쇄</button></div></div>${form}
-   <div class="scroll"><table class="t"><thead><tr><th>월</th><th>일 (요일)</th><th>시간</th><th>수강 학생</th><th>강의실</th><th style="min-width:260px">지도 내용</th><th>누계 시간</th><th>비고</th>${ed ? '<th></th>' : ''}</tr></thead><tbody>
-   ${ss.map(s => { const p = s.periods || []; const att = ro.filter(e => abCount(abMarks(s.id, e.student)) > 0).length; cum += p.length; const t = ymd(s.date);
-     return `<tr><td>${t.m}</td><td>${t.d}(${t.w})</td><td style="white-space:pre-line">${esc(p.join('\n'))}</td><td>${att} / ${ro.length}명</td><td>${esc(s.room || '')}</td><td style="white-space:pre-line">${esc(s.content || '')}</td><td>${cum}</td><td>${esc(s.note || '')}</td>${ed ? `<td><button class="btn sm" data-act="abSessEdit" data-id="${s.id}">고치기</button></td>` : ''}</tr>`; }).join('') || `<tr><td colspan="9"><div class="empty">아직 넣은 수업이 없어요.</div></td></tr>`}
-   </tbody></table></div><p class="muted">수강 학생 수는 출석부에서 그 날 한 시간이라도 들은 학생 수예요.</p>`;
+  return `<div class="ab-row"><div style="flex:1;min-width:220px"><div class="ab-row" style="font-size:14px"><span>실행 <b class="ab-big" style="font-size:20px">${done}</b> / 계획 ${plan || '-'}시간</span><span class="muted" style="font-size:13px">${plan ? Math.min(100, Math.round(done / plan * 100)) + '%' : ''}</span></div>${abBar(done, plan)}</div>
+   <div class="actions">${ed && !editing ? '<button class="btn primary" data-act="abSessNew">＋ 수업 넣기</button>' : ''}<button class="btn" data-act="abXlsx" data-k="log" data-id="${c.id}">📊 엑셀</button><button class="btn" data-act="abPrint" data-k="log" data-id="${c.id}">🖨️ 인쇄</button></div></div>${form}
+   <div class="ab-tl">${ss.map(s => { const p = s.periods || []; const att = ro.filter(e => abCount(abMarks(s.id, e.student)) > 0).length; cum += p.length; const t = ymd(s.date);
+     return `<div class="ab-ti"><div class="ab-date"><b>${t.d}</b><span>${t.m}월 · ${t.w}</span></div><div class="ab-tc"><div class="ab-row"><div class="ab-meta"><span>🕒 ${esc(p.join(', '))}</span>${s.room ? `<span>🏫 ${esc(s.room)}</span>` : ''}<span>👥 ${att} / ${ro.length}명</span><span>누계 ${cum}시간</span></div>${ed ? `<button class="btn sm" data-act="abSessEdit" data-id="${s.id}">고치기</button>` : ''}</div>${s.content ? `<p class="ab-desc">${esc(s.content)}</p>` : ''}${s.note ? `<p class="muted" style="margin:0;font-size:13px">비고: ${esc(s.note)}</p>` : ''}</div></div>`; }).join('') || '<div class="empty">아직 넣은 수업이 없어요. "수업 넣기"로 날짜와 지도 내용을 적어 주세요.</div>'}</div>
+   <p class="muted" style="margin:0;font-size:12px">수강 학생 수는 출석부에서 그 날 한 시간이라도 들은 학생 수예요.</p>`;
 }
 const abHeadOf = c => S.user.role === 'master' || (can('abhead') && c.school === S.user.school);
 function abReflectTab(c) {
   const head = abHeadOf(c), ed = S.abRefEdit;
   const rs = abState().reflect.filter(r => r.course === c.id), ro = abRoster(c.id);
-  const avg = rs.filter(r => r.rating).reduce((a, r, _, arr) => a + r.rating / arr.length, 0);
+  const rated = rs.filter(r => r.rating), avg = rated.reduce((a, r) => a + r.rating, 0) / (rated.length || 1);
   const nm = uid => ro.find(e => e.student === uid) || {};
-  return `<div style="margin:8px 0"><b>제출 ${rs.length} / ${ro.length}명</b>${rs.some(r => r.rating) ? ` · 평균 만족도 ${'★'.repeat(Math.round(avg))} (${avg.toFixed(1)})` : ''}</div>
-   ${rs.map(r => head && ed === r.student ? `<form class="card" style="margin-bottom:8px;background:#F7FBFF" data-submit="abRefEdit" data-id="${c.id}" data-u="${esc(r.student)}"><b>${esc(hakbun(nm(r.student)))} ${esc(nm(r.student).name || r.name || '')} 소감문 고치기</b>
+  const stars = v => `<span class="ab-sv" aria-label="${v || 0}점">${'★'.repeat(v || 0)}<i>${'★'.repeat(5 - (v || 0))}</i></span>`;
+  return `<div class="ab-stats" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))"><div class="ab-stat"><span class="ic" style="background:#EAF3FF">📝</span><div><b>${rs.length}<small style="font-size:14px;color:var(--mute)"> / ${ro.length}명</small></b><span>제출</span></div></div>${rated.length ? `<div class="ab-stat"><span class="ic" style="background:#FFF4D6">⭐</span><div><b>${avg.toFixed(1)}</b><span>평균 만족도</span></div></div>` : ''}</div>
+   ${rs.map(r => { const who = nm(r.student), name = who.name || r.name || '';
+     return head && ed === r.student ? `<form class="ab-sub" style="background:#F5F9FF" data-submit="abRefEdit" data-id="${c.id}" data-u="${esc(r.student)}"><b>✏️ ${esc(hakbun(who))} ${esc(name)} 소감문 고치기</b>
       <label class="field">소감문<textarea name="text" rows="5" required>${esc(r.text)}</textarea></label>
-      <label class="field">만족도<select name="rating">${opts([['', '없음'], ...[1, 2, 3, 4, 5].map(k => [k, '★'.repeat(k)])], r.rating || '')}</select></label>
+      <label class="field" style="max-width:200px">만족도<select name="rating">${opts([['', '없음'], ...[1, 2, 3, 4, 5].map(k => [k, '★'.repeat(k)])], r.rating || '')}</select></label>
       <label class="field">바라는 점<textarea name="wish" rows="3">${esc(r.wish || '')}</textarea></label>
       <div class="actions"><button class="btn primary">저장</button><button type="button" class="btn" data-act="abRefEdit" data-u="">취소</button></div></form>`
-     : `<div class="card" style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(hakbun(nm(r.student)))} ${esc(nm(r.student).name || r.name || '')}</b><span>${'★'.repeat(r.rating || 0)}<span class="muted">${'☆'.repeat(5 - (r.rating || 0))}</span>${head ? ` <button class="btn sm" data-act="abRefEdit" data-u="${esc(r.student)}">고치기</button>` : ''}</span></div><p style="white-space:pre-line;margin:6px 0">${esc(r.text)}</p>${r.wish ? `<div class="muted" style="white-space:pre-line">바라는 점: ${esc(r.wish)}</div>` : ''}${r.editedBy ? `<div class="muted" style="font-size:12px;margin-top:4px">${esc(r.editedBy)}${/선생님$/.test(r.editedBy) ? '' : ' 선생님'}이 고침</div>` : ''}</div>`).join('') || `<div class="empty">아직 제출한 소감문이 없어요. 운영이 끝난 뒤(${md(c.endDate)} 이후)부터 학생이 쓸 수 있어요.</div>`}
-   ${rs.length ? `<div class="actions"><button class="btn" data-act="abXlsx" data-k="reflect" data-id="${c.id}">엑셀로 내려받기</button></div>` : ''}`;
+     : `<div class="ab-quote"><span class="av" aria-hidden="true">${esc(name.slice(-2))}</span><div style="flex:1;min-width:0"><div class="ab-row"><b>${esc(hakbun(who))} ${esc(name)}</b><span style="display:flex;align-items:center;gap:8px">${stars(r.rating)}${head ? `<button class="btn sm" data-act="abRefEdit" data-u="${esc(r.student)}">고치기</button>` : ''}</span></div><p>${esc(r.text)}</p>${r.wish ? `<div class="wish">💡 ${esc(r.wish)}</div>` : ''}${r.editedBy ? `<div class="muted" style="font-size:12px;margin-top:6px">${esc(r.editedBy)}${/선생님$/.test(r.editedBy) ? '' : ' 선생님'}이 고침</div>` : ''}</div></div>`; }).join('') || `<div class="empty">아직 제출한 소감문이 없어요.<br>운영이 끝난 뒤(${md(c.endDate)}부터) 학생이 쓸 수 있어요.</div>`}
+   ${rs.length ? `<div class="ab-foot"><span style="flex:1"></span><button class="btn" data-act="abXlsx" data-k="reflect" data-id="${c.id}">📊 엑셀로 내려받기</button></div>` : ''}`;
 }
 
 /* ----- 내려받기·인쇄 (참고 양식과 같은 모양) ----- */
@@ -2215,12 +2320,13 @@ function abPrint(c, kind) {
 function permBox() {
   if (!(S.user.role === 'master' || can('admin'))) return '';
   const ts = S.users.filter(u => u.role === 'teacher' && u.status !== 'pending' && (S.user.role === 'master' || u.school === S.user.school));
-  return `<div class="card"><b style="font-size:17px">교사 권한</b><p class="muted" style="margin:4px 0">한 선생님에게 여러 권한을 줄 수 있어요. 체크를 바꾸면 바로 저장돼요.</p>
-   <div class="scroll"><table class="t"><thead><tr><th>학교</th><th>이름</th><th>아이디</th>${PERMS.map(([, l]) => `<th>${l}</th>`).join('')}</tr></thead><tbody>
-   ${ts.map(u => `<tr><td>${esc(u.schoolName || '')}</td><td>${esc(u.name)}${u.subject ? ` <span class="muted">(${esc(u.subject)})</span>` : ''}</td><td>${esc(u.id)}</td>${PERMS.map(([k]) => `<td><input type="checkbox" aria-label="${esc(u.name)} ${k}" data-change="setPerm" data-u="${esc(u.id)}" data-p="${k}" ${permsOf(u).includes(k) ? 'checked' : ''} ${k === 'admin' && S.user.role !== 'master' ? 'disabled title="학교 관리자는 마스터가 정해요"' : ''}></td>`).join('')}</tr>`).join('') || `<tr><td colspan="${3 + PERMS.length}"><div class="empty">선생님 계정이 없어요.</div></td></tr>`}
-   </tbody></table></div></div>`;
+  const IC = { subject: '📘', ab: '🏫', abhead: '⭐', record: '📒', admin: '🔑' };
+  return `<div class="ab-page"><div class="ab-title"><h2>🔑 교사 권한</h2><p>한 선생님에게 여러 권한을 줄 수 있어요. 누르면 바로 저장돼요.${S.user.role === 'master' ? '' : ' 학교 관리자 권한은 마스터만 바꿀 수 있어요.'}</p></div>
+   <div class="ab-legend" style="gap:10px 16px">${PERMS.map(([k, l]) => `<span>${IC[k]} ${l}</span>`).join('')}</div>
+   <div class="ab-plist">${ts.map(u => `<div class="ab-prow"><div class="ab-who"><span class="av" aria-hidden="true">${esc((u.name || '').slice(0, 1))}</span><div><b>${esc(u.name)}</b><div class="muted" style="font-size:12px">${esc(u.id)}${u.subject ? ' · ' + esc(u.subject) : ''}${S.user.role === 'master' && u.schoolName ? ' · ' + esc(u.schoolName) : ''}</div></div></div>
+     <div class="ab-tgs">${PERMS.map(([k, l]) => `<label class="ab-tg${k === 'admin' && S.user.role !== 'master' ? ' dis' : ''}"><input type="checkbox" aria-label="${esc(u.name)} ${l}" data-change="setPerm" data-u="${esc(u.id)}" data-p="${k}" ${permsOf(u).includes(k) ? 'checked' : ''} ${k === 'admin' && S.user.role !== 'master' ? 'disabled' : ''}><span>${IC[k]} ${l}</span></label>`).join('')}</div></div>`).join('') || '<div class="empty">선생님 계정이 없어요.</div>'}</div></div>`;
 }
-function permsPage() { return `<div class="row"><div class="main">${permBox()}</div></div>`; }
+function permsPage() { return permBox(); }
 
 Object.assign(ACT, {
   abNew: () => { S.abEdit = {}; S.abSel = null; render(); },

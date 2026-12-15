@@ -123,6 +123,8 @@ body{overflow-wrap:break-word}
 .fscroll{max-height:390px;overflow-y:auto;padding:8px;overscroll-behavior:contain}
 /* 활동 보드 */
 .pills{display:flex;flex-wrap:wrap;gap:8px}
+label.pill{display:inline-flex;align-items:center;gap:6px}
+.abgrid th,.abgrid td{text-align:center;padding:6px 8px}.abcell{min-width:34px;font-size:18px;cursor:pointer;user-select:none}.abcell:hover{background:var(--blue-bg)}.abcell.x{color:var(--red)}
 .pill{min-height:44px;padding:0 18px;border:2px solid var(--line2);border-radius:99px;background:#fff;color:var(--ink);font-size:16px;font-weight:700}
 .pill.on{border-color:var(--blue);background:var(--blue);color:#fff}
 .bhead{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
@@ -487,8 +489,10 @@ const TEST_USERS = [
   { id: '20315', pw: '1234', role: 'student', name: '테스트학생1', grade: 2, cls: 3, num: 15, school: '8320105', schoolName: '시험고등학교' },
   { id: '20407', pw: '1234', role: 'student', name: '테스트학생2', grade: 2, cls: 4, num: 7, school: '8320105', schoolName: '시험고등학교' },
   { id: '10302', pw: '1234', role: 'student', name: '테스트학생3', grade: 1, cls: 3, num: 2, school: '8320104', schoolName: '시험중학교' },
-  { id: 'math', pw: '1234', role: 'teacher', name: '수학 선생님', subject: '수학', school: '8320105', schoolName: '시험고등학교' },
+  { id: 'math', pw: '1234', role: 'teacher', name: '수학 선생님', subject: '수학', school: '8320105', schoolName: '시험고등학교', perms: ['subject', 'ab'] },
   { id: 'sci', pw: '1234', role: 'teacher', name: '과학 선생님', subject: '과학', school: '8320105', schoolName: '시험고등학교' },
+  { id: 'abhead', pw: '1234', role: 'teacher', name: '방과후 총괄 선생님', subject: '영어', school: '8320105', schoolName: '시험고등학교', perms: ['subject', 'abhead'] },
+  { id: 'admin', pw: '1234', role: 'teacher', name: '관리자 선생님', subject: '국어', school: '8320105', schoolName: '시험고등학교', perms: ['subject', 'admin', 'record'] },
   { id: 'master', pw: '1234', role: 'master', name: '마스터' },
 ];
 
@@ -515,11 +519,11 @@ const LocalStore = {
   async login(id, pw) {
     const u = TEST_USERS.find(x => x.id === id.trim() && x.pw === pw);
     if (!u) throw new Error('아이디 또는 비밀번호가 맞지 않아요.');
-    const { pw: _, ...user } = u; SS.set('photo-site.user', JSON.stringify(user)); return user;
+    const { pw: _, ...user } = u; const pm = this.permMap()[u.id]; if (pm) user.perms = pm; SS.set('photo-site.user', JSON.stringify(user)); return user;
   },
   async logout() { SS.del('photo-site.user'); },
   async currentUser() { try { return JSON.parse(SS.get('photo-site.user')); } catch { return null; } },
-  async users() { return TEST_USERS.map(({ pw, ...u }) => u); },
+  async users() { const pm = this.permMap(); return TEST_USERS.map(({ pw, ...u }) => pm[u.id] ? { ...u, perms: pm[u.id] } : u); },
   // 여러 학교: 테스트 모드에서는 math 선생님이 시험고등학교·시험중학교 두 곳에 다님
   msch() { const d = this.data(); if (!d.msch) { d.msch = TEST_USERS.filter(u => u.school).map(u => ({ uid: u.id, code: u.school, name: u.schoolName, status: 'active' })).concat({ uid: 'math', code: '8320104', name: '시험중학교', status: 'active' }); this.save(d); } return d; },
   async schoolList() { const m = new Map(); for (const s of this.msch().msch) if (s.status === 'active') m.set(s.code, s.name); return [...m].map(([code, name]) => ({ code, name })).sort((a, b) => a.name.localeCompare(b.name, 'ko')); },
@@ -561,6 +565,45 @@ const LocalStore = {
   async libAdd(user, meta, file) { const d = this.data(); const id = uid(); await idb.put('lib:' + id, file); (d.lib = d.lib || []).push({ id, ...meta, fileName: file.name, size: file.size, mime: file.type, uploader: user.uid || user.id, uploaderName: user.name, createdAt: Date.now() }); this.save(d); },
   async libDel(id) { const d = this.data(); d.lib = (d.lib || []).filter(x => x.id !== id); this.save(d); await idb.del('lib:' + id); },
   async libUrl(x) { const b = await idb.get('lib:' + x.id); return b ? URL.createObjectURL(b) : ''; },
+  // 방과후 (테스트 모드)
+  abData() { const d = this.data(); d.ab = d.ab || { courses: [], enroll: [], sessions: [], attend: [], reflect: [] }; return d; },
+  async abLoad(user) {
+    const A = this.abData().ab, me = user.uid || user.id;
+    const filled = c => A.enroll.filter(e => e.course === c.id && e.status !== 'cancelled' && e.status !== 'wait').length;
+    const waiting = c => A.enroll.filter(e => e.course === c.id && e.status === 'wait').map(e => e.student);
+    let courses = A.courses.filter(c => user.role === 'master' || c.school === user.school).map(c => ({ ...c, filled: filled(c), waiting: waiting(c) }));
+    if (user.role === 'student') {
+      const mine = new Set(A.enroll.filter(e => e.student === me && e.status !== 'cancelled').map(e => e.course));
+      courses = courses.filter(c => c.status === 'open' || c.status === 'closed' || mine.has(c.id));
+      return { courses, enroll: A.enroll.filter(e => e.student === me), sessions: A.sessions.filter(s => mine.has(s.course)), attend: A.attend.filter(a => a.student === me), reflect: A.reflect.filter(r => r.student === me) };
+    }
+    const ok = new Set(courses.map(c => c.id));
+    return { courses, enroll: A.enroll.filter(e => ok.has(e.course)), sessions: A.sessions.filter(s => ok.has(s.course)), attend: A.attend.filter(a => A.sessions.some(s => s.id === a.session && ok.has(s.course))), reflect: A.reflect.filter(r => ok.has(r.course)) };
+  },
+  async abSaveCourse(c) { const d = this.abData(); if (c.id) { const i = d.ab.courses.findIndex(x => x.id === c.id); const { filled, ...rest } = c; d.ab.courses[i] = rest; } else { c = { ...c, id: uid(), createdAt: Date.now() }; d.ab.courses.push(c); } this.save(d); return c; },
+  async abSetStatus(id, status) { const d = this.abData(); const c = d.ab.courses.find(x => x.id === id); if (c) c.status = status; this.save(d); },
+  async abDeleteCourse(id) { const d = this.abData(), A = d.ab; const sids = new Set(A.sessions.filter(s => s.course === id).map(s => s.id)); A.courses = A.courses.filter(c => c.id !== id); A.enroll = A.enroll.filter(e => e.course !== id); A.sessions = A.sessions.filter(s => s.course !== id); A.attend = A.attend.filter(a => !sids.has(a.session)); A.reflect = A.reflect.filter(r => r.course !== id); this.save(d); },
+  async abApply(user, cid) {
+    const d = this.abData(), A = d.ab, c = A.courses.find(x => x.id === cid), me = user.uid || user.id, t = today();
+    if (!c || c.status !== 'open' || (c.applyFrom && t < c.applyFrom) || (c.applyTo && t > c.applyTo)) throw new Error('지금은 신청할 수 없는 방과후예요.');
+    if (c.grades?.length && !c.grades.includes(+user.grade)) throw new Error('신청 대상 학년이 아니에요.');
+    if (A.enroll.some(e => e.course === cid && e.student === me && e.status !== 'cancelled')) throw new Error('이미 신청했어요.');
+    const full = c.capacity && A.enroll.filter(e => e.course === cid && e.status !== 'cancelled' && e.status !== 'wait').length >= c.capacity;
+    if (full && !c.waitlist) throw new Error('정원이 다 찼어요.');
+    A.enroll = A.enroll.filter(e => !(e.course === cid && e.student === me));
+    A.enroll.push({ course: cid, student: me, name: user.name, grade: user.grade, cls: user.cls, num: user.num, username: user.id, status: full ? 'wait' : 'applied', createdAt: Date.now() }); this.save(d); return full ? 'wait' : 'applied';
+  },
+  async abCancel(user, cid) { const d = this.abData(), c = d.ab.courses.find(x => x.id === cid); if (c?.applyTo && today() > c.applyTo) throw new Error('신청 기간이 지나서 취소할 수 없어요. 선생님께 말씀드리세요.'); d.ab.enroll = d.ab.enroll.filter(e => !(e.course === cid && e.student === (user.uid || user.id))); this.save(d); },
+  async abPromote(cid, studentUid) { const d = this.abData(); const e = d.ab.enroll.find(x => x.course === cid && x.student === studentUid); if (e) e.status = 'applied'; this.save(d); },
+  async abEditReflect(cid, studentUid, r) { const d = this.abData(); const x = d.ab.reflect.find(v => v.course === cid && v.student === studentUid); if (!x) throw new Error('소감문을 찾지 못했어요.'); Object.assign(x, r, { editedBy: S.user.name, updatedAt: Date.now() }); this.save(d); },
+  async abEnroll(cid, studentUid, u) { const d = this.abData(), A = d.ab; A.enroll = A.enroll.filter(e => !(e.course === cid && e.student === studentUid)); if (u) A.enroll.push({ course: cid, student: studentUid, name: u.name, grade: u.grade, cls: u.cls, num: u.num, username: u.id, status: 'applied', byTeacher: true, createdAt: Date.now() }); this.save(d); },
+  async abSaveSession(s) { const d = this.abData(); if (s.id) { const i = d.ab.sessions.findIndex(x => x.id === s.id); d.ab.sessions[i] = { ...d.ab.sessions[i], ...s }; } else d.ab.sessions.push({ ...s, id: uid() }); this.save(d); },
+  async abDeleteSession(id) { const d = this.abData(); d.ab.sessions = d.ab.sessions.filter(s => s.id !== id); d.ab.attend = d.ab.attend.filter(a => a.session !== id); this.save(d); },
+  async abSaveAttend(rows) { const d = this.abData(); for (const r of rows) { d.ab.attend = d.ab.attend.filter(a => !(a.session === r.session && a.student === r.student)); d.ab.attend.push(r); } this.save(d); },
+  async abSaveReflect(user, r) { const d = this.abData(), me = user.uid || user.id, c = d.ab.courses.find(x => x.id === r.course); if (!c || today() < c.endDate) throw new Error('수업이 끝난 뒤에 쓸 수 있어요.'); if (!d.ab.enroll.some(e => e.course === r.course && e.student === me && e.status !== 'cancelled')) throw new Error('신청한 방과후만 쓸 수 있어요.'); d.ab.reflect = d.ab.reflect.filter(x => !(x.course === r.course && x.student === me)); d.ab.reflect.push({ ...r, student: me, name: user.name, updatedAt: Date.now() }); this.save(d); },
+  // 교사 권한 (테스트 모드에서는 이 브라우저에 저장)
+  permMap() { return this.data().perms || {}; },
+  async setPerms(u, perms) { const d = this.data(); d.perms = d.perms || {}; d.perms[u.id] = perms; this.save(d); },
   watch(cb) { const h = e => { if (e.key === this.key) cb(); }; window.addEventListener('storage', h); S.liveOn = true; return () => { S.liveOn = false; window.removeEventListener('storage', h); }; },
 };
 
@@ -578,7 +621,7 @@ const SupaStore = {
     const { data, error } = await this.client().from('photo_members').select('*').eq('user_id', userId).single();
     if (error || !data) throw new Error('이 사이트를 쓸 권한이 아직 없어요. 선생님께 등록을 요청하세요.');
     if (data.status && data.status !== 'active') { await this.client().auth.signOut(); throw new Error('가입 승인을 기다리고 있어요. 담당 선생님이 승인하면 들어올 수 있어요.'); }
-    return { id: data.username, uid: userId, role: data.role, name: data.name, grade: data.grade, cls: data.class_no, num: data.number, subject: data.subject, school: data.school_code, schoolName: data.school_name };
+    return { id: data.username, uid: userId, role: data.role, name: data.name, grade: data.grade, cls: data.class_no, num: data.number, subject: data.subject, school: data.school_code, schoolName: data.school_name, perms: data.perms || null };
   },
   async login(id, pw) {
     const { data, error } = await this.client().auth.signInWithPassword({ email: id.trim() + '@' + CONFIG.ID_DOMAIN, password: pw });
@@ -608,9 +651,46 @@ const SupaStore = {
     const { data } = await this.client().from('photo_members').select('*');
     const { data: cs } = await this.client().from('photo_contacts').select('*'); // 본인과 마스터만 읽힘
     const c = Object.fromEntries((cs || []).map(x => [x.user_id, x]));
-    return (data || []).map(m => ({ id: m.username, uid: m.user_id, role: m.role, name: m.name, grade: m.grade, cls: m.class_no, num: m.number, subject: m.subject, school: m.school_code, schoolName: m.school_name, verify: m.verify_method || '', status: m.status || 'active', email: c[m.user_id]?.email || '', consentAt: c[m.user_id]?.consent_at || null, createdAt: m.created_at }));
+    return (data || []).map(m => ({ id: m.username, uid: m.user_id, role: m.role, name: m.name, grade: m.grade, cls: m.class_no, num: m.number, subject: m.subject, school: m.school_code, schoolName: m.school_name, perms: m.perms || null, verify: m.verify_method || '', status: m.status || 'active', email: c[m.user_id]?.email || '', consentAt: c[m.user_id]?.consent_at || null, createdAt: m.created_at }));
   },
   row(r) { return { id: r.id, owner: r.owner_username, ownerUid: r.owner, ownerName: r.owner_name, subject: r.subject, type: r.type, lessonId: r.lesson_id, name: r.name, order: r.sort_order, createdAt: Date.parse(r.created_at), path: r.storage_path, status: r.status, report: r.report, feedback: r.feedback, regions: r.regions, studentEdit: r.student_edit, bundle: r.bundle_id || null, score: r.score ?? null, scoredAt: r.scored_at ? Date.parse(r.scored_at) : null, scoredBy: r.scored_by || null }; },
+  // 방과후 (supabase/migration_afterschool.sql). 볼 수 있는 범위는 RLS가 정함
+  abErr(e) { const m = e?.message || String(e); if (/ab_|relation|function/i.test(m) && /does not exist|find|schema cache/i.test(m)) return new Error('방과후 표가 아직 없어요. 관리자가 Supabase에서 migration_afterschool.sql을 실행해야 해요.'); return new Error(m); },
+  abCourseRow(r) { return { id: r.id, school: r.school_code, schoolName: r.school_name, term: r.term, title: r.title, teacherUid: r.teacher_uid, teacherName: r.teacher_name, room: r.room, capacity: r.capacity, waitlist: !!r.waitlist, planHours: r.plan_hours, applyFrom: r.apply_from, applyTo: r.apply_to, startDate: r.start_date, endDate: r.end_date, grades: r.grades || [], desc: r.descr, status: r.status, createdAt: Date.parse(r.created_at) }; },
+  async abLoad(user) {
+    const c = this.client(); const q = async t => { const { data, error } = await t; if (error) throw this.abErr(error); return data || []; };
+    const [cs, en, ss, at, rf, cnt] = await Promise.all([q(c.from('ab_courses').select('*')), q(c.from('ab_enroll').select('*')), q(c.from('ab_sessions').select('*')), q(c.from('ab_attend').select('*')), q(c.from('ab_reflect').select('*')), q(c.rpc('ab_counts'))]);
+    const n = Object.fromEntries(cnt.map(x => [x.course, x.n])), w = Object.fromEntries(cnt.map(x => [x.course, x.waiting || []]));
+    return {
+      courses: cs.map(r => ({ ...this.abCourseRow(r), filled: n[r.id] ?? 0, waiting: w[r.id] || [] })),
+      enroll: en.map(r => ({ course: r.course, student: r.student, name: r.name, grade: r.grade, cls: r.class_no, num: r.number, username: r.username, status: r.status, byTeacher: r.by_teacher, createdAt: Date.parse(r.created_at) })),
+      sessions: ss.map(r => ({ id: r.id, course: r.course, date: r.day, periods: r.periods || [], room: r.room, content: r.content, note: r.note })),
+      attend: at.map(r => ({ session: r.session, student: r.student, marks: r.marks || [] })),
+      reflect: rf.map(r => ({ course: r.course, student: r.student, name: r.name, text: r.body, rating: r.rating, wish: r.wish, editedBy: r.edited_by || null, updatedAt: Date.parse(r.updated_at) })),
+    };
+  },
+  async abSaveCourse(c) {
+    const row = { term: c.term, title: c.title, teacher_name: c.teacherName, room: c.room, capacity: c.capacity, waitlist: !!c.waitlist, plan_hours: c.planHours, apply_from: c.applyFrom, apply_to: c.applyTo, start_date: c.startDate, end_date: c.endDate, grades: c.grades, descr: c.desc };
+    const t = this.client().from('ab_courses');
+    const { data, error } = c.id ? await t.update(row).eq('id', c.id).select().single() : await t.insert({ ...row, school_code: c.school, school_name: c.schoolName, status: c.status }).select().single();
+    if (error) throw this.abErr(error); return this.abCourseRow(data);
+  },
+  async abSetStatus(id, status) { const { error } = await this.client().from('ab_courses').update({ status }).eq('id', id); if (error) throw this.abErr(error); },
+  async abDeleteCourse(id) { const { error } = await this.client().from('ab_courses').delete().eq('id', id); if (error) throw this.abErr(error); },
+  async abApply(user, cid) { const { data, error } = await this.client().rpc('ab_apply', { p_course: cid }); if (error) throw this.abErr(error); return data; },
+  async abPromote(cid, studentUid) { const { error } = await this.client().from('ab_enroll').update({ status: 'applied' }).eq('course', cid).eq('student', studentUid); if (error) throw this.abErr(error); },
+  async abEditReflect(cid, studentUid, r) { const { error } = await this.client().from('ab_reflect').update({ body: r.text, rating: r.rating, wish: r.wish, edited_by: S.user.name, updated_at: new Date().toISOString() }).eq('course', cid).eq('student', studentUid); if (error) throw this.abErr(error); },
+  async abCancel(user, cid) { const { error } = await this.client().rpc('ab_cancel', { p_course: cid }); if (error) throw this.abErr(error); },
+  async abEnroll(cid, studentUid, u) {
+    const t = this.client().from('ab_enroll');
+    const { error } = u ? await t.upsert({ course: cid, student: studentUid, name: u.name, grade: u.grade, class_no: u.cls, number: u.num, username: u.id, status: 'applied', by_teacher: true }) : await t.delete().eq('course', cid).eq('student', studentUid);
+    if (error) throw this.abErr(error);
+  },
+  async abSaveSession(s) { const row = { course: s.course, day: s.date, periods: s.periods, room: s.room, content: s.content, note: s.note }; const t = this.client().from('ab_sessions'); const { error } = s.id ? await t.update(row).eq('id', s.id) : await t.insert(row); if (error) throw this.abErr(error); },
+  async abDeleteSession(id) { const { error } = await this.client().from('ab_sessions').delete().eq('id', id); if (error) throw this.abErr(error); },
+  async abSaveAttend(rows) { const { error } = await this.client().from('ab_attend').upsert(rows.map(r => ({ session: r.session, student: r.student, marks: r.marks }))); if (error) throw this.abErr(error); },
+  async abSaveReflect(user, r) { const { error } = await this.client().from('ab_reflect').upsert({ course: r.course, student: user.uid, name: user.name, body: r.text, rating: r.rating, wish: r.wish, updated_at: new Date().toISOString() }); if (error) throw this.abErr(error); },
+  async setPerms(u, perms) { const { error } = await this.client().rpc('photo_set_perms', { p_uid: u.uid, p_perms: perms }); if (error) throw this.abErr(error); },
   // 점수는 선생님(같은 학교·자기 교과)과 마스터만 저장 (서버 함수 photo_set_score가 확인)
   async setScore(id, score) { const { error } = await this.client().rpc('photo_set_score', { p_id: id, p_score: score || null }); if (error) throw new Error(/photo_set_score/.test(error.message || '') && /function|find/i.test(error.message || '') ? '점수 저장 칸이 아직 없어요. 관리자가 Supabase에서 migration_score.sql을 실행해야 해요.' : error.message); },
   async listFiles() { const { data, error } = await this.client().from('photo_files').select('*').order('sort_order'); if (error) throw error; return data.map(r => this.row(r)); }, // 볼 수 있는 범위는 RLS가 정함
@@ -791,7 +871,9 @@ const HOME_CARDS = [
   { tab: 'board', icon: '🖼️', title: '활동 보드', desc: '교과별로 올라온 사진을 한눈에 봐요. 새 사진이 올라오면 바로 떠요.', roles: ['student', 'teacher', 'master'] },
   { tab: 'sheet', icon: '✏️', title: '프린트 풀이', desc: '차시 프린트 문항을 눌러 크게 보고, 풀이와 피드백을 확인해요.', roles: ['student', 'teacher'] },
   { tab: 'portfolio', icon: '📚', title: '포트폴리오', desc: '탐구 보고서를 학년별로 모아 보고 고쳐 넣어요.', roles: ['student'] },
-  { tab: 'approve', icon: '✅', title: '학생 가입 승인', short: '가입 승인', desc: '우리 학교 학생의 가입 신청을 승인하거나 거절해요.', roles: ['teacher'], badge: () => { const n = S.users.filter(u => u.status === 'pending' && u.role === 'student').length; return n ? `승인 대기 ${n}명` : ''; } },
+  { tab: 'approve', icon: '✅', title: '가입 승인', short: '가입 승인', desc: '우리 학교 학생(학교 관리자는 선생님도)의 가입 신청을 승인하거나 거절해요.', roles: ['teacher'], badge: () => { const n = S.users.filter(u => u.status === 'pending' && (u.role === 'student' || can('admin'))).length; return n ? `승인 대기 ${n}명` : ''; } },
+  { tab: 'after', icon: '🏫', title: '방과후', desc: '방과후 수업을 신청하고, 출석과 소감문을 확인해요.', roles: ['student', 'teacher', 'master'], can: () => S.user.role !== 'teacher' || ['ab', 'abhead', 'record', 'admin'].some(can), badge: () => { const st = S.ab; if (!st) return ''; if (S.user.role === 'student') { const n = st.courses.filter(c => c.status === 'open' && abStatus(c)[0] === '신청 중').length; return n ? `신청 중 ${n}개` : ''; } const n = can('abhead') ? st.courses.filter(c => c.status === 'pending').length : 0; return n ? `승인 대기 ${n}개` : ''; } },
+  { tab: 'perms', icon: '🔑', title: '교사 권한', short: '교사 권한', desc: '선생님마다 교과·방과후·방과후 총괄·생활기록부 담당·학교 관리자 권한을 줘요.', roles: ['teacher', 'master'], can: () => can('admin') },
   { tab: 'report', icon: '🧩', title: '사진내용 정리', desc: '사진을 AI로 정리해 2D/3D 보고서를 만들고 공개해요.', roles: ['master'], badge: () => { const n = S.files.filter(f => f.type !== 'worksheet' && f.status !== 'published' && f.status !== 'draft').length; return n ? `정리 전 ${n}개` : ''; } },
   { tab: 'feedback', icon: '💬', title: '풀이 피드백', desc: '차시 프린트 풀이에 문장 피드백을 달아요.', roles: ['master'] },
   { tab: 'lessons', icon: '🗓️', title: '차시 관리', desc: '차시와 문항, 정답을 관리해요.', roles: ['master'] },
@@ -800,7 +882,7 @@ const HOME_CARDS = [
 ];
 
 function homePage() {
-  const cards = HOME_CARDS.filter(c => c.roles.includes(S.user.role));
+  const cards = HOME_CARDS.filter(c => c.roles.includes(S.user.role) && (!c.can || c.can()));
   const name = S.user.role === 'student' ? (S.users.find(u => u.id === S.user.id)?.name || S.user.name || '') : S.user.role === 'teacher' ? S.user.name : '마스터';
   const role = { student: '학생', teacher: `${S.user.subject || ''} 선생님`, master: '마스터' }[S.user.role];
   const notes = cards.map(c => c.badge && c.badge() ? `<button class="note" data-act="tab" data-v="${c.tab}">${c.icon} ${esc(c.badge())} →</button>` : '').join('');
@@ -890,10 +972,10 @@ function render() {
   if (CONFIG.MODE === 'test') { const b = $('#banner'); b.textContent = STORAGE_OK ? '테스트 모드: 올린 사진과 결과물은 이 브라우저에만 저장됩니다. AI 결과는 예시 초안입니다.' : '테스트 모드: 이 창은 저장이 막혀 있어서 새로고침하면 올린 사진이 사라져요. 파일을 내려받아 크롬이나 엣지로 열면 저장됩니다.'; b.classList.remove('hidden'); }
   document.body.classList.toggle('inapp', !!S.user);
   if (!S.user) { app.innerHTML = loginView(); return; }
-  const tabs = [['home', '홈', '🏠'], ...HOME_CARDS.filter(c => c.roles.includes(S.user.role)).map(c => [c.tab, c.short || c.title, c.icon])];
+  const tabs = [['home', '홈', '🏠'], ...HOME_CARDS.filter(c => c.roles.includes(S.user.role) && (!c.can || c.can())).map(c => [c.tab, c.short || c.title, c.icon])];
   if (!tabs.some(t => t[0] === S.tab)) S.tab = tabs[0][0];
   const who = S.user.role === 'student' ? userName(S.user.id) : S.user.role === 'teacher' ? `${S.user.name} (${S.user.subject})` : '마스터';
-  const body = { home: homePage, board: boardPage, library: libraryPage, approve: approvePage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage }[S.tab]();
+  const body = { home: homePage, board: boardPage, library: libraryPage, approve: approvePage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage, after: afterPage, perms: permsPage }[S.tab]();
   app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로"><span class="logo" aria-hidden="true">📒</span>학교 활동 모음집</button><nav class="tabs" aria-label="메뉴">${tabs.map(([k, l, ic]) => `<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}"><span class="ti" aria-hidden="true">${ic}</span><span>${l}</span></button>`).join('')}</nav><div class="who"><span>${S.user.role !== 'master' ? `<button type="button" class="linkbtn" data-act="mySch" title="내 학교 보기·바꾸기" style="font-weight:700;padding:0">🏫 ${esc(S.user.schoolName || '학교 없음')}</button> · ` : ''}${esc(who)}</span><button class="btn sm" data-act="myPw">비밀번호 변경</button><button class="btn sm" data-act="logout">로그아웃</button></div></header><div class="wrap">${S.myPw ? myPwView() : ''}${S.mySch ? mySchView() : ''}${body}</div>`;
   hydrate(); boardLive();
 }
@@ -1396,18 +1478,19 @@ function lessonsPage() {
 function pendingBox(pending) {
   if (!pending.length) return '';
   const who = u => u.role === 'teacher' ? `교사 · ${esc(u.subject || '')}` : `${u.grade}학년 ${u.cls}반 ${u.num}번`;
-  const master = S.user.role === 'master';
+  const master = S.user.role === 'master', chk = master || can('admin');
   return `<div class="card" style="border-color:var(--blue);margin-bottom:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:17px">가입 승인 대기 (${pending.length})</b><div class="actions"><button class="btn sm primary" data-act="approve" data-ok="1">모두 승인</button></div></div>
-   <div class="scroll"><table class="t"><thead><tr><th>신청일</th>${master ? '<th>학교</th>' : ''}<th>구분</th><th>이름</th><th>아이디</th>${master ? '<th>이메일</th><th>교사 확인</th>' : ''}<th></th></tr></thead><tbody>
-   ${pending.map(u => `<tr><td>${u.createdAt ? fmtDate(u.createdAt) : ''}</td>${master ? `<td>${esc(u.schoolName || '')}</td>` : ''}<td>${who(u)}</td><td>${esc(u.name)}</td><td>${esc(u.id)}</td>${master ? `<td>${esc(u.email)}</td><td>${u.role !== 'teacher' ? '' : u.verify === 'doc' ? `<button class="btn sm" data-act="proofView" data-id="${esc(u.id)}">재직증명서 보기</button>` : u.verify === 'contact' ? '담당자 연락' : '-'}</td>` : ''}<td><div class="actions" style="flex-wrap:nowrap"><button class="btn sm primary" data-act="approve" data-ok="1" data-id="${esc(u.id)}">승인</button><button class="btn sm danger" data-act="approve" data-ok="0" data-id="${esc(u.id)}">거절</button></div></td></tr>`).join('')}
+   <div class="scroll"><table class="t"><thead><tr><th>신청일</th>${master ? '<th>학교</th>' : ''}<th>구분</th><th>이름</th><th>아이디</th>${master ? '<th>이메일</th>' : ''}${chk ? '<th>교사 확인</th>' : ''}<th></th></tr></thead><tbody>
+   ${pending.map(u => `<tr><td>${u.createdAt ? fmtDate(u.createdAt) : ''}</td>${master ? `<td>${esc(u.schoolName || '')}</td>` : ''}<td>${who(u)}</td><td>${esc(u.name)}</td><td>${esc(u.id)}</td>${master ? `<td>${esc(u.email)}</td>` : ''}${chk ? `<td>${u.role !== 'teacher' ? '' : u.verify === 'doc' ? `<button class="btn sm" data-act="proofView" data-id="${esc(u.id)}">재직증명서 보기</button>` : u.verify === 'contact' ? '담당자 연락' : '-'}</td>` : ''}<td><div class="actions" style="flex-wrap:nowrap"><button class="btn sm primary" data-act="approve" data-ok="1" data-id="${esc(u.id)}">승인</button><button class="btn sm danger" data-act="approve" data-ok="0" data-id="${esc(u.id)}">거절</button></div></td></tr>`).join('')}
    </tbody></table></div><p class="muted" style="margin:0">거절하면 그 가입 신청과 이메일 기록이 바로 지워져요.</p></div>`;
 }
 // 교사용 가입 승인 화면
 function approvePage() {
-  const pending = S.users.filter(u => u.status === 'pending' && u.role === 'student').sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+  const adm = can('admin');
+  const pending = S.users.filter(u => u.status === 'pending' && (u.role === 'student' || (adm && u.role === 'teacher'))).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
   const mine = S.users.filter(u => u.status !== 'pending' && u.role === 'student').length;
-  return `<div class="row"><div class="main">${pendingBox(pending) || '<div class="card"><div class="empty">승인을 기다리는 학생이 없어요.</div></div>'}
-   <p class="muted">${esc(S.user.schoolName || '우리 학교')} 학생 가입 신청만 보여요. 지금 승인된 학생은 ${mine}명이에요.</p></div></div>`;
+  return `<div class="row"><div class="main">${pendingBox(pending) || `<div class="card"><div class="empty">승인을 기다리는 ${adm ? '학생·선생님이' : '학생이'} 없어요.</div></div>`}
+   <p class="muted">${esc(S.user.schoolName || '우리 학교')} ${adm ? '학생과 선생님' : '학생'} 가입 신청만 보여요. 지금 승인된 학생은 ${mine}명이에요.${adm ? ' 학교 관리자라서 선생님 가입도 승인할 수 있어요.' : ''}</p></div></div>`;
 }
 
 function accountsPage() {
@@ -1728,8 +1811,8 @@ const ACT = {
     catch (e) { show(e.message); }
   },
   proofView: async el => { const w = window.open('', '_blank'); try { const u = await Store.proofUrl(el.dataset.id); if (w) w.location = u; else location.href = u; } catch (e) { if (w) w.close(); toast(e.message); } },
-  tab: el => { S.tab = el.dataset.v; S.sel = null; S.q = 0; S.editing = null; S.boardView = null; render(); window.scrollTo(0, 0); },
-  logout: async () => { await Store.logout(); S.user = null; S.files = []; S.users = []; S.boardView = null; S.mySch = false; S.schFind = null; S.schoolList = null; render(); },
+  tab: el => { if (el.dataset.v === 'after') { S.ab = null; S.abSel = null; S.abEdit = null; S.abSess = null; S.abDraft = null; } S.tab = el.dataset.v; S.sel = null; S.q = 0; S.editing = null; S.boardView = null; render(); window.scrollTo(0, 0); },
+  logout: async () => { await Store.logout(); S.ab = null; S.abSel = null; S.user = null; S.files = []; S.users = []; S.boardView = null; S.mySch = false; S.schFind = null; S.schoolList = null; render(); },
   pick: el => { S.sel = el.dataset.id; S.editing = null; S.q = 0; render(); },
   clearSearch: () => { ['sGrade', 'sCls', 'sNum', 'sName'].forEach(k => delete S.filt[k]); render(); },
   screen: el => { const keep = S.acc.email && !S.acc.done ? { email: S.acc.email, name: S.acc.name } : {}; S.screen = el.dataset.v; S.acc = keep; render(); window.scrollTo(0, 0); },
@@ -1762,7 +1845,7 @@ const ACT = {
   schoolPick: el => { const f = el.closest('form'); keepAcc(f); S.acc.school = S.acc.schools[+el.dataset.v]; S.acc.schools = null; render(); },
   schoolClear: el => { keepAcc(el.closest('form')); S.acc.school = null; render(); },
   approve: async el => {
-    const ok = el.dataset.ok === '1'; const names = el.dataset.id ? [el.dataset.id] : S.users.filter(u => u.status === 'pending' && (S.user.role === 'master' || u.role === 'student')).map(u => u.id);
+    const ok = el.dataset.ok === '1'; const names = el.dataset.id ? [el.dataset.id] : S.users.filter(u => u.status === 'pending' && (S.user.role === 'master' || u.role === 'student' || can('admin'))).map(u => u.id);
     if (!names.length) return; if (!ok && !armed(el, '한 번 더 누르면 가입 신청을 지워요')) return;
     try { const r = await Store.approve(names, ok); S.users = await Store.users(); render(); toast(ok ? `${r.done}명을 승인했어요.` : `${r.done}명의 가입 신청을 지웠어요.`); } catch (e) { toast(e.message); }
   },
@@ -1914,6 +1997,276 @@ const CHANGE = {
   fbField: async el => { const f = byId(S.sel); const fb = structuredClone(f.feedback || { items: [], overall: '' }); while (fb.items.length <= S.q) fb.items.push({ solution: '', feedback: '' }); fb.items[S.q][el.dataset.k] = el.value; await Store.updateFile(f.id, { feedback: fb }); f.feedback = fb; },
   fbOverall: async el => { const f = byId(S.sel); const fb = structuredClone(f.feedback || { items: [], overall: '' }); fb.overall = el.value; await Store.updateFile(f.id, { feedback: fb }); f.feedback = fb; },
 };
+/* =====================================================================
+   방과후: 개설(교사) → 승인(방과후 총괄) → 신청(학생) → 출석부·운영일지(교사) → 소감문(학생)
+   교사 권한(perms): subject 교과 교사, abhead 방과후 총괄, ab 방과후 교사, record 생활기록부 담당, admin 학교 관리자
+   ===================================================================== */
+const PERMS = [['subject', '교과 교사'], ['abhead', '방과후 총괄'], ['ab', '방과후 교사'], ['record', '생활기록부 담당'], ['admin', '학교 관리자']];
+const permsOf = u => u?.role === 'teacher' ? (Array.isArray(u.perms) && u.perms.length ? u.perms : ['subject']) : [];
+const can = p => S.user?.role === 'master' || permsOf(S.user).includes(p);
+const AB_MARK = { O: ['○', '출석'], L: ['△', '지각'], E: ['◁', '조퇴'], X: ['×', '결석'] };
+const AB_CYCLE = ['', 'O', 'L', 'E', 'X'];
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const ymd = s => { const [y, m, d] = String(s || '').split('-').map(Number); return { y, m, d, w: '일월화수목금토'[new Date(y, m - 1, d).getDay()] }; };
+const md = s => { const t = ymd(s); return t.m ? `${t.m}/${t.d}` : ''; };
+const hakbun = e => e.grade ? `${e.grade}${e.cls}${String(e.num).padStart(2, '0')}` : (e.username || '');
+const meKey = () => S.user.uid || S.user.id;
+function abState() { return S.ab || { courses: [], enroll: [], sessions: [], attend: [], reflect: [] }; }
+function abCourse(id) { return abState().courses.find(c => c.id === id); }
+function abWaitlist(cid) { return abState().enroll.filter(e => e.course === cid && e.status === 'wait').sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)); }
+function abRoster(cid) { const st = abState(); return st.enroll.filter(e => e.course === cid && e.status !== 'cancelled' && e.status !== 'wait').sort((a, b) => hakbun(a).localeCompare(hakbun(b), 'ko', { numeric: true })); }
+function abSessions(cid) { return abState().sessions.filter(s => s.course === cid).sort((a, b) => a.date.localeCompare(b.date)); }
+function abMarks(sid, uid) { return abState().attend.find(a => a.session === sid && a.student === uid)?.marks || []; }
+const abCount = m => m.filter(x => x === 'O' || x === 'L' || x === 'E').length; // 출석·지각·조퇴는 그 시간 들은 것으로 셈
+function abHours(cid, uid) { return abSessions(cid).reduce((n, s) => n + abCount(abMarks(s.id, uid)), 0); }
+function abMine(c) { return S.user.role === 'master' || c.teacherUid === meKey() || (c.school === S.user.school && (can('abhead') || can('record') || can('admin'))); }
+function abEditable(c) { return S.user.role === 'master' || c.teacherUid === meKey() || (c.school === S.user.school && can('abhead')); }
+function abStatus(c) {
+  if (c.status === 'pending') return ['승인 대기', ''];
+  if (c.status === 'rejected') return ['반려됨', 'red'];
+  const t = today();
+  if (c.endDate && t > c.endDate) return ['운영 끝', ''];
+  if (c.status === 'closed' || (c.applyTo && t > c.applyTo)) return ['신청 마감', 'draft'];
+  if (c.applyFrom && t < c.applyFrom) return ['신청 전', ''];
+  return ['신청 중', 'pub'];
+}
+const abChip = c => { const [l, k] = abStatus(c); return `<span class="chip ${k === 'pub' ? 'pub' : k === 'draft' ? 'draft' : ''}"${k === 'red' ? ' style="background:#FDECEC;color:var(--red)"' : ''}>${l}</span>`; };
+const abPeriod = c => `${md(c.startDate)} ~ ${md(c.endDate)}`;
+
+function afterPage() {
+  if (!S.ab) { abReload(); return '<div class="card"><div class="empty">방과후 정보를 불러오는 중이에요…</div></div>'; }
+  if (S.user.role === 'student') return abStudentPage();
+  const c = S.abSel && abCourse(S.abSel);
+  if (c) return abCoursePage(c);
+  if (S.abEdit) return abCourseForm(S.abEdit);
+  return abTeacherList();
+}
+async function abReload() { try { S.ab = await Store.abLoad(S.user); } catch (e) { console.error(e); S.ab = { courses: [], enroll: [], sessions: [], attend: [], reflect: [], err: e.message }; } render(); }
+
+/* ----- 학생 ----- */
+function abStudentPage() {
+  const st = abState(), me = meKey(), t = today();
+  const mineIds = new Set(st.enroll.filter(e => e.student === me && e.status !== 'cancelled').map(e => e.course));
+  const waitNo = c => { const e = st.enroll.find(x => x.course === c.id && x.student === me); if (e?.status !== 'wait') return 0; const i = (c.waiting || []).indexOf(me); return i >= 0 ? i + 1 : 1; };
+  const open = st.courses.filter(c => c.status === 'open' && !mineIds.has(c.id) && abStatus(c)[0] === '신청 중' && (!c.grades?.length || c.grades.includes(+S.user.grade)));
+  const mine = st.courses.filter(c => mineIds.has(c.id));
+  const n = c => c.filled ?? st.enroll.filter(e => e.course === c.id && e.status !== 'cancelled' && e.status !== 'wait').length;
+  const card = (c, body) => `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-start"><div><b style="font-size:18px">${esc(c.title)}</b><div class="muted">${esc(c.teacherName)}${/선생님$/.test(c.teacherName) ? '' : ' 선생님'} · ${esc(c.room || '')} · ${abPeriod(c)}${c.planHours ? ` · ${c.planHours}시간` : ''}</div></div>${abChip(c)}</div>${c.desc ? `<p style="white-space:pre-line;margin:8px 0">${esc(c.desc)}</p>` : ''}${body}</div>`;
+  const mineHTML = mine.map(c => {
+    const wn = waitNo(c);
+    if (wn) return card(c, `<div style="margin-top:6px"><span class="chip draft">대기 ${wn}번</span> <span class="muted">정원이 차서 대기 중이에요. 선생님이 명단에 넣으면 수강할 수 있어요.</span></div>${abStatus(c)[0] === '신청 중' ? `<div class="actions" style="margin-top:8px"><button class="btn sm" data-act="abCancel" data-id="${c.id}">대기 취소</button></div>` : ''}`);
+    const ss = abSessions(c.id), done = c.endDate && t >= c.endDate, r = st.reflect.find(x => x.course === c.id && x.student === me);
+    const att = ss.length ? `<div class="scroll"><table class="t"><thead><tr><th>날짜</th><th>시간</th><th>내 출석</th></tr></thead><tbody>${ss.map(s => { const m = abMarks(s.id, me); return `<tr><td>${md(s.date)}(${ymd(s.date).w})</td><td>${esc((s.periods || []).join(', '))}</td><td>${(s.periods || []).map((_, i) => m[i] ? `<span title="${AB_MARK[m[i]][1]}">${AB_MARK[m[i]][0]}</span>` : '<span class="muted">-</span>').join(' ')}</td></tr>`; }).join('')}</tbody></table></div><div class="muted">누계 출석 ${abHours(c.id, me)}시간</div>` : '<div class="muted">아직 수업 일정이 없어요.</div>';
+    const refl = done ? `<form class="card" style="background:#F7FBFF;margin-top:10px" data-submit="abReflect" data-id="${c.id}"><b>소감문과 피드백 ${r ? '<span class="chip pub">제출함</span>' : ''}</b>
+      <label class="field">소감문 (배운 점, 느낀 점)<textarea name="text" rows="5" required>${esc(r?.text || '')}</textarea></label>
+      <div class="field">만족도<div class="pills">${[1, 2, 3, 4, 5].map(k => `<label class="pill${(r?.rating || 0) === k ? ' on' : ''}" style="cursor:pointer"><input type="radio" name="rating" value="${k}" ${(r?.rating || 0) === k ? 'checked' : ''} style="display:none" data-change="abStar">${'★'.repeat(k)}</label>`).join('')}</div></div>
+      <label class="field">선생님께 바라는 점 (피드백)<textarea name="wish" rows="3">${esc(r?.wish || '')}</textarea></label>
+      <div class="actions"><button class="btn primary">${r ? '고쳐서 저장' : '제출하기'}</button></div></form>`
+      : `<div class="muted" style="margin-top:8px">수업이 끝나면(${md(c.endDate)} 이후) 여기에서 소감문과 피드백을 쓸 수 있어요.</div>${abStatus(c)[0] === '신청 중' ? `<div class="actions" style="margin-top:8px"><button class="btn sm" data-act="abCancel" data-id="${c.id}">신청 취소</button></div>` : ''}`;
+    return card(c, att + refl);
+  }).join('');
+  return `<div class="row"><div class="main"><h2 style="margin:4px 0 10px">내 방과후</h2>${mineHTML || '<div class="card"><div class="empty">신청한 방과후가 없어요. 오른쪽에서 신청해 보세요.</div></div>'}</div>
+   <aside class="side"><h2 style="margin:4px 0 10px">신청할 수 있는 방과후</h2>${open.map(c => card(c, `<div class="muted">신청 기간 ${md(c.applyFrom)} ~ ${md(c.applyTo)} · 정원 ${n(c)} / ${c.capacity || '제한 없음'}</div><div class="actions" style="margin-top:8px">${c.capacity && n(c) >= c.capacity ? (c.waitlist ? `<span class="chip">정원이 찼어요</span> <button class="btn" data-act="abApply" data-id="${c.id}">대기자로 신청하기${(c.waiting || []).length ? ` (지금 대기 ${c.waiting.length}명)` : ''}</button>` : '<span class="chip">정원이 찼어요</span>') : `<button class="btn primary" data-act="abApply" data-id="${c.id}">신청하기</button>`}</div>`)).join('') || '<div class="card"><div class="empty">지금 신청할 수 있는 방과후가 없어요.</div></div>'}</aside></div>`;
+}
+
+/* ----- 교사: 목록 ----- */
+function abTeacherList() {
+  const st = abState(), list = st.courses.filter(abMine).sort((a, b) => String(b.startDate).localeCompare(String(a.startDate)));
+  const canOpen = can('ab') || can('abhead');
+  const n = c => st.enroll.filter(e => e.course === c.id && e.status !== 'cancelled' && e.status !== 'wait').length;
+  const pend = list.filter(c => c.status === 'pending');
+  return `${st.err ? `<div class="card" style="color:var(--red)">방과후 정보를 불러오지 못했어요: ${esc(st.err)}</div>` : ''}
+   ${can('abhead') && pend.length ? `<div class="card" style="border-color:var(--blue)"><b style="font-size:17px">개설 승인 대기 (${pend.length})</b><div class="list" style="margin-top:8px">${pend.map(c => `<div class="litem"><span class="ltx"><b>${esc(c.title)}</b><p>${esc(c.teacherName)} · ${abPeriod(c)} · 정원 ${c.capacity || '-'}</p></span><span class="actions"><button class="btn sm" data-act="abOpenC" data-id="${c.id}">보기</button><button class="btn sm primary" data-act="abDecide" data-id="${c.id}" data-ok="1">승인</button><button class="btn sm danger" data-act="abDecide" data-id="${c.id}" data-ok="0">반려</button></span></div>`).join('')}</div></div>` : ''}
+   <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:17px">${can('abhead') || can('record') || S.user.role === 'master' ? '우리 학교 방과후' : '내 방과후'} (${list.length})</b>${canOpen ? '<button class="btn primary" data-act="abNew">+ 방과후 개설</button>' : ''}</div>
+   <div class="scroll"><table class="t"><thead><tr><th>프로그램</th><th>지도 교사</th><th>운영 기간</th><th>신청 / 정원</th><th>상태</th><th></th></tr></thead><tbody>
+   ${list.map(c => `<tr><td><b>${esc(c.title)}</b><div class="muted" style="font-size:12px">${esc(c.term || '')}</div></td><td>${esc(c.teacherName)}</td><td>${abPeriod(c)}</td><td>${n(c)} / ${c.capacity || '-'}</td><td>${abChip(c)}</td><td><button class="btn sm primary" data-act="abOpenC" data-id="${c.id}">열기</button></td></tr>`).join('') || `<tr><td colspan="6"><div class="empty">${canOpen ? '아직 개설한 방과후가 없어요. "방과후 개설"을 눌러 만들어 보세요.' : '볼 수 있는 방과후가 없어요.'}</div></td></tr>`}
+   </tbody></table></div></div>`;
+}
+
+/* ----- 교사: 개설·수정 ----- */
+function abCourseForm(c) {
+  const g = c.grades || [1, 2, 3], y = new Date().getFullYear();
+  return `<form class="card" data-submit="abSaveCourse" data-id="${esc(c.id || '')}" style="max-width:760px"><b style="font-size:18px">${c.id ? '방과후 고치기' : '방과후 개설'}</b>
+   <div class="grid2"><label class="field">프로그램명<input name="title" required value="${esc(c.title || '')}" placeholder="예: AI 활용 능력 양성 과정 1반"></label>
+   <label class="field">학기<input name="term" value="${esc(c.term || `${y}학년도 ${new Date().getMonth() < 7 ? 1 : 2}학기`)}"></label>
+   <label class="field">지도 교사<input name="teacherName" value="${esc(c.teacherName || S.user.name)}"></label>
+   <label class="field">강의실<input name="room" value="${esc(c.room || '')}" placeholder="예: 1-1반 교실"></label>
+   <label class="field">정원 (0이면 제한 없음)<input name="capacity" type="number" min="0" value="${esc(c.capacity ?? 20)}"></label>
+   <div class="field" style="grid-column:1/-1">정원이 차면<div class="pills"><label class="pill" style="cursor:pointer"><input type="radio" name="waitlist" value="0" ${c.waitlist ? '' : 'checked'}> 선착순, 신청 마감</label><label class="pill" style="cursor:pointer"><input type="radio" name="waitlist" value="1" ${c.waitlist ? 'checked' : ''}> 대기자로 더 받기 (선생님이 명단에 넣음)</label></div></div>
+   <label class="field">계획 시간 (총 몇 시간)<input name="planHours" type="number" min="0" value="${esc(c.planHours ?? '')}"></label>
+   <label class="field">신청 시작<input name="applyFrom" type="date" required value="${esc(c.applyFrom || today())}"></label>
+   <label class="field">신청 마감<input name="applyTo" type="date" required value="${esc(c.applyTo || '')}"></label>
+   <label class="field">운영 시작<input name="startDate" type="date" required value="${esc(c.startDate || '')}"></label>
+   <label class="field">운영 끝<input name="endDate" type="date" required value="${esc(c.endDate || '')}"></label></div>
+   <div class="field">대상 학년<div class="pills">${[1, 2, 3].map(k => `<label class="pill" style="cursor:pointer"><input type="checkbox" name="grades" value="${k}" ${g.includes(k) ? 'checked' : ''}> ${k}학년</label>`).join('')}</div></div>
+   <label class="field">소개 (학생에게 보여요)<textarea name="desc" rows="4">${esc(c.desc || '')}</textarea></label>
+   <p class="muted" style="margin:0">${can('abhead') ? '방과후 총괄 선생님이 만들면 바로 학생에게 공개돼요.' : '저장하면 방과후 총괄 선생님이 승인한 뒤 학생에게 보여요.'}</p>
+   <div class="actions"><button class="btn primary">저장</button><button type="button" class="btn" data-act="abBack">취소</button></div></form>`;
+}
+
+/* ----- 교사: 한 프로그램 (신청 명단 / 출석부 / 운영일지 / 소감문) ----- */
+function abCoursePage(c) {
+  const tab = S.abTab || 'roster', ed = abEditable(c);
+  const tabs = [['roster', `신청 명단 (${abRoster(c.id).length})`], ['attend', '출석부'], ['log', '운영일지'], ['reflect', `소감문 (${abState().reflect.filter(r => r.course === c.id).length})`]];
+  const body = { roster: abRosterTab, attend: abAttendTab, log: abLogTab, reflect: abReflectTab }[tab](c, ed);
+  return `<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start"><div><button class="linkbtn" data-act="abBack">← 방과후 목록</button><h2 style="margin:4px 0">${esc(c.title)} ${abChip(c)}</h2><div class="muted">${esc(c.term || '')} · 지도 교사 ${esc(c.teacherName)} · ${esc(c.room || '')} · 운영 ${abPeriod(c)} · 신청 ${md(c.applyFrom)} ~ ${md(c.applyTo)} · 대상 ${(c.grades || []).join('·')}학년 · 정원 ${c.capacity || '제한 없음'}</div></div>
+   <div class="actions">${ed ? `<button class="btn sm" data-act="abEditC" data-id="${c.id}">고치기</button>${c.status === 'open' ? `<button class="btn sm" data-act="abClose" data-id="${c.id}">신청 마감</button>` : c.status === 'closed' ? `<button class="btn sm" data-act="abReopen" data-id="${c.id}">신청 다시 받기</button>` : ''}<button class="btn sm danger" data-act="abDelC" data-id="${c.id}">삭제</button>` : ''}</div></div>
+   <div class="tabs" role="tablist" style="margin-top:10px">${tabs.map(([k, l]) => `<button class="tab${tab === k ? ' on' : ''}" data-act="abTab" data-v="${k}">${l}</button>`).join('')}</div>${body}</div>`;
+}
+function abRosterTab(c, ed) {
+  const ro = abRoster(c.id), wl = abWaitlist(c.id), have = new Set([...ro, ...wl].map(e => e.student));
+  const cand = S.users.filter(u => u.role === 'student' && u.status !== 'pending' && (!c.school || !u.school || u.school === c.school) && !have.has(u.uid || u.id) && (!c.grades?.length || c.grades.includes(+u.grade))).sort((a, b) => hakbun(a).localeCompare(hakbun(b), 'ko', { numeric: true }));
+  return `<div class="scroll"><table class="t"><thead><tr><th>순</th><th>학번</th><th>성명</th><th>신청일</th><th>누계 출석</th>${ed ? '<th></th>' : ''}</tr></thead><tbody>
+   ${ro.map((e, i) => `<tr><td>${i + 1}</td><td>${esc(hakbun(e))}</td><td>${esc(e.name)}</td><td>${e.createdAt ? fmtDate(e.createdAt) : ''}${e.byTeacher ? ' <span class="chip">교사 추가</span>' : ''}</td><td>${abHours(c.id, e.student)}시간</td>${ed ? `<td><button class="btn sm danger" data-act="abDrop" data-id="${c.id}" data-u="${esc(e.student)}">빼기</button></td>` : ''}</tr>`).join('') || `<tr><td colspan="6"><div class="empty">아직 신청한 학생이 없어요.</div></td></tr>`}
+   </tbody></table></div>
+   ${ed ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:10px"><label class="field" style="min-width:260px">학생 직접 추가<select id="abAddSel">${cand.length ? opts(cand.map(u => [u.uid || u.id, `${hakbun(u)} ${u.name}`])) : '<option value="">추가할 학생이 없어요</option>'}</select></label><button class="btn" data-act="abAdd" data-id="${c.id}" ${cand.length ? '' : 'disabled'}>추가</button>
+   <button class="btn" data-act="abCopyNames" data-id="${c.id}">명단 복사</button></div>` : ''}
+   <p class="muted" style="margin:8px 0 0">${c.waitlist ? '정원이 차면 대기자로 더 받아요.' : '선착순이라 정원이 차면 신청이 마감돼요.'} 선생님이 직접 넣는 학생은 정원과 상관없이 들어가요.</p>
+   ${wl.length ? `<div class="card" style="background:#FFF8EC;margin-top:10px"><b>대기자 (${wl.length})</b><div class="scroll"><table class="t"><thead><tr><th>대기</th><th>학번</th><th>성명</th><th>신청일</th>${ed ? '<th></th>' : ''}</tr></thead><tbody>${wl.map((e, i) => `<tr><td>${i + 1}번</td><td>${esc(hakbun(e))}</td><td>${esc(e.name)}</td><td>${e.createdAt ? fmtDate(e.createdAt) : ''}</td>${ed ? `<td><div class="actions" style="flex-wrap:nowrap"><button class="btn sm primary" data-act="abPromote" data-id="${c.id}" data-u="${esc(e.student)}">명단에 넣기</button><button class="btn sm danger" data-act="abDrop" data-id="${c.id}" data-u="${esc(e.student)}">빼기</button></div></td>` : ''}</tr>`).join('')}</tbody></table></div></div>` : ''}`;
+}
+// 출석부: 줄 = 학생, 열 = 날짜별 교시. 칸을 누를 때마다 ○ → △ → ◁ → × → 빈칸
+function abAttendTab(c, ed) {
+  const ss = abSessions(c.id), ro = abRoster(c.id), draft = S.abDraft || {};
+  if (!ss.length) return '<div class="empty">운영일지에서 수업 날짜와 시간을 먼저 넣어 주세요. 넣은 날짜가 출석부 칸이 돼요.</div>';
+  const mk = (s, e, i) => { const k = `${s.id}|${e.student}|${i}`; return k in draft ? draft[k] : (abMarks(s.id, e.student)[i] || ''); };
+  let cum = 0;
+  const cumRow = ss.map(s => (s.periods || []).map(() => `<th class="muted" style="font-weight:400">${++cum}</th>`).join('')).join('');
+  return `<div class="muted" style="margin:6px 0">${ed ? '칸을 누를 때마다 ○ 출석 → △ 지각 → ◁ 조퇴 → × 결석 → 빈칸으로 바뀌어요. 다 넣고 저장을 누르세요.' : '읽기 전용이에요.'} 출석·지각·조퇴는 그 시간을 들은 것으로 셈해요.</div>
+   <div class="scroll"><table class="t abgrid"><thead><tr><th rowspan="3">순</th><th rowspan="3">학번</th><th rowspan="3">성명</th><th rowspan="3">누계<br>출석<br>시간</th>${ss.map(s => `<th colspan="${(s.periods || []).length || 1}">${md(s.date)}(${ymd(s.date).w})${ed ? ` <button class="linkbtn" style="font-size:12px" data-act="abAllO" data-s="${s.id}" title="이 날 모두 출석">모두○</button>` : ''}</th>`).join('')}</tr>
+   <tr>${ss.map(s => (s.periods || []).map(p => `<th style="font-weight:400;font-size:12px">${esc(p)}</th>`).join('')).join('')}</tr><tr>${cumRow}</tr></thead><tbody>
+   ${ro.map((e, n) => { let h = 0; const cells = ss.map(s => (s.periods || []).map((_, i) => { const v = mk(s, e, i); if (v === 'O' || v === 'L' || v === 'E') h++; return `<td class="abcell${v === 'X' ? ' x' : ''}"${ed ? ` data-act="abMark" data-s="${s.id}" data-u="${esc(e.student)}" data-i="${i}" role="button" tabindex="0"` : ''} title="${v ? AB_MARK[v][1] : '미입력'}">${v ? AB_MARK[v][0] : ''}</td>`; }).join('')).join('');
+     return `<tr><td>${n + 1}</td><td>${esc(hakbun(e))}</td><td>${esc(e.name)}</td><td><b>${h}</b></td>${cells}</tr>`; }).join('') || `<tr><td colspan="${4 + cum}"><div class="empty">신청한 학생이 없어요.</div></td></tr>`}
+   </tbody></table></div>
+   <div class="actions" style="margin-top:10px">${ed ? `<button class="btn primary" data-act="abSaveAtt" data-id="${c.id}" ${Object.keys(draft).length ? '' : 'disabled'}>출석 저장${Object.keys(draft).length ? ` (${Object.keys(draft).length}칸 바뀜)` : ''}</button>` : ''}<button class="btn" data-act="abXlsx" data-k="attend" data-id="${c.id}">엑셀로 내려받기</button><button class="btn" data-act="abPrint" data-k="attend" data-id="${c.id}">인쇄</button></div>`;
+}
+// 운영일지: 수업 날짜마다 한 줄 (교시 여러 개)
+function abLogTab(c, ed) {
+  const ss = abSessions(c.id), ro = abRoster(c.id); let cum = 0;
+  const done = ss.reduce((n, s) => n + (s.periods || []).length, 0);
+  const editing = S.abSess;
+  const form = ed && editing ? `<form class="card" style="background:#F7FBFF" data-submit="abSaveSess" data-id="${esc(c.id)}" data-sid="${esc(editing.id || '')}"><b>${editing.id ? '수업 고치기' : '수업 넣기'}</b>
+     <div class="grid2"><label class="field">날짜<input type="date" name="date" required value="${esc(editing.date || today())}"></label><label class="field">강의실<input name="room" value="${esc(editing.room ?? c.room ?? '')}"></label></div>
+     <label class="field">시간 (한 줄에 한 교시)<textarea name="periods" rows="3" placeholder="15:30~16:20&#10;16:30~17:20">${esc((editing.periods || []).join('\n'))}</textarea></label>
+     <label class="field">지도 내용<textarea name="content" rows="5" placeholder="◇ 주제&#10;1. ...&#10;2. ...">${esc(editing.content || '')}</textarea></label>
+     <label class="field">비고<input name="note" value="${esc(editing.note || '')}"></label>
+     <div class="actions"><button class="btn primary">저장</button><button type="button" class="btn" data-act="abSessCancel">취소</button>${editing.id ? `<button type="button" class="btn danger" data-act="abSessDel" data-id="${editing.id}">이 수업 삭제</button>` : ''}</div></form>` : '';
+  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0"><div><b>계획 시간 ${c.planHours || '-'}시간 · 실행 시간 ${done}시간</b></div><div class="actions">${ed && !editing ? '<button class="btn primary" data-act="abSessNew">+ 수업 넣기</button>' : ''}<button class="btn" data-act="abXlsx" data-k="log" data-id="${c.id}">엑셀로 내려받기</button><button class="btn" data-act="abPrint" data-k="log" data-id="${c.id}">인쇄</button></div></div>${form}
+   <div class="scroll"><table class="t"><thead><tr><th>월</th><th>일 (요일)</th><th>시간</th><th>수강 학생</th><th>강의실</th><th style="min-width:260px">지도 내용</th><th>누계 시간</th><th>비고</th>${ed ? '<th></th>' : ''}</tr></thead><tbody>
+   ${ss.map(s => { const p = s.periods || []; const att = ro.filter(e => abCount(abMarks(s.id, e.student)) > 0).length; cum += p.length; const t = ymd(s.date);
+     return `<tr><td>${t.m}</td><td>${t.d}(${t.w})</td><td style="white-space:pre-line">${esc(p.join('\n'))}</td><td>${att} / ${ro.length}명</td><td>${esc(s.room || '')}</td><td style="white-space:pre-line">${esc(s.content || '')}</td><td>${cum}</td><td>${esc(s.note || '')}</td>${ed ? `<td><button class="btn sm" data-act="abSessEdit" data-id="${s.id}">고치기</button></td>` : ''}</tr>`; }).join('') || `<tr><td colspan="9"><div class="empty">아직 넣은 수업이 없어요.</div></td></tr>`}
+   </tbody></table></div><p class="muted">수강 학생 수는 출석부에서 그 날 한 시간이라도 들은 학생 수예요.</p>`;
+}
+const abHeadOf = c => S.user.role === 'master' || (can('abhead') && c.school === S.user.school);
+function abReflectTab(c) {
+  const head = abHeadOf(c), ed = S.abRefEdit;
+  const rs = abState().reflect.filter(r => r.course === c.id), ro = abRoster(c.id);
+  const avg = rs.filter(r => r.rating).reduce((a, r, _, arr) => a + r.rating / arr.length, 0);
+  const nm = uid => ro.find(e => e.student === uid) || {};
+  return `<div style="margin:8px 0"><b>제출 ${rs.length} / ${ro.length}명</b>${rs.some(r => r.rating) ? ` · 평균 만족도 ${'★'.repeat(Math.round(avg))} (${avg.toFixed(1)})` : ''}</div>
+   ${rs.map(r => head && ed === r.student ? `<form class="card" style="margin-bottom:8px;background:#F7FBFF" data-submit="abRefEdit" data-id="${c.id}" data-u="${esc(r.student)}"><b>${esc(hakbun(nm(r.student)))} ${esc(nm(r.student).name || r.name || '')} 소감문 고치기</b>
+      <label class="field">소감문<textarea name="text" rows="5" required>${esc(r.text)}</textarea></label>
+      <label class="field">만족도<select name="rating">${opts([['', '없음'], ...[1, 2, 3, 4, 5].map(k => [k, '★'.repeat(k)])], r.rating || '')}</select></label>
+      <label class="field">바라는 점<textarea name="wish" rows="3">${esc(r.wish || '')}</textarea></label>
+      <div class="actions"><button class="btn primary">저장</button><button type="button" class="btn" data-act="abRefEdit" data-u="">취소</button></div></form>`
+     : `<div class="card" style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(hakbun(nm(r.student)))} ${esc(nm(r.student).name || r.name || '')}</b><span>${'★'.repeat(r.rating || 0)}<span class="muted">${'☆'.repeat(5 - (r.rating || 0))}</span>${head ? ` <button class="btn sm" data-act="abRefEdit" data-u="${esc(r.student)}">고치기</button>` : ''}</span></div><p style="white-space:pre-line;margin:6px 0">${esc(r.text)}</p>${r.wish ? `<div class="muted" style="white-space:pre-line">바라는 점: ${esc(r.wish)}</div>` : ''}${r.editedBy ? `<div class="muted" style="font-size:12px;margin-top:4px">${esc(r.editedBy)}${/선생님$/.test(r.editedBy) ? '' : ' 선생님'}이 고침</div>` : ''}</div>`).join('') || `<div class="empty">아직 제출한 소감문이 없어요. 운영이 끝난 뒤(${md(c.endDate)} 이후)부터 학생이 쓸 수 있어요.</div>`}
+   ${rs.length ? `<div class="actions"><button class="btn" data-act="abXlsx" data-k="reflect" data-id="${c.id}">엑셀로 내려받기</button></div>` : ''}`;
+}
+
+/* ----- 내려받기·인쇄 (참고 양식과 같은 모양) ----- */
+function abAttendAOA(c) {
+  const ss = abSessions(c.id), ro = abRoster(c.id), cols = ss.flatMap(s => (s.periods || []).map((p, i) => ({ s, p, i })));
+  const W = 4 + cols.length, blank = () => Array(Math.max(W, 8)).fill('');
+  const r0 = blank(); r0[0] = `${c.term || ''} 방과후 (${c.title}) 출석부`; const L = r0.length; r0[L - 4] = '결재'; r0[L - 3] = '계'; r0[L - 2] = '부장'; r0[L - 1] = '교 감';
+  const r1 = blank(); const r2 = blank(); const r3 = blank(); const r4 = blank();
+  r2[2] = '월 / 일'; r2[3] = '누계\n출석\n시간'; r3[2] = '수업시간'; r4[2] = '누계시간';
+  let k = 0; const merges = [{ s: { r: 0, c: 0 }, e: { r: 1, c: L - 5 } }, { s: { r: 0, c: L - 4 }, e: { r: 1, c: L - 4 } }, { s: { r: 2, c: 3 }, e: { r: 5, c: 3 } }, { s: { r: 2, c: 0 }, e: { r: 4, c: 1 } }];
+  ss.forEach(s => { const n = (s.periods || []).length || 1; r2[4 + k] = md(s.date); if (n > 1) merges.push({ s: { r: 2, c: 4 + k }, e: { r: 2, c: 3 + k + n } }); (s.periods || []).forEach((p, i) => { r3[4 + k + i] = p; r4[4 + k + i] = k + i + 1; }); k += n; });
+  const head = blank(); head[0] = '순'; head[1] = '학 번'; head[2] = '성명';
+  const rows = ro.map((e, n) => { const r = blank(); r[0] = n + 1; r[1] = hakbun(e); r[2] = e.name; r[3] = abHours(c.id, e.student); cols.forEach((x, j) => { const m = abMarks(x.s.id, e.student)[x.i]; r[4 + j] = m ? AB_MARK[m][0] : ''; }); return r; });
+  return { aoa: [r0, r1, r2, r3, r4, head, ...rows], merges, widths: [5, 8, 10, 7, ...cols.map(() => 7)] };
+}
+function abLogAOA(c) {
+  const ss = abSessions(c.id), ro = abRoster(c.id); const done = ss.reduce((n, s) => n + (s.periods || []).length, 0);
+  const aoa = [[`프로그램명 : ${c.title}`, '', '', `지도 교사 : ${c.teacherName}`, '', '결재', '계', '부장', '교감'], ['', '', '', '', '', '', '', '', ''], ['교사', c.teacherName, '', '계획 시간', c.planHours || '', '실행 시간', done, '', ''], ['월', '일 (요일)', '시간', '수강 학생', '강의실', '지도 내용', '지도 교사', '누계 시간', '비고']];
+  const merges = [{ s: { r: 0, c: 0 }, e: { r: 1, c: 2 } }, { s: { r: 0, c: 3 }, e: { r: 1, c: 4 } }, { s: { r: 0, c: 5 }, e: { r: 1, c: 5 } }, { s: { r: 2, c: 1 }, e: { r: 2, c: 2 } }, { s: { r: 2, c: 6 }, e: { r: 2, c: 8 } }];
+  let cum = 0;
+  ss.forEach(s => { const p = s.periods?.length ? s.periods : ['']; const t = ymd(s.date), att = ro.filter(e => abCount(abMarks(s.id, e.student)) > 0).length, r0 = aoa.length;
+    p.forEach((x, i) => { cum += s.periods?.length ? 1 : 0; aoa.push(i ? ['', '', x, '', '', '', '', cum, ''] : [t.m, `${t.d}(${t.w})`, x, `${att}명`, s.room || '', s.content || '', c.teacherName, cum, s.note || '']); });
+    if (p.length > 1) for (const col of [0, 1, 3, 4, 5, 6, 8]) merges.push({ s: { r: r0, c: col }, e: { r: r0 + p.length - 1, c: col } }); });
+  return { aoa, merges, widths: [5, 9, 13, 8, 11, 48, 9, 7, 8] };
+}
+async function abXlsx(c, kind) {
+  await loadScript(DOC_LIB.xlsx); const X = window.XLSX, wb = X.utils.book_new();
+  if (kind === 'reflect') { const ro = abRoster(c.id); const rows = abState().reflect.filter(r => r.course === c.id).map(r => { const e = ro.find(x => x.student === r.student) || {}; return [hakbun(e), e.name || '', r.rating || '', r.text, r.wish || '']; }); const ws = X.utils.aoa_to_sheet([['학번', '성명', '만족도(5점)', '소감문', '바라는 점'], ...rows]); ws['!cols'] = [8, 10, 10, 60, 40].map(w => ({ wch: w })); X.utils.book_append_sheet(wb, ws, '소감문'); }
+  else { const { aoa, merges, widths } = kind === 'attend' ? abAttendAOA(c) : abLogAOA(c); const ws = X.utils.aoa_to_sheet(aoa); ws['!merges'] = merges; ws['!cols'] = widths.map(w => ({ wch: w })); X.utils.book_append_sheet(wb, ws, kind === 'attend' ? '출석부' : '운영일지'); }
+  X.writeFile(wb, `${c.title} ${{ attend: '출석부', log: '운영일지', reflect: '소감문' }[kind]}.xlsx`);
+}
+function abPrint(c, kind) {
+  const { aoa, merges } = kind === 'attend' ? abAttendAOA(c) : abLogAOA(c);
+  const skip = new Set(), span = {};
+  merges.forEach(m => { span[`${m.s.r},${m.s.c}`] = [m.e.r - m.s.r + 1, m.e.c - m.s.c + 1]; for (let r = m.s.r; r <= m.e.r; r++) for (let q = m.s.c; q <= m.e.c; q++) if (r !== m.s.r || q !== m.s.c) skip.add(`${r},${q}`); });
+  const body = aoa.map((row, r) => `<tr>${row.map((v, q) => { if (skip.has(`${r},${q}`)) return ''; const sp = span[`${r},${q}`]; return `<td${sp ? ` rowspan="${sp[0]}" colspan="${sp[1]}"` : ''}${r === 0 && q === 0 ? ' class="title"' : ''}>${esc(v).replace(/\n/g, '<br>')}</td>`; }).join('')}</tr>`).join('');
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(c.title)}</title><style>@page{size:A4 ${kind === 'attend' ? 'landscape' : 'portrait'};margin:12mm}body{font-family:'Malgun Gothic',sans-serif;font-size:${kind === 'attend' ? 10 : 11}px}table{border-collapse:collapse;width:100%}td{border:1px solid #000;padding:3px 4px;text-align:center;vertical-align:middle;white-space:normal}td.title{font-size:16px;font-weight:700}tr:nth-child(2) td{height:44px}tr td:nth-child(6){text-align:${kind === 'log' ? 'left' : 'center'}}</style></head><body><table>${body}</table></body></html>`;
+  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0'; document.body.appendChild(f);
+  f.contentDocument.open(); f.contentDocument.write(html); f.contentDocument.close(); setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 2000); }, 300);
+}
+
+/* ----- 교사 권한 (마스터·학교 관리자) ----- */
+function permBox() {
+  if (!(S.user.role === 'master' || can('admin'))) return '';
+  const ts = S.users.filter(u => u.role === 'teacher' && u.status !== 'pending' && (S.user.role === 'master' || u.school === S.user.school));
+  return `<div class="card"><b style="font-size:17px">교사 권한</b><p class="muted" style="margin:4px 0">한 선생님에게 여러 권한을 줄 수 있어요. 체크를 바꾸면 바로 저장돼요.</p>
+   <div class="scroll"><table class="t"><thead><tr><th>학교</th><th>이름</th><th>아이디</th>${PERMS.map(([, l]) => `<th>${l}</th>`).join('')}</tr></thead><tbody>
+   ${ts.map(u => `<tr><td>${esc(u.schoolName || '')}</td><td>${esc(u.name)}${u.subject ? ` <span class="muted">(${esc(u.subject)})</span>` : ''}</td><td>${esc(u.id)}</td>${PERMS.map(([k]) => `<td><input type="checkbox" aria-label="${esc(u.name)} ${k}" data-change="setPerm" data-u="${esc(u.id)}" data-p="${k}" ${permsOf(u).includes(k) ? 'checked' : ''} ${k === 'admin' && S.user.role !== 'master' ? 'disabled title="학교 관리자는 마스터가 정해요"' : ''}></td>`).join('')}</tr>`).join('') || `<tr><td colspan="${3 + PERMS.length}"><div class="empty">선생님 계정이 없어요.</div></td></tr>`}
+   </tbody></table></div></div>`;
+}
+function permsPage() { return `<div class="row"><div class="main">${permBox()}</div></div>`; }
+
+Object.assign(ACT, {
+  abNew: () => { S.abEdit = {}; S.abSel = null; render(); },
+  abBack: () => { S.abEdit = null; S.abSel = null; S.abSess = null; S.abDraft = null; render(); },
+  abOpenC: el => { S.abSel = el.dataset.id; S.abTab = 'roster'; S.abEdit = null; S.abDraft = null; S.abSess = null; render(); },
+  abEditC: el => { S.abEdit = { ...abCourse(el.dataset.id) }; S.abSel = null; render(); },
+  abTab: el => { if (S.abDraft && Object.keys(S.abDraft).length && !confirm('저장하지 않은 출석이 있어요. 그래도 옮길까요?')) return; S.abDraft = null; S.abTab = el.dataset.v; S.abSess = null; render(); },
+  abDecide: async el => { const ok = el.dataset.ok === '1'; if (!ok && !armed(el, '한 번 더 누르면 반려')) return; await Store.abSetStatus(el.dataset.id, ok ? 'open' : 'rejected'); await abReload(); toast(ok ? '승인했어요. 이제 학생들이 신청할 수 있어요.' : '반려했어요.'); },
+  abClose: async el => { await Store.abSetStatus(el.dataset.id, 'closed'); await abReload(); toast('신청을 마감했어요.'); },
+  abReopen: async el => { await Store.abSetStatus(el.dataset.id, 'open'); await abReload(); toast('신청을 다시 받아요.'); },
+  abDelC: async el => { if (!armed(el, '한 번 더 누르면 출석·소감문까지 모두 삭제')) return; await Store.abDeleteCourse(el.dataset.id); S.abSel = null; await abReload(); toast('지웠어요.'); },
+  abApply: async el => { try { const r = await Store.abApply(S.user, el.dataset.id); await abReload(); toast(r === 'wait' ? '대기자로 신청했어요. 선생님이 명단에 넣으면 수강할 수 있어요.' : '신청했어요!'); } catch (e) { toast(e.message); } },
+  abCancel: async el => { if (!armed(el, '한 번 더 누르면 신청 취소')) return; try { await Store.abCancel(S.user, el.dataset.id); await abReload(); toast('신청을 취소했어요.'); } catch (e) { toast(e.message); } },
+  abPromote: async el => { await Store.abPromote(el.dataset.id, el.dataset.u); await abReload(); toast('명단에 넣었어요.'); },
+  abRefEdit: el => { S.abRefEdit = el.dataset.u || null; render(); },
+  abDrop: async el => { if (!armed(el, '한 번 더 누르면 뺌')) return; await Store.abEnroll(el.dataset.id, el.dataset.u, null); await abReload(); toast('명단에서 뺐어요.'); },
+  abAdd: async el => { const v = $('#abAddSel')?.value; const u = S.users.find(x => (x.uid || x.id) === v); if (!u) return; await Store.abEnroll(el.dataset.id, v, u); await abReload(); toast(`${u.name} 학생을 넣었어요.`); },
+  abCopyNames: async el => { const t = abRoster(el.dataset.id).map((e, i) => `${i + 1}\t${hakbun(e)}\t${e.name}`).join('\n'); try { await navigator.clipboard.writeText(t); toast('명단을 복사했어요. 엑셀에 붙여 넣으세요.'); } catch { toast('복사하지 못했어요.'); } },
+  abMark: el => { const k = `${el.dataset.s}|${el.dataset.u}|${el.dataset.i}`; S.abDraft = S.abDraft || {}; const cur = k in S.abDraft ? S.abDraft[k] : (abMarks(el.dataset.s, el.dataset.u)[+el.dataset.i] || ''); const nx = AB_CYCLE[(AB_CYCLE.indexOf(cur) + 1) % AB_CYCLE.length]; if (nx === (abMarks(el.dataset.s, el.dataset.u)[+el.dataset.i] || '')) delete S.abDraft[k]; else S.abDraft[k] = nx; render(); },
+  abAllO: el => { const s = abState().sessions.find(x => x.id === el.dataset.s); S.abDraft = S.abDraft || {}; for (const e of abRoster(s.course)) (s.periods || []).forEach((_, i) => { if (!(abMarks(s.id, e.student)[i])) S.abDraft[`${s.id}|${e.student}|${i}`] = 'O'; }); render(); },
+  abSaveAtt: async () => { const by = {}; for (const [k, v] of Object.entries(S.abDraft || {})) { const [sid, u, i] = k.split('|'); const key = sid + '|' + u; by[key] = by[key] || { session: sid, student: u, marks: [...abMarks(sid, u)] }; by[key].marks[+i] = v; } try { await Store.abSaveAttend(Object.values(by).map(r => ({ ...r, marks: Array.from(r.marks, x => x || '') }))); S.abDraft = null; await abReload(); toast('출석을 저장했어요.'); } catch (e) { toast(e.message); } },
+  abSessNew: () => { const ss = abSessions(S.abSel), last = ss[ss.length - 1]; S.abSess = { periods: last?.periods || ['15:30~16:20'], room: last?.room }; render(); },
+  abSessEdit: el => { S.abSess = { ...abState().sessions.find(s => s.id === el.dataset.id) }; render(); },
+  abSessCancel: () => { S.abSess = null; render(); },
+  abSessDel: async el => { if (!armed(el, '한 번 더 누르면 이 날 출석까지 삭제')) return; await Store.abDeleteSession(el.dataset.id); S.abSess = null; await abReload(); toast('지웠어요.'); },
+  abXlsx: async el => { try { await abXlsx(abCourse(el.dataset.id), el.dataset.k); } catch (e) { toast('엑셀 파일을 만들지 못했어요: ' + e.message); } },
+  abPrint: el => abPrint(abCourse(el.dataset.id), el.dataset.k),
+});
+Object.assign(SUBMIT, {
+  abSaveCourse: async form => {
+    const fd = new FormData(form), d = Object.fromEntries(fd); const grades = fd.getAll('grades').map(Number);
+    if (d.applyTo < d.applyFrom || d.endDate < d.startDate) return toast('날짜 순서를 확인해 주세요 (시작이 끝보다 앞이어야 해요).');
+    const old = form.dataset.id ? abCourse(form.dataset.id) : null;
+    const c = { ...(old || {}), id: form.dataset.id || undefined, title: d.title.trim(), term: d.term.trim(), teacherName: d.teacherName.trim() || S.user.name, room: d.room.trim(), capacity: +d.capacity || 0, waitlist: d.waitlist === '1', planHours: +d.planHours || 0, applyFrom: d.applyFrom, applyTo: d.applyTo, startDate: d.startDate, endDate: d.endDate, grades, desc: d.desc };
+    if (!old) { c.teacherUid = meKey(); c.school = S.user.school || null; c.schoolName = S.user.schoolName || null; c.status = can('abhead') ? 'open' : 'pending'; }
+    try { const saved = await Store.abSaveCourse(c); S.abEdit = null; await abReload(); S.abSel = saved.id; render(); toast(old ? '고쳤어요.' : c.status === 'open' ? '개설했어요. 학생들이 신청할 수 있어요.' : '개설 신청했어요. 방과후 총괄 선생님이 승인하면 학생에게 보여요.'); } catch (e) { toast(e.message); }
+  },
+  abSaveSess: async form => { const d = Object.fromEntries(new FormData(form)); const periods = d.periods.split('\n').map(s => s.trim()).filter(Boolean); if (!periods.length) return toast('시간을 한 줄 이상 넣어 주세요.'); try { await Store.abSaveSession({ id: form.dataset.sid || undefined, course: form.dataset.id, date: d.date, periods, room: d.room.trim(), content: d.content, note: d.note.trim() }); S.abSess = null; await abReload(); toast('저장했어요.'); } catch (e) { toast(e.message); } },
+  abRefEdit: async form => { const d = Object.fromEntries(new FormData(form)); try { await Store.abEditReflect(form.dataset.id, form.dataset.u, { text: d.text.trim(), rating: +d.rating || null, wish: (d.wish || '').trim() }); S.abRefEdit = null; await abReload(); toast('소감문을 고쳤어요.'); } catch (e) { toast(e.message); } },
+  abReflect: async form => { const d = Object.fromEntries(new FormData(form)); if (!d.text.trim()) return toast('소감문을 써 주세요.'); try { await Store.abSaveReflect(S.user, { course: form.dataset.id, text: d.text.trim(), rating: +d.rating || null, wish: (d.wish || '').trim() }); await abReload(); toast('제출했어요. 고마워요!'); } catch (e) { toast(e.message); } },
+});
+Object.assign(CHANGE, {
+  abStar: el => { el.closest('.pills').querySelectorAll('.pill').forEach(p => p.classList.toggle('on', p.contains(el))); },
+  setPerm: async el => { const u = S.users.find(x => x.id === el.dataset.u); const set = new Set(permsOf(u)); el.checked ? set.add(el.dataset.p) : set.delete(el.dataset.p); try { await Store.setPerms(u, [...set]); u.perms = [...set]; toast(`${u.name}${/선생님$/.test(u.name) ? '' : ' 선생님'}의 권한을 저장했어요.`); render(); } catch (e) { el.checked = !el.checked; toast(e.message); } },
+});
+
 
 document.addEventListener('click', e => {
   // 미리보기 창처럼 양식 제출이 막힌 곳에서도 되도록, 제출 버튼 클릭을 직접 처리

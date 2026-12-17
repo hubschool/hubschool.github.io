@@ -369,6 +369,18 @@ button.ab-card:hover,button.ab-card:focus-visible{transform:translateY(-2px);box
 .ab-opt input:checked+span{border-color:var(--blue);background:#F0F6FF;box-shadow:0 0 0 1px var(--blue) inset}.ab-opt input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
 .ab-plist{display:flex;flex-direction:column;gap:8px}.ab-who{display:flex;align-items:center;gap:10px;min-width:180px}
 @media (max-width:760px){.ab-title h2,.ab-hero h2{font-size:21px}.ab-hero{padding:18px;border-radius:18px}.ab-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ab-stat{padding:12px}.ab-stat .ic{width:38px;height:38px;font-size:18px}.ab-stat b{font-size:20px}.ab-info{grid-template-columns:repeat(2,minmax(0,1fr))}.ab-grid{grid-template-columns:1fr}.ab-seg button{padding:9px 11px;font-size:13px}.ab-date{width:52px}.ab-prow .actions{width:100%}}
+/* 2026-12-17 조사 기능 */
+.nchips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.nchip{display:inline-flex;align-items:center;border:1px solid #B9D6FB;background:#F2F8FF;border-radius:99px;overflow:hidden}.nchip button{border:0;background:none;padding:6px 10px;font:inherit;font-size:13px;color:var(--blue);cursor:pointer;text-align:left}.nchip .x{padding:6px 8px 6px 2px;color:#8aa0bd}.nchip button:hover{background:#E3EFFF}
+.notebox textarea{width:100%;box-sizing:border-box}.voicebox{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}.rec{color:#d13b3b;font-weight:700}
+.stux{margin-top:12px;display:flex;flex-direction:column;gap:8px}.tnote{border-left:4px solid #6CC08B;background:#F2FBF4;border-radius:10px;padding:10px 12px}
+.news{display:flex;flex-direction:column;gap:8px;border-color:#FFE3A3;background:#FFFCF2}.newslist{display:flex;flex-direction:column;gap:6px}.newsitem{display:flex;gap:10px;align-items:center;text-align:left;border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 14px;font:inherit;cursor:pointer}.newsitem span:nth-child(2){flex:1}.newsitem:hover{border-color:#B9D6FB}
+.qtags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.qtag{border:1.5px solid var(--line2);background:#fff;border-radius:99px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink2)}.qtag.on.qg{background:#E6F6EA;border-color:#13924a;color:#0d6b35}.qtag.on.qc{background:#FFF3DF;border-color:#e08a00;color:#9a5b00}.qtag.on.qx{background:#FDECEC;border-color:#d13b3b;color:#a82424}.qtag.on.qb{background:#EEF1F5;border-color:#7a8699;color:#4b5563}
+.qgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}.qcard{display:flex;flex-direction:column;gap:6px}.qcard canvas{width:100%;height:auto;border-radius:10px;background:#f4f6f9}
+.qbar{height:10px;border-radius:99px;background:#EEF1F5;overflow:hidden;flex:1;min-width:60px}.qbar i{display:block;height:100%;background:#6CC08B;border-radius:99px}
+.chip.std{background:#F3EEFF;color:#5B3FC4;border:1px solid #DCD0FF;margin:2px 4px 2px 0;display:inline-block}
+.pthumb,.gcard{cursor:default}.bcap .refl{font-size:12px;color:var(--ink2);display:block;margin-top:2px}.tl{margin-bottom:18px}.tlhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:2px solid var(--line);margin-bottom:8px}.tlhead b{font-size:18px}
+.like{margin-top:6px;border:1px solid #F5C2CB;background:#fff;border-radius:99px;padding:4px 10px;font:inherit;font-size:13px;cursor:pointer;align-self:flex-start}.like.on{background:#FFEFF2;color:#c2185b}
+.abdist{margin-bottom:12px;display:flex;flex-direction:column;gap:6px}.abdrow{display:flex;gap:10px;align-items:center}.abdrow span:first-child{width:70px;color:#f5a623}.abdrow span:last-child{width:40px;text-align:right}
 /* 2026-12-16 휴대폰 아래 메뉴: 7개까지 한 화면에 (글자는 두 줄까지) */
 @media (max-width:760px){.topbar .tab{flex:1 1 0;min-width:50px;padding:4px 2px;font-size:11px;line-height:1.15;white-space:normal;text-align:center;word-break:keep-all}.topbar .tab .ti{font-size:20px}}
 </style>
@@ -431,7 +443,7 @@ const DOC_TYPES = {
 };
 const DOC_EXTS = Object.values(DOC_TYPES).flatMap(t => t.ext);
 const FILE_ACCEPT = 'image/*,' + DOC_EXTS.map(e => '.' + e).join(',');
-const FILE_COLS = 'id,owner,owner_username,owner_name,subject,type,lesson_id,name,sort_order,storage_path,status,regions,student_edit,created_at,bundle_id'; // 학생도 읽을 수 있는 칸
+const FILE_COLS = 'id,owner,owner_username,owner_name,subject,type,lesson_id,name,sort_order,storage_path,status,regions,student_edit,created_at,bundle_id,reflection,starred,shared'; // 학생도 읽을 수 있는 칸
 const MAX_UPLOAD = 50 * 1024 * 1024; // Supabase 무료 요금제 한 파일 최대 50MB
 const extOfName = n => ((/\.([a-z0-9]{1,5})$/i.exec(n || '') || [])[1] || '').toLowerCase();
 // 사진이면 '' , 문서면 확장자
@@ -611,7 +623,7 @@ const LocalStore = {
   async decideSchool(uid, code, ok) { const d = this.msch(); if (ok) d.msch.forEach(s => { if (s.uid === uid && s.code === code) s.status = 'active'; }); else d.msch = d.msch.filter(s => !(s.uid === uid && s.code === code)); this.save(d); },
   async listFiles(user) {
     let f = this.data().files;
-    if (user.role === 'student') f = f.filter(x => x.owner === user.id);
+    if (user.role === 'student') { const sch = id => TEST_USERS.find(u => u.id === id)?.school; const gal = this.data().settings?.gallery?.on; f = f.filter(x => x.owner === user.id || (gal && x.shared && sch(x.owner) === user.school)); }
     if (user.role === 'teacher') f = f.filter(x => x.subject === user.subject);
     return f.slice().sort((a, b) => a.order - b.order);
   },
@@ -623,6 +635,15 @@ const LocalStore = {
   },
   async updateFile(id, patch) { const d = this.data(); const f = d.files.find(x => x.id === id); Object.assign(f, patch); this.save(d); return f; },
   async setScore(id, score, by) { return this.updateFile(id, { score: score || null, scoredAt: score ? Date.now() : null, scoredBy: score ? by : null }); },
+  async setNote(id, note, by) { return this.updateFile(id, { note: note || '', noteBy: note ? by : null, noteAt: note ? Date.now() : null }); },
+  async setQMark(id, q, tag) { const d = this.data(), f = d.files.find(x => x.id === id); const m = { ...(f.qMarks || {}) }; if (tag) m[q] = tag; else delete m[q]; f.qMarks = m; this.save(d); },
+  async setShared(id, on) { return this.updateFile(id, { shared: !!on }); },
+  async setVoice(id, data, by) { const d = this.data(); d.voice = d.voice || {}; if (data) d.voice[id] = data; else delete d.voice[id]; const f = d.files.find(x => x.id === id); if (f) { f.hasVoice = !!data; if (data) { f.noteBy = f.noteBy || by; f.noteAt = Date.now(); } } this.save(d); },
+  async getVoice(id) { return this.data().voice?.[id] || null; },
+  async getSetting(k) { return this.data().settings?.[k] ?? null; },
+  async setSetting(k, v) { const d = this.data(); d.settings = { ...(d.settings || {}), [k]: v }; this.save(d); },
+  async likeList() { return this.data().likes || []; },
+  async toggleLike(id, on) { const d = this.data(), me = S.user.id; d.likes = (d.likes || []).filter(x => !(x.file === id && x.user === me)); if (on) d.likes.push({ file: id, user: me }); this.save(d); },
   async replaceBlob(id, blob, ext = '') { await idb.put(id, blob); const d = this.data(), f = d.files.find(x => x.id === id); if (f) { f.ext = ext; this.save(d); } delete this.urls[id]; },
   async deleteFile(id) { const d = this.data(); d.files = d.files.filter(x => x.id !== id); this.save(d); await idb.del(id); delete this.urls[id]; },
   async blob(f) { return idb.get(f.id); },
@@ -730,7 +751,7 @@ const SupaStore = {
     const c = Object.fromEntries((cs || []).map(x => [x.user_id, x]));
     return (data || []).map(m => ({ id: m.username, uid: m.user_id, role: m.role, name: m.name, grade: m.grade, cls: m.class_no, num: m.number, subject: m.subject, school: m.school_code, schoolName: m.school_name, perms: m.perms || null, verify: m.verify_method || '', status: m.status || 'active', email: c[m.user_id]?.email || '', consentAt: c[m.user_id]?.consent_at || null, createdAt: m.created_at }));
   },
-  row(r) { return { id: r.id, owner: r.owner_username, ownerUid: r.owner, ownerName: r.owner_name, subject: r.subject, type: r.type, lessonId: r.lesson_id, name: r.name, order: r.sort_order, createdAt: Date.parse(r.created_at), path: r.storage_path, status: r.status, report: r.report, feedback: r.feedback, regions: r.regions, studentEdit: r.student_edit, bundle: r.bundle_id || null, score: r.score ?? null, scoredAt: r.scored_at ? Date.parse(r.scored_at) : null, scoredBy: r.scored_by || null }; },
+  row(r) { return { id: r.id, owner: r.owner_username, ownerUid: r.owner, ownerName: r.owner_name, subject: r.subject, type: r.type, lessonId: r.lesson_id, name: r.name, order: r.sort_order, createdAt: Date.parse(r.created_at), path: r.storage_path, status: r.status, report: r.report, feedback: r.feedback, regions: r.regions, studentEdit: r.student_edit, bundle: r.bundle_id || null, score: r.score ?? null, scoredAt: r.scored_at ? Date.parse(r.scored_at) : null, scoredBy: r.scored_by || null, reflection: r.reflection || '', starred: !!r.starred, shared: !!r.shared, note: r.t_note || '', noteBy: r.t_note_by || null, noteAt: r.t_note_at ? Date.parse(r.t_note_at) : null, qMarks: r.q_marks || {}, hasVoice: !!r.has_voice }; },
   // 방과후 (supabase/migration_afterschool.sql). 볼 수 있는 범위는 RLS가 정함
   abErr(e) { const m = e?.message || String(e); if (/ab_|relation|function/i.test(m) && /does not exist|find|schema cache/i.test(m)) return new Error('방과후 표가 아직 없어요. 관리자가 Supabase에서 migration_afterschool.sql을 실행해야 해요.'); return new Error(m); },
   abCourseRow(r) { return { id: r.id, school: r.school_code, schoolName: r.school_name, term: r.term, title: r.title, teacherUid: r.teacher_uid, teacherName: r.teacher_name, room: r.room, capacity: r.capacity, waitlist: !!r.waitlist, planHours: r.plan_hours, applyFrom: r.apply_from, applyTo: r.apply_to, startDate: r.start_date, endDate: r.end_date, grades: r.grades || [], desc: r.descr, status: r.status, createdAt: Date.parse(r.created_at) }; },
@@ -769,6 +790,16 @@ const SupaStore = {
   async abSaveReflect(user, r) { const { error } = await this.client().from('ab_reflect').upsert({ course: r.course, student: user.uid, name: user.name, body: r.text, rating: r.rating, wish: r.wish, updated_at: new Date().toISOString() }); if (error) throw this.abErr(error); },
   async setPerms(u, perms) { const { error } = await this.client().rpc('photo_set_perms', { p_uid: u.uid, p_perms: perms }); if (error) throw this.abErr(error); },
   // 점수는 선생님(같은 학교·자기 교과)과 마스터만 저장 (서버 함수 photo_set_score가 확인)
+  async rpcDo(fn, args) { const { data, error } = await this.client().rpc(fn, args); if (error) throw new Error(/function|find/i.test(error.message || '') && error.message.includes(fn) ? '새 기능 칸이 아직 없어요. 관리자가 Supabase에서 migration_features_1217.sql을 실행해야 해요.' : error.message); return data; },
+  async setNote(id, note) { await this.rpcDo('photo_set_note', { p_id: id, p_note: note || null }); },
+  async setQMark(id, q, tag) { await this.rpcDo('photo_set_qmark', { p_id: id, p_q: q, p_tag: tag || null }); },
+  async setShared(id, on) { await this.rpcDo('photo_set_shared', { p_id: id, p_on: !!on }); },
+  async setVoice(id, data) { await this.rpcDo('photo_set_voice', { p_id: id, p_data: data || null }); },
+  async getVoice(id) { return this.rpcDo('photo_get_voice', { p_id: id }); },
+  async getSetting(k) { const { data, error } = await this.client().from('photo_settings').select('value').eq('key', k).maybeSingle(); if (error) throw error; return data?.value ?? null; },
+  async setSetting(k, v) { const { error } = await this.client().from('photo_settings').upsert({ key: k, value: v }); if (error) throw error; },
+  async likeList() { const { data, error } = await this.client().from('photo_likes').select('file_id,user_id'); if (error) throw error; return data.map(x => ({ file: x.file_id, user: x.user_id })); },
+  async toggleLike(id, on) { const t = this.client().from('photo_likes'); const { error } = on ? await t.insert({ file_id: id }) : await t.delete().eq('file_id', id).eq('user_id', S.user.uid); if (error) throw error; },
   async setScore(id, score) { const { error } = await this.client().rpc('photo_set_score', { p_id: id, p_score: score || null }); if (error) throw new Error(/photo_set_score/.test(error.message || '') && /function|find/i.test(error.message || '') ? '점수 저장 칸이 아직 없어요. 관리자가 Supabase에서 migration_score.sql을 실행해야 해요.' : error.message); },
   // 보고서·피드백·점수는 학생이 직접 못 읽게 막혀 있어 photo_file_extras() 함수로 따로 받음 (2026-12-16 migration_hide_private.sql)
   async listFiles() { const c = this.client(); const [a, x] = await Promise.all([c.from('photo_files').select(FILE_COLS).order('sort_order'), c.rpc('photo_file_extras')]);
@@ -777,13 +808,13 @@ const SupaStore = {
   async addFile(user, meta, blob) {
     const id = crypto.randomUUID(); const path = `${user.uid}/${id}${meta.ext ? '.' + meta.ext : ''}`;
     const up = await this.client().storage.from(CONFIG.BUCKET).upload(path, blob, { contentType: meta.ext ? docMime(meta.ext, blob) : blob.type }); if (up.error) throw up.error;
-    const row = { id, owner: user.uid, owner_username: user.id, owner_name: user.name, subject: meta.subject, type: meta.type, lesson_id: meta.lessonId || null, name: meta.name, sort_order: -Date.now(), storage_path: path, status: 'none' };
+    const row = { id, owner: user.uid, owner_username: user.id, owner_name: user.name, subject: meta.subject, type: meta.type, lesson_id: meta.lessonId || null, name: meta.name, sort_order: -Date.now(), storage_path: path, status: 'none', ...(meta.reflection ? { reflection: meta.reflection } : {}) };
     let { data, error } = await this.client().from('photo_files').insert(meta.bundle ? { ...row, bundle_id: meta.bundle } : row).select(FILE_COLS).single();
     if (error && meta.bundle && /bundle_id/.test(error.message || '')) ({ data, error } = await this.client().from('photo_files').insert(row).select().single()); // 아직 묶음 칸이 없으면 낱장으로 저장
     if (error) throw error; return this.row(data);
   },
   async updateFile(id, p) {
-    const m = { name: 'name', subject: 'subject', type: 'type', lessonId: 'lesson_id', order: 'sort_order', status: 'status', report: 'report', feedback: 'feedback', regions: 'regions', studentEdit: 'student_edit' };
+    const m = { name: 'name', subject: 'subject', type: 'type', lessonId: 'lesson_id', order: 'sort_order', status: 'status', report: 'report', feedback: 'feedback', regions: 'regions', studentEdit: 'student_edit', reflection: 'reflection', starred: 'starred' };
     const row = {}; for (const k in p) if (m[k]) row[m[k]] = p[k];
     const { error } = await this.client().from('photo_files').update(row).eq('id', id); if (error) throw error;
   },
@@ -815,8 +846,8 @@ const SupaStore = {
   watch(cb) { // 새 사진이 올라오면 바로 알려 줌 (Supabase Realtime). 설정이 꺼져 있으면 아무 일도 안 일어나고 주기적 새로 고침이 대신함
     try { const ch = this.client().channel('board-' + uid()).on('postgres_changes', { event: '*', schema: 'public', table: 'photo_files' }, () => cb()).subscribe(st => { const on = st === 'SUBSCRIBED'; if (on !== !!S.liveOn) { S.liveOn = on; boardRefresh(); } }); return () => { S.liveOn = false; this.client().removeChannel(ch); }; } catch { return () => { }; }
   },
-  async lessons() { const { data } = await this.client().from('photo_lessons').select('*').order('no'); return (data || []).map(l => ({ id: l.id, subject: l.subject, no: l.no, unit: l.unit, title: l.title, problems: l.problems || [] })); },
-  async saveLesson(l) { const row = { subject: l.subject, no: l.no, unit: l.unit, title: l.title, problems: l.problems }; if (l.id) await this.client().from('photo_lessons').update(row).eq('id', l.id); else await this.client().from('photo_lessons').insert(row); },
+  async lessons() { const { data } = await this.client().from('photo_lessons').select('*').order('no'); return (data || []).map(l => ({ id: l.id, subject: l.subject, no: l.no, unit: l.unit, title: l.title, problems: l.problems || [], standards: l.standards || '' })); },
+  async saveLesson(l) { const row = { subject: l.subject, no: l.no, unit: l.unit, title: l.title, problems: l.problems, standards: l.standards || null }; if (l.id) await this.client().from('photo_lessons').update(row).eq('id', l.id); else await this.client().from('photo_lessons').insert(row); },
   async deleteLesson(id) { await this.client().from('photo_lessons').delete().eq('id', id); },
   async resetAll() { throw new Error('Supabase 모드에서는 지원하지 않아요.'); },
   async createUsers(list) { return this.admin({ action: 'create', users: list }); },
@@ -933,7 +964,7 @@ function defaultRegion(i, n) { return { x: 0, y: i / n, w: 1, h: 1 / n }; }
    5) 화면
    ===================================================================== */
 const S = { screen: '', user: null, tab: '', files: [], lessons: [], users: [], sel: null, sub: 'photo', q: 0, editing: null, editLesson: null, pfEdit: null, filt: {}, checked: new Set(), mTab: 'report', acc: {} };
-const byId = id => S.files.find(f => f.id === id);
+const byId = id => S.files.find(f => f.id === id) || (S.gallery || []).find(f => f.id === id);
 const lessonOf = f => S.lessons.find(l => l.id === f?.lessonId);
 const userName = id => { const u = S.users.find(x => x.id === id); return u ? (u.grade ? `${u.grade}학년 ${u.cls}반 ${u.num}번 ${u.name}` : u.name) : id; };
 const ago = t => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : fmtDate(t); };
@@ -941,7 +972,7 @@ const statusChip = f => f.status === 'published' ? '<span class="chip pub">공�
 const typeLabel = f => f.type === 'worksheet' ? `${TYPES.worksheet}${lessonOf(f) ? ' ' + lessonOf(f).no + '차시' : ''}` : TYPES[f.type] || '';
 const opts = (arr, cur) => arr.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(l)}</option>`).join('');
 
-async function reload() { S.files = await Store.listFiles(S.user); S.lessons = await Store.lessons(); if (S.user.role === 'master') S.schReqs = await Store.schoolReqs().catch(() => []); try { S.lib = await Store.libList(); } catch (e) { console.warn('자료실', e); S.lib = S.lib || []; } render(); }
+async function reload() { await loadExtras(); splitFiles(await Store.listFiles(S.user)); S.lessons = await Store.lessons(); if (S.user.role === 'master') S.schReqs = await Store.schoolReqs().catch(() => []); try { S.lib = await Store.libList(); } catch (e) { console.warn('자료실', e); S.lib = S.lib || []; } render(); }
 
 // 홈 화면 카드: 새 기능을 넣을 때는 여기에 한 줄만 추가하고 roles로 누구에게 보일지 정합니다.
 const HOME_CARDS = [
@@ -969,6 +1000,7 @@ function homePage() {
   return `<section class="home">
    <div class="hello"><div><div class="muted" style="font-size:14px">${esc(role)}</div><h1 style="margin:2px 0 0">${esc(name)}${S.user.role === 'master' ? '' : '님'}, 안녕하세요! 👋</h1></div></div>
    ${notes ? `<div class="notes">${notes}</div>` : ''}
+   ${newsHTML()}
    <div class="hgrid">${cards.map((c, i) => `<button class="hcard c${i % 6}" data-act="tab" data-v="${c.tab}"><span class="hicon" aria-hidden="true">${c.icon}</span><span class="htxt"><b>${esc(c.title)}</b><span class="muted">${esc(c.desc)}</span>${c.badge && c.badge() ? `<span><span class="chip">${esc(c.badge())}</span></span>` : ''}</span></button>`).join('')}</div>
   </section>`;
 }
@@ -1269,6 +1301,8 @@ function boardPage() {
     ${staff ? `<details${['sGrade', 'sCls', 'sNum', 'sName'].some(k => S.filt[k]) ? ' open' : ''}><summary style="cursor:pointer;font-weight:700;padding:4px 0">학생 찾기 (학년·반·번호·이름)</summary>${studentSearch()}</details>` : ''}
     ${up}
     <div class="muted">${staff ? '' : '내가 올린 사진·파일만 보여요. '}${items.length}개 · 누르면 크게 볼 수 있어요.</div></div>
+    ${galleryHTML(subj)}
+    ${S.user.role === 'student' && S.galOn ? '<div class="card" style="margin-top:16px"><b style="font-size:18px">📷 내가 올린 것</b></div>' : ''}
     ${items.length ? `<div class="bgrid">${items.map(card).join('')}</div>` : `<div class="card"><div class="empty">${staff ? '아직 올라온 사진이 없어요. 학생이 사진을 올리면 여기에 바로 나타나요.' : '아직 올린 사진이 없어요. 위의 "📷 사진 또는 파일 올리기"를 눌러 보세요.'}</div></div>`}
   </section>${lb}`;
 }
@@ -1286,10 +1320,9 @@ async function boardRefresh(force) {
     const before = new Set(S.files.map(f => f.id)), sig = x => x.map(f => f.id + f.status + f.name + f.subject + f.type).join();
     const old = sig(S.files), files = await Store.listFiles(S.user);
     if (S.tab !== 'board') return;
-    const added = files.filter(f => !before.has(f.id) && f.owner !== S.user.id);
-    S.files = files;
+    splitFiles(files); const mineF = S.files; const added = mineF.filter(f => !before.has(f.id) && f.owner !== S.user.id);
     if (added.length) { S.boardNew = new Set([...(S.boardNew || []), ...added.map(f => f.id)]); const vis = added.filter(f => boardItems().includes(f)).length; if (vis) toast(`새 사진 ${vis}장이 올라왔어요.`); }
-    if (force || old !== sig(files) || $('.live')?.classList.contains('off') === !!S.liveOn) render();
+    if (force || old !== sig(mineF) || $('.live')?.classList.contains('off') === !!S.liveOn) render();
   } catch (e) { if (force) toast('새로 고치지 못했어요. 인터넷 연결을 확인해 주세요.'); }
   finally { BL.busy = false; if (BL.again) { BL.again = false; boardRefresh(); } }
 }
@@ -1311,7 +1344,7 @@ function studentFiles() {
     <div class="actions"><button class="btn primary" data-act="bunDownload" data-id="${f.id}">${bun.length}장 모두 다운로드</button></div></div>
     <div class="tabs" role="tablist"><button class="tab${S.sub === 'photo' ? ' on' : ''}" data-act="sub" data-v="photo">사진 ${bun.length}장</button><button class="tab${S.sub === 'result' ? ' on' : ''}" data-act="sub" data-v="result">결과물</button></div>
     ${S.sub === 'photo' ? `<div class="bunview">${bun.map((x, i) => `<figure class="bunitem"><div class="bunhead"><span style="word-break:break-all"><span class="bunno">${i + 1}</span><b>${esc(x.name)}</b></span><span class="actions"><button class="btn sm" data-act="draw" data-id="${x.id}" title="사진 위에 펜으로 쓰거나 그려요">✏️ 그리기</button><button class="btn sm" data-act="print" data-id="${x.id}">인쇄</button><button class="btn sm" data-act="download" data-id="${x.id}">다운로드</button><button class="btn sm danger" data-act="delOne" data-id="${x.id}" title="이 사진만 묶음에서 지워요">이 사진 삭제</button></span></div><div class="viewer"><img data-file="${x.id}" alt="${esc(x.name)}" loading="lazy"></div></figure>`).join('')}</div>`
-      : `<div class="bunview">${bun.map((x, i) => `<div><div class="bunhead"><span><span class="bunno">${i + 1}</span><b>${esc(x.name)}</b></span></div>${resOne(x)}</div>`).join('')}</div>`}</div>`;
+      : `<div class="bunview">${bun.map((x, i) => `<div><div class="bunhead"><span><span class="bunno">${i + 1}</span><b>${esc(x.name)}</b></span></div>${resOne(x)}</div>`).join('')}</div>`}</div>${stuExtras(f, bun)}`;
   } else if (f) {
     const result = f.status === 'published'
       ? (f.type === 'worksheet' ? `<div class="empty">문항별 풀이와 피드백이 공개됐어요.<br><br><button class="btn primary" data-act="goSheet" data-id="${f.id}">문항별로 보기</button></div>` : reportHTML(f.report))
@@ -1319,7 +1352,7 @@ function studentFiles() {
     left = `<div class="card"><div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center"><div><b style="font-size:17px;word-break:break-all">${esc(f.name)}</b><div class="muted">${esc(f.subject)} · ${esc(typeLabel(f))} · ${fmtDate(f.createdAt)}</div></div>
     <div class="actions">${typeof isDocFile === 'function' && isDocFile(f) ? `<button class="btn" data-act="draw" data-id="${f.id}" title="문서 쪽 위에 펜으로 쓰거나 그려요 (새 그림 파일로 저장)">✏️ 그리기</button>` : `<button class="btn" data-act="draw" data-id="${f.id}" title="사진 위에 펜으로 쓰거나 그려요">✏️ 그리기</button>`}<button class="btn" data-act="print" data-id="${f.id}">인쇄</button><button class="btn primary" data-act="download" data-id="${f.id}">다운로드</button></div></div>
     <div class="tabs" role="tablist"><button class="tab${S.sub === 'photo' ? ' on' : ''}" data-act="sub" data-v="photo">${isDocFile(f) ? '미리보기' : '사진'}</button><button class="tab${S.sub === 'result' ? ' on' : ''}" data-act="sub" data-v="result">결과물</button></div>
-    ${S.sub === 'photo' ? `<div class="viewer"><img data-file="${f.id}" alt="${esc(f.name)}"></div>` : result}</div>`;
+    ${S.sub === 'photo' ? `<div class="viewer"><img data-file="${f.id}" alt="${esc(f.name)}"></div>` : result}</div>${stuExtras(f)}`;
   }
   const fileRow = (x, i, arr) => `<div><button class="item${x.id === S.sel ? ' on' : ''}" data-act="pick" data-id="${x.id}"><b>${esc(x.name)}</b><span class="muted">${x.type === 'worksheet' && lessonOf(x) ? esc(lessonOf(x).no + '차시') + ' · ' : ''}${esc(x.subject)} · ${fmtDate(x.createdAt)} · ${x.status === 'published' ? '결과물 공개됨' : '확인 중'}</span></button>
     ${x.id === S.sel ? (S.editing === x.id ? editForm(x) : `<div class="actions" style="margin-top:6px">${byName ? '' : `<button class="btn sm" data-act="move" data-d="-1" ${i === 0 ? 'disabled' : ''}>위로</button><button class="btn sm" data-act="move" data-d="1" ${i === arr.length - 1 ? 'disabled' : ''}>아래로</button>`}<label class="btn sm" style="display:inline-flex;align-items:center">다시 올리기<input type="file" accept="${FILE_ACCEPT}" class="hidden" data-change="replace" data-id="${x.id}"></label><button class="btn sm" data-act="edit">수정</button><button class="btn sm danger" data-act="del">삭제</button></div>`) : ''}</div>`;
@@ -1340,6 +1373,7 @@ function studentFiles() {
   <div class="field">1. 교과 고르기<div class="pills">${CONFIG.SUBJECTS.map(s => upPill('upSubject', s, subj, s, subjN(s))).join('')}</div><span class="muted">고른 교과에 올린 파일만 아래 '내 파일'에 보여요.</span></div>
   <div class="field">2. 활동 종류 고르기<div class="pills">${Object.entries(TYPES).map(([k, l]) => upPill('upType', k, type, l)).join('')}</div></div>
   ${type === 'worksheet' ? `<label class="field">차시<select data-change="filt" data-k="upLesson">${ls.length ? opts(ls.map(l => [l.id, `${l.no}차시 ${l.title}`]), S.filt.upLesson) : '<option value="">등록된 차시가 없어요</option>'}</select>${ls.length ? '' : '<span class="muted">이 교과는 아직 차시가 없어서 \'차시 미지정\'으로 올라가요. 선생님께 차시 등록을 부탁하세요.</span>'}</label>` : ''}
+  <label class="field">한 줄 성찰 (안 써도 돼요)<input data-change="filt" data-k="upRefl" maxlength="200" value="${esc(S.filt.upRefl || '')}" placeholder="오늘 알게 된 점이나 어려웠던 점"></label>
   <div class="drop" data-drop>3. 사진 또는 파일 올리기<div class="grid2"><label class="btn primary" style="display:flex;align-items:center;justify-content:center;white-space:nowrap">사진·파일 고르기<input type="file" accept="${FILE_ACCEPT}" multiple class="hidden" data-change="upload"></label><label class="btn" style="display:flex;align-items:center;justify-content:center">바로 촬영<input type="file" accept="image/*" capture="environment" class="hidden" data-change="upload"></label></div><span class="muted">여러 개를 한 번에 고를 수 있어요. 사진과 한글·PDF·워드·엑셀·파워포인트 파일(한 개 50MB까지)을 올릴 수 있어요. PC에서는 여기로 끌어다 놓아도 돼요.</span></div>
   <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between"><b>내 파일 · ${esc(subj)} (${groupEntries(mine).length})</b><span class="pills" role="group" aria-label="정렬" style="gap:4px">${[['order', '올린 순'], ['name', '이름순']].map(([v, l]) => `<button type="button" class="pill${(v === 'name') === byName ? ' on' : ''}" style="padding:4px 12px;font-size:13px;min-height:0" data-act="fileSort" data-v="${v}" aria-pressed="${(v === 'name') === byName}">${l}</button>`).join('')}</span></div><div class="fgroups">${list || `<div class="muted">${esc(subj)}에 올린 사진이나 파일이 없어요.</div>`}</div></div></aside></div>`;
 }
@@ -1361,20 +1395,22 @@ function sheetView(f, { showUnpublished = false } = {}) {
   return `<div class="row"><div class="main"><div class="card">
    <div><div class="muted">${esc(f.subject)} · ${l ? `${l.no}차시 · ${esc(l.unit || '')}` : '차시 미지정'}</div><b style="font-size:20px">${esc(l?.title || f.name)}</b></div>
    <div class="nums" role="tablist" aria-label="문항">${Array.from({ length: n }, (_, i) => `<button class="num${i === S.q ? ' on' : ''}" data-act="q" data-v="${i}" aria-label="${i + 1}번 문항">${i + 1}</button>`).join('')}</div>
-   <b>${S.q + 1}번 문항 확대</b>${p ? `<p style="margin:0;font-size:16px;line-height:1.7">${esc(p.q)}</p>` : ''}
+   ${stdChips(l) ? `<div>${stdChips(l)}</div>` : ''}<b>${S.q + 1}번 문항 확대</b>${S.user.role === 'student' ? (f.qMarks?.[S.q] ? ` <span class="qtag ${(QTAGS.find(x => x[0] === f.qMarks[S.q]) || [])[2]} on" style="cursor:default">선생님 표시: ${qtagLabel(f.qMarks[S.q])}</span>` : '') : qmarkChips(f, S.q)}${p ? `<p style="margin:0;font-size:16px;line-height:1.7">${esc(p.q)}</p>` : ''}
    <div class="zoom"><canvas data-crop="${f.id}" data-region='${JSON.stringify(region)}' aria-label="${S.q + 1}번 문항 사진 확대"></canvas></div>
    ${f.regions?.[S.q] ? '' : '<span class="muted">문항 영역이 아직 지정되지 않아 사진을 위에서부터 나눠 보여 주고 있어요.</span>'}</div></div>
    <aside class="side"><div class="card"><b style="font-size:16px">풀이</b>${visible && fb ? `<p style="margin:0;white-space:pre-wrap;line-height:1.7">${esc(fb.solution)}</p>` : '<p class="muted">아직 공개되지 않았어요.</p>'}</div>
    <div class="card" style="margin-top:16px"><b style="font-size:16px">풀이에 대한 피드백</b>${visible && fb ? `<p style="margin:0;white-space:pre-wrap;line-height:1.7">${esc(fb.feedback)}</p>` : '<p class="muted">아직 공개되지 않았어요.</p>'}
    ${visible && f.feedback?.overall ? `<b>전체 한마디</b><p style="margin:0;white-space:pre-wrap;line-height:1.7">${esc(f.feedback.overall)}</p>` : ''}</div></aside></div>`;
 }
+const sheetModes = () => `<div class="pills noprint" style="margin-bottom:12px">${[['one', '학생별로 보기'], ['q', '같은 문항 모아 보기'], ['stat', '문항별 통계']].map(([v, l]) => `<button class="pill${(S.shMode || 'one') === v ? ' on' : ''}" data-act="shMode" data-v="${v}" aria-pressed="${(S.shMode || 'one') === v}">${l}</button>`).join('')}</div>`;
 function sheetPage() {
   const staff = S.user.role !== 'student';
   const ws = S.files.filter(f => f.type === 'worksheet' && (!staff || matchStudent(f.owner)));
   if (!ws.length) return `${staff ? `<div class="card noprint" style="margin-bottom:16px">${studentSearch()}</div>` : ''}<div class="card"><div class="empty">${staff ? '조건에 맞는 프린트가 없어요.' : '차시 프린트로 올린 사진이 없어요.'}</div></div>`;
+  if (staff && S.shMode && S.shMode !== 'one') return sheetModes() + (S.shMode === 'q' ? sheetByQ(ws) : sheetStats(ws));
   const f = ws.find(x => x.id === S.sel) || ws[0]; S.sel = f.id;
   const label = x => (S.user.role === 'student' ? '' : userName(x.owner) + ' · ') + (lessonOf(x) ? lessonOf(x).no + '차시 · ' : '') + x.name + (x.status === 'published' ? '' : ' (공개 전)');
-  return `<div class="card noprint" style="margin-bottom:16px">${staff ? studentSearch() : ''}<label class="field">${S.user.role === 'student' ? '내 프린트' : '학생 프린트'}<select data-change="pickSel">${opts(ws.map(x => [x.id, label(x)]), f.id)}</select></label></div>${sheetView(f, { showUnpublished: S.user.role === 'master' })}`;
+  return `${staff ? sheetModes() : ''}<div class="card noprint" style="margin-bottom:16px">${staff ? studentSearch() : ''}<label class="field">${S.user.role === 'student' ? '내 프린트' : '학생 프린트'}<select data-change="pickSel">${opts(ws.map(x => [x.id, label(x)]), f.id)}</select></label></div>${sheetView(f, { showUnpublished: S.user.role === 'master' })}`;
 }
 
 /* ---------- 학생: 포트폴리오 ---------- */
@@ -1388,7 +1424,9 @@ function portfolioPage() {
     return `<article class="pcard"><div style="padding:16px">${reportHTML(f.report, { edit: f.studentEdit })}</div><div class="actions noprint" style="padding:0 16px 16px;justify-content:space-between;align-items:center"><span class="muted">${f.studentEdit ? '내가 고친 보고서' : 'AI 보고서 그대로'} · ${fmtDate(f.createdAt)}</span><span class="actions"><button class="btn sm" data-act="pfEdit" data-id="${f.id}">고치기</button>${f.studentEdit ? `<button class="btn sm" data-act="pfRevert" data-id="${f.id}">AI 원본으로</button>` : ''}</span></div></article>`;
   }).join('');
   return `<div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-end;margin-bottom:16px"><div><div class="muted" style="font-weight:700;color:var(--blue)">${u.grade ? u.grade + '학년' : ''} · ${esc(u.name)}</div><h1 style="margin:4px 0;font-size:28px">나의 수학 탐구 포트폴리오</h1><div class="muted">공개된 탐구 보고서 ${items.length}편. 보고서를 고쳐서 넣거나 그대로 둘 수 있어요. 차시 프린트는 들어가지 않아요.</div></div>
-  <button class="btn primary noprint" data-act="printPage">PDF로 저장 (인쇄)</button></div><div class="pgrid">${cards || '<div class="card"><div class="empty">아직 공개된 탐구 보고서가 없어요.</div></div>'}</div>`;
+  <button class="btn primary noprint" data-act="printPage">PDF로 저장 (인쇄)</button></div>
+  <div class="pills noprint" style="margin-bottom:14px">${[['report', '📄 탐구 보고서'], ['star', `⭐ 대표작 ${S.files.filter(f => f.starred).length || ''}`], ['time', '🕒 학년 타임라인'], ['std', '🎯 성취기준']].map(([v, l]) => `<button class="pill${(S.pfView || 'report') === v ? ' on' : ''}" data-act="pfView" data-v="${v}" aria-pressed="${(S.pfView || 'report') === v}">${l}</button>`).join('')}</div>
+  ${{ star: pfStars, time: pfTimeline, std: pfStandards }[S.pfView] ? { star: pfStars, time: pfTimeline, std: pfStandards }[S.pfView]() : `<div class="pgrid">${cards || '<div class="card"><div class="empty">아직 공개된 탐구 보고서가 없어요.</div></div>'}</div>`}`;
 }
 
 
@@ -1420,7 +1458,7 @@ function teacherList() {
   const rows = S.files.filter(f => (S.user.role !== 'teacher' || f.subject === S.user.subject) && matchStudent(f.owner) && (!ft || f.type === ft)).sort(cmp);
   const f = byId(S.sel);
   const detail = f ? `<div class="card" style="margin-top:16px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b style="font-size:17px">${esc(userName(f.owner))} · ${esc(f.name)}</b><span style="display:flex;gap:8px;align-items:center">${scoreChip(f)}<button class="btn sm" data-act="closeSel">닫기</button></span></div>
-    <div class="row"><div class="main"><div class="viewer"><img data-file="${f.id}" alt="${esc(f.name)}"></div></div><div class="side">${scoreBox(f)}${f.type === 'worksheet' ? `<p class="muted">차시 프린트는 문항별로 확대해서 볼 수 있어요.</p><button class="btn primary" data-act="goSheet" data-id="${f.id}">문항별 풀이 보기</button>` : f.status === 'published' ? reportHTML(f.report, { weather: true }) : '<div class="empty">아직 공개된 보고서가 없어요.</div>'}</div></div></div>` : '';
+    <div class="row"><div class="main"><div class="viewer"><img data-file="${f.id}" alt="${esc(f.name)}"></div></div><div class="side">${scoreBox(f)}${noteBox(f)}${f.type === 'worksheet' ? `<p class="muted">차시 프린트는 문항별로 확대해서 볼 수 있어요.</p><button class="btn primary" data-act="goSheet" data-id="${f.id}">문항별 풀이 보기</button>` : f.status === 'published' ? reportHTML(f.report, { weather: true }) : '<div class="empty">아직 공개된 보고서가 없어요.</div>'}</div></div></div>` : '';
   return `<div class="card"><div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between"><div style="display:flex;flex-wrap:wrap;gap:12px">
    <div class="field">내 교과<span class="chip d2" style="font-size:14px;padding:8px 14px">${esc(S.user.subject)} 사진만</span></div>
    <label class="field">종류<select data-change="filt" data-k="tType"><option value="">전체</option>${opts(Object.entries(TYPES), ft)}</select></label>
@@ -1541,12 +1579,12 @@ function masterFeedback() {
 function lessonsPage() {
   const e = S.editLesson;
   const form = e ? `<form class="card" data-submit="saveLesson"><b>${e.id ? '차시 고치기' : '새 차시'}</b><div class="grid2"><label class="field">교과<select name="subject">${opts(CONFIG.SUBJECTS.map(s => [s, s]), e.subject)}</select></label><label class="field">차시 번호<input name="no" type="number" value="${esc(e.no)}" required></label></div>
-   <label class="field">단원<input name="unit" value="${esc(e.unit)}"></label><label class="field">제목<input name="title" value="${esc(e.title)}" required></label>
+   <label class="field">단원<input name="unit" value="${esc(e.unit)}"></label><label class="field">성취기준 (여러 개면 쉼표로. 예: [9수04-05], [9수04-06])<input name="standards" value="${esc(e.standards || '')}" placeholder="[9수04-05]"></label><label class="field">제목<input name="title" value="${esc(e.title)}" required></label>
    <label class="field">문항 (한 줄에 한 문항, "문제 | 정답" 형식. 정답은 비워도 돼요)<textarea name="problems" rows="10">${esc((e.problems || []).map(p => p.q + (p.answer ? ' | ' + p.answer : '')).join('\n'))}</textarea></label>
    <div class="actions"><button class="btn primary">저장</button><button type="button" class="btn" data-act="lessonCancel">취소</button></div></form>` : '';
   return `<div class="row"><div class="main"><div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">차시 프린트 목록</b><button class="btn primary" data-act="lessonNew">새 차시 등록</button></div>
    <div class="scroll"><table class="t"><thead><tr><th>교과</th><th>차시</th><th>제목</th><th>문항 수</th><th>정답 등록</th><th></th></tr></thead><tbody>
-   ${S.lessons.map(l => `<tr><td>${esc(l.subject)}</td><td>${l.no}</td><td>${esc(l.title)}</td><td>${l.problems.length}</td><td>${l.problems.filter(p => p.answer).length}/${l.problems.length}</td><td><div class="actions"><button class="btn sm" data-act="lessonEdit" data-id="${l.id}">고치기</button><button class="btn sm danger" data-act="lessonDel" data-id="${l.id}">삭제</button></div></td></tr>`).join('')}
+   ${S.lessons.map(l => `<tr><td>${esc(l.subject)}</td><td>${l.no}</td><td>${esc(l.title)}${stdList(l).length ? `<div class="muted" style="font-size:12px">🎯 ${esc(stdList(l).join(', '))}</div>` : ''}</td><td>${l.problems.length}</td><td>${l.problems.filter(p => p.answer).length}/${l.problems.length}</td><td><div class="actions"><button class="btn sm" data-act="lessonEdit" data-id="${l.id}">고치기</button><button class="btn sm danger" data-act="lessonDel" data-id="${l.id}">삭제</button></div></td></tr>`).join('')}
    </tbody></table></div></div>
    ${CONFIG.MODE === 'test' ? '<div class="card" style="margin-top:16px"><b>테스트 데이터</b><p class="muted" style="margin:0">이 브라우저에 저장된 사진과 결과물을 모두 지우고 처음 상태로 돌립니다.</p><div><button class="btn danger" data-act="resetAll">테스트 데이터 모두 지우기</button></div></div>' : ''}</div>
    <aside class="side">${form || '<div class="card"><p class="muted" style="margin:0">차시를 등록하면 학생이 그 차시를 골라 풀이를 올리고, 마스터는 문항별로 풀이와 피드백을 만들 수 있어요. 정답을 넣어 두면 AI 피드백이 더 정확해집니다.</p></div>'}</aside></div>`;
@@ -1606,18 +1644,18 @@ async function doUpload(list, opt = {}) {
   if (!imgs.length) { if (!bad.length && !big.length && !empty.length) toast('올릴 파일을 골라 주세요.'); return; }
   if (doUpload.busy) return toast('지금 올리는 중이에요. 끝나면 다시 올려 주세요.'); doUpload.busy = true;
   const box = document.createElement('div'); box.className = 'progress'; box.setAttribute('role', 'status'); document.body.appendChild(box);
-  let last, ok = 0, why = ''; const fail = [];
+  let last, ok = 0, why = ''; const fail = [], refl = opt.board ? '' : (S.filt.upRefl || '').trim().slice(0, 200);
   // 사진을 한 번에 2장 이상 올리면 한 묶음(하나의 항목)으로 저장. 문서 파일은 따로따로
   const nPhoto = imgs.filter(f => !uploadExt(f)).length, bundle = nPhoto > 1 ? uuid4() : null;
   window.onbeforeunload = () => '사진을 올리는 중이에요.';
   try {
     for (const [i, file] of imgs.reverse().entries()) {
       box.textContent = `📤 올리는 중… ${i + 1} / ${imgs.length}개 (창을 닫지 마세요)`;
-      try { const ext = uploadExt(file), small = ext ? file : await shrinkImage(file); last = await Store.addFile(S.user, { name: file.name, subject: subj, type, lessonId, ...(ext ? { ext } : bundle ? { bundle } : {}) }, small); ok++; }
+      try { const ext = uploadExt(file), small = ext ? file : await shrinkImage(file); last = await Store.addFile(S.user, { name: file.name, subject: subj, type, lessonId, ...(refl ? { reflection: refl } : {}), ...(ext ? { ext } : bundle ? { bundle } : {}) }, small); ok++; }
       catch (e) { console.error(e); fail.push(file.name); if (e && /HEIC|형식|빈 파일/.test(e.message)) why = e.message; }
     }
   } finally { box.remove(); window.onbeforeunload = null; doUpload.busy = false; }
-  LS.set('photo-site.lastSubject', subj);
+  LS.set('photo-site.lastSubject', subj); if (ok && refl) S.filt.upRefl = '';
   if (last && !opt.board) { S.sel = last.id; S.sub = 'photo'; S.fgOpen = { ...(S.fgOpen || {}), [type]: true }; }
   await reload();
   if (ok || fail.length) toast(fail.length ? (why ? `${ok ? ok + '개는 올렸고, ' : ''}${fail.slice(0, 3).join(', ')}은(는) 못 올렸어요. ${why}` : `${ok}개는 올렸고, ${fail.length}개(${fail.slice(0, 3).join(', ')})는 못 올렸어요. 다시 올려 주세요.`) : `✅ ${subj} ${TYPES[type]}(으)로 ${ok}개를 올렸어요.${bundle ? ` 사진 ${nPhoto}장은 한 묶음으로 보여요.` : ''}`);
@@ -2069,7 +2107,7 @@ const SUBMIT = {
   saveEdit: async form => { const d = Object.fromEntries(new FormData(form)); const p = { subject: d.subject, type: d.type, lessonId: d.lessonId || null }; if (form.dataset.bundle) { for (const x of S.files.filter(x => x.bundle === form.dataset.bundle)) await Store.updateFile(x.id, p); } else await Store.updateFile(form.dataset.id, { name: (d.name || '').trim() || '사진', ...p }); S.editing = null; if (S.user.role === 'student' && d.subject) { S.filt.upSubject = d.subject; S.sel = form.dataset.id; } await reload(); toast('고쳤어요.'); },
   savePf: async form => { const d = Object.fromEntries(new FormData(form)); await Store.updateFile(form.dataset.id, { studentEdit: d }); S.pfEdit = null; await reload(); toast('포트폴리오에 고친 내용을 저장했어요.'); },
   saveReport: async form => { const f = byId(form.dataset.id); await Store.updateFile(f.id, { report: readReportForm(form, f.report) }); await reload(); toast('저장했어요.'); },
-  saveLesson: async form => { const d = Object.fromEntries(new FormData(form)); if (!(+d.no > 0) || !d.title.trim()) return toast('차시 번호(1 이상)와 제목을 넣어 주세요.'); const problems = d.problems.split('\n').map(s => s.trim()).filter(Boolean).map(s => { const [q, ...a] = s.split('|'); return { q: q.trim(), answer: a.join('|').trim() }; }); await Store.saveLesson({ ...S.editLesson, subject: d.subject, no: +d.no, unit: d.unit, title: d.title, problems }); S.editLesson = null; await reload(); toast('차시를 저장했어요.'); },
+  saveLesson: async form => { const d = Object.fromEntries(new FormData(form)); if (!(+d.no > 0) || !d.title.trim()) return toast('차시 번호(1 이상)와 제목을 넣어 주세요.'); const problems = d.problems.split('\n').map(s => s.trim()).filter(Boolean).map(s => { const [q, ...a] = s.split('|'); return { q: q.trim(), answer: a.join('|').trim() }; }); await Store.saveLesson({ ...S.editLesson, subject: d.subject, no: +d.no, unit: d.unit, title: d.title, problems, standards: (d.standards || '').trim() }); S.editLesson = null; await reload(); toast('차시를 저장했어요.'); },
 };
 const CHANGE = {
   libPick: el => { const f = el.closest('form'); S.filt.lTitle = f.title.value; S.filt.lDesc = f.desc.value; const fs = [...el.files]; el.value = ''; const big = fs.filter(x => x.size > 20 * 1024 * 1024); S.libFiles = fs.filter(x => x.size <= 20 * 1024 * 1024); if (big.length) toast(`20MB가 넘는 파일 ${big.length}개는 뺐어요.`); render(); },
@@ -2282,7 +2320,7 @@ function abReflectTab(c) {
   const rated = rs.filter(r => r.rating), avg = rated.reduce((a, r) => a + r.rating, 0) / (rated.length || 1);
   const nm = uid => ro.find(e => e.student === uid) || {};
   const stars = v => `<span class="ab-sv" aria-label="${v || 0}점">${'★'.repeat(v || 0)}<i>${'★'.repeat(5 - (v || 0))}</i></span>`;
-  return `<div class="ab-stats" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))"><div class="ab-stat"><span class="ic" style="background:#EAF3FF">📝</span><div><b>${rs.length}<small style="font-size:14px;color:var(--mute)"> / ${ro.length}명</small></b><span>제출</span></div></div>${rated.length ? `<div class="ab-stat"><span class="ic" style="background:#FFF4D6">⭐</span><div><b>${avg.toFixed(1)}</b><span>평균 만족도</span></div></div>` : ''}</div>
+  return `${abDist(rated)}<div class="ab-stats" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))"><div class="ab-stat"><span class="ic" style="background:#EAF3FF">📝</span><div><b>${rs.length}<small style="font-size:14px;color:var(--mute)"> / ${ro.length}명</small></b><span>제출</span></div></div>${rated.length ? `<div class="ab-stat"><span class="ic" style="background:#FFF4D6">⭐</span><div><b>${avg.toFixed(1)}</b><span>평균 만족도</span></div></div>` : ''}</div>
    ${rs.map(r => { const who = nm(r.student), name = who.name || r.name || '';
      return head && ed === r.student ? `<form class="ab-sub" style="background:#F5F9FF" data-submit="abRefEdit" data-id="${c.id}" data-u="${esc(r.student)}"><b>✏️ ${esc(hakbun(who))} ${esc(name)} 소감문 고치기</b>
       <label class="field">소감문<textarea name="text" rows="5" required>${esc(r.text)}</textarea></label>
@@ -2390,6 +2428,199 @@ Object.assign(SUBMIT, {
 Object.assign(CHANGE, {
   abStar: el => { el.closest('.pills').querySelectorAll('.pill').forEach(p => p.classList.toggle('on', p.contains(el))); },
   setPerm: async el => { const u = S.users.find(x => x.id === el.dataset.u); const set = new Set(permsOf(u)); el.checked ? set.add(el.dataset.p) : set.delete(el.dataset.p); try { await Store.setPerms(u, [...set]); u.perms = [...set]; toast(`${u.name}${/선생님$/.test(u.name) ? '' : ' 선생님'}의 권한을 저장했어요.`); render(); } catch (e) { el.checked = !el.checked; toast(e.message); } },
+});
+
+
+/* ===== 2026-12-17 조사 기능: 피드백 버튼·음성, 한 줄 성찰·대표작, 새 소식, 문항 모아 보기·통계, 성취기준, 타임라인, 친구 갤러리 ===== */
+// 학생은 목록에 친구 갤러리 작품도 섞여 오므로 내 것(S.files)과 친구 것(S.gallery)을 나눔
+function splitFiles(files) {
+  if (S.user && S.user.role === 'student') { S.files = files.filter(f => f.owner === S.user.id); S.gallery = files.filter(f => f.owner !== S.user.id && f.shared); }
+  else { S.files = files; S.gallery = []; }
+}
+async function loadExtras() {
+  try { S.galOn = !!(await Store.getSetting('gallery'))?.on; } catch { S.galOn = false; }
+  if (S.galOn) { try { S.likes = await Store.likeList(); } catch { S.likes = []; } } else S.likes = [];
+}
+const anyFile = id => byId(id) || (S.gallery || []).find(f => f.id === id);
+
+// --- 선생님 피드백 버튼(루브릭) ---
+const NOTE_DEF = ['잘했어요! 👍', '풀이 과정을 한 줄씩 더 자세히 써 보자.', '계산 실수가 있어요. 다시 확인해 보자.', '개념을 다시 정리해 보자.', '그림과 설명이 정확해요.', '왜 그런지 이유도 함께 써 보자.'];
+const presetKey = () => 'photo-site.presets.' + S.user.id;
+function presets() { try { const v = JSON.parse(LS.get(presetKey())); return Array.isArray(v) ? v : NOTE_DEF; } catch { return NOTE_DEF; } }
+function noteBox(f) {
+  const ps = presets();
+  return `<form class="scorebox notebox" data-submit="saveNote" data-id="${f.id}"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>피드백</b>${f.note ? `<span class="muted" style="font-size:12px">${esc(f.noteBy || '')}${f.noteAt ? ' · ' + fmtDate(f.noteAt) : ''} 저장</span>` : '<span class="muted" style="font-size:12px">학생에게 보여요</span>'}</div>
+   <div class="nchips">${ps.map((p, i) => `<span class="nchip"><button type="button" data-act="noteChip" data-i="${i}" title="눌러서 아래 칸에 넣기">${esc(p)}</button><button type="button" class="x" data-act="presetDel" data-i="${i}" aria-label="이 버튼 지우기">×</button></span>`).join('')}</div>
+   <textarea name="note" rows="3" maxlength="500" placeholder="위 버튼을 누르거나 직접 써요">${esc(f.note || '')}</textarea>
+   <div class="actions"><button class="btn primary sm">피드백 저장</button><button type="button" class="btn sm" data-act="presetAdd">✚ 지금 글을 버튼으로</button>${f.note ? '<button type="button" class="btn sm" data-act="noteClear">지우기</button>' : ''}</div>
+   <div class="voicebox">${voiceUI(f, true)}</div>
+   ${S.galOn ? `<label class="chk" style="margin-top:8px"><input type="checkbox" data-change="setShared" data-id="${f.id}" ${f.shared ? 'checked' : ''}> 🌟 친구 작품 갤러리에 보이기</label>` : ''}</form>`;
+}
+function voiceUI(f, staff) {
+  if (S.rec && S.rec.id === f.id) return `<span class="rec">⏺ 녹음 중 <b id="recT">0</b>초 / 60초</span> <button type="button" class="btn sm danger" data-act="recStop">멈추고 저장</button>`;
+  const play = f.hasVoice ? `<button type="button" class="btn sm" data-act="voicePlay" data-id="${f.id}">▶ ${staff ? '음성 듣기' : '선생님 음성 듣기'}</button>` : '';
+  if (!staff) return play;
+  return `<button type="button" class="btn sm" data-act="recStart" data-id="${f.id}">🎙️ 음성 피드백 ${f.hasVoice ? '다시 ' : ''}녹음 (1분까지)</button>${play}${f.hasVoice ? `<button type="button" class="btn sm" data-act="voiceDel" data-id="${f.id}">음성 지우기</button>` : ''}`;
+}
+
+// --- 학생: 한 줄 성찰, 대표작, 선생님 피드백 보기 ---
+function stuExtras(f, bun) {
+  const g = bun && bun.length > 1 ? bun : [f], ed = S.reflEdit === f.id, star = g.some(x => x.starred), refl = g.find(x => x.reflection)?.reflection || '';
+  const notes = g.filter(x => x.note || x.hasVoice);
+  return `<div class="card stux"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>✍️ 나의 한 줄 성찰</b><button class="btn sm${star ? ' primary' : ''}" data-act="star" data-id="${f.id}" aria-pressed="${star}">${star ? '⭐ 대표작' : '☆ 대표작으로 고르기'}</button></div>
+   ${ed ? `<form data-submit="saveRefl" data-id="${f.id}" style="display:flex;gap:6px"><input name="reflection" maxlength="200" value="${esc(refl)}" placeholder="오늘 알게 된 점이나 어려웠던 점" style="flex:1;min-width:0"><button class="btn primary sm">저장</button><button type="button" class="btn sm" data-act="reflCancel">취소</button></form>`
+     : `<p style="margin:0">${refl ? esc(refl) : '<span class="muted">아직 안 썼어요.</span>'} <button type="button" class="linkbtn" style="color:var(--blue)" data-act="reflEdit" data-id="${f.id}">${refl ? '고치기' : '쓰기'}</button></p>`}
+   ${notes.map(x => `<div class="tnote"><b>💬 선생님 피드백${g.length > 1 ? ` <span class="muted" style="font-weight:500">(${esc(x.name)})</span>` : ''}</b>${x.note ? `<p style="margin:4px 0;white-space:pre-wrap">${esc(x.note)}</p>` : ''}<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${voiceUI(x, false)}<span class="muted" style="font-size:12px">${esc(x.noteBy || '')} ${x.noteAt ? fmtDate(x.noteAt) : ''}</span></div></div>`).join('')}</div>`;
+}
+
+// --- 홈: 새 소식 ---
+function newsItems() {
+  const u = S.user, me = u.id, seen = +LS.get('photo-site.seen.' + me) || 0, items = [];
+  let seenPub; try { seenPub = new Set(JSON.parse(LS.get('photo-site.seenPub.' + me)) || []); } catch { seenPub = new Set(); }
+  if (u.role === 'student') {
+    S.files.filter(f => f.status === 'published' && !seenPub.has(f.id)).slice(0, 5).forEach(f => items.push(['✅', `결과물이 공개됐어요: ${f.name}`, f.type === 'worksheet' ? 'sheet' : 'files', f.id]));
+    S.files.filter(f => f.noteAt && f.noteAt > seen).slice(0, 5).forEach(f => items.push(['💬', `선생님 피드백이 왔어요: ${f.name}`, 'files', f.id]));
+    const st = S.ab; if (st && !st.err) {
+      const t = today(), soon = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10), mine = new Map(st.enroll.filter(e => e.student === meKey()).map(e => [e.course, e]));
+      st.courses.filter(c => c.status === 'open' && !mine.has(c.id) && c.applyTo >= t && c.applyTo <= soon && (!c.grades?.length || c.grades.includes(+u.grade))).forEach(c => items.push(['⏰', `방과후 '${c.title}' 신청이 ${c.applyTo === t ? '오늘' : md(c.applyTo)} 마감돼요`, 'after', '']));
+      let waited; try { waited = new Set(JSON.parse(LS.get('photo-site.abWait.' + me)) || []); } catch { waited = new Set(); }
+      mine.forEach((e, cid) => { if (e.status === 'wait') waited.add(cid); else if (e.status === 'applied' && waited.has(cid)) { const c = st.courses.find(x => x.id === cid); items.push(['🎉', `대기하던 방과후 '${c?.title || ''}' 명단에 들어갔어요`, 'after', '']); } });
+      LS.set('photo-site.abWait.' + me, JSON.stringify([...waited].filter(cid => mine.get(cid)?.status === 'wait' || items.some(i => i[1].includes(st.courses.find(x => x.id === cid)?.title || '\u0000')))));
+    }
+  } else if (u.role === 'teacher') {
+    const fresh = S.files.filter(f => f.createdAt > seen && (!u.subject || f.subject === u.subject));
+    if (fresh.length) items.push(['📷', `새로 올라온 ${u.subject || ''} 자료 ${fresh.length}개`, 'list', '']);
+    const nofb = S.files.filter(f => f.subject === u.subject && !f.note && !f.score && Date.now() - f.createdAt < 14 * 864e5).length;
+    if (nofb) items.push(['📝', `최근 2주 동안 피드백·점수를 아직 안 준 자료 ${nofb}개`, 'list', '']);
+  } else if (u.role === 'master') {
+    const fresh = S.files.filter(f => f.createdAt > seen); if (fresh.length) items.push(['📷', `새로 올라온 자료 ${fresh.length}개`, 'board', '']);
+  }
+  return items;
+}
+function newsHTML() {
+  if (S.user.role === 'student' && !S.ab && !newsHTML.busy && HOME_CARDS.some(c => c.tab === 'after' && c.roles.includes('student'))) { newsHTML.busy = true; Store.abLoad(S.user).then(a => { S.ab = a; if (S.tab === 'home') render(); }).catch(() => { }); }
+  const items = newsItems(); if (!items.length) return '';
+  return `<div class="card news"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">🔔 새 소식 <span class="muted" style="font-weight:500">${items.length}</span></b><button class="linkbtn" style="color:var(--blue)" data-act="newsClear">모두 읽음</button></div>
+   <div class="newslist">${items.map(([ic, t, tab, id]) => `<button class="newsitem" data-act="newsGo" data-v="${tab}" data-id="${esc(id)}"><span aria-hidden="true">${ic}</span><span>${esc(t)}</span><span aria-hidden="true" class="muted">›</span></button>`).join('')}</div></div>`;
+}
+
+// --- 프린트: 문항 표시, 같은 문항 모아 보기, 문항별 통계 ---
+const QTAGS = [['good', '잘함', 'qg'], ['calc', '계산 실수', 'qc'], ['concept', '개념 다시', 'qx'], ['blank', '안 풀었음', 'qb']];
+const qtagLabel = t => (QTAGS.find(x => x[0] === t) || [, ''])[1];
+function qmarkChips(f, q) {
+  const cur = f.qMarks?.[q];
+  return `<div class="qtags" role="group" aria-label="${q + 1}번 문항 표시">${QTAGS.map(([k, l, c]) => `<button type="button" class="qtag ${c}${cur === k ? ' on' : ''}" data-act="qMark" data-id="${f.id}" data-q="${q}" data-v="${k}" aria-pressed="${cur === k}">${l}</button>`).join('')}</div>`;
+}
+const stdList = l => String(l?.standards || '').split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+const stdChips = l => { const a = stdList(l); return a.length ? `<div style="display:flex;flex-wrap:wrap;gap:4px">${a.map(s => `<span class="chip std">🎯 ${esc(s)}</span>`).join('')}</div>` : ''; };
+function sheetLessonPick(ws) {
+  const ls = S.lessons.filter(l => ws.some(f => f.lessonId === l.id));
+  if (!ls.some(l => l.id === S.filt.qLesson)) S.filt.qLesson = ls[0]?.id || '';
+  return [ls, S.lessons.find(l => l.id === S.filt.qLesson)];
+}
+function sheetByQ(ws) {
+  const [ls, l] = sheetLessonPick(ws); if (!l) return '<div class="card"><div class="empty">차시가 지정된 프린트가 없어요.</div></div>';
+  const n = l.problems.length || 1; if ((S.qq || 0) >= n) S.qq = 0; const q = S.qq || 0, fs = ws.filter(f => f.lessonId === l.id);
+  return `<div class="card noprint" style="margin-bottom:16px"><label class="field">차시<select data-change="filt" data-k="qLesson">${opts(ls.map(x => [x.id, `${x.subject} ${x.no}차시 ${x.title}`]), l.id)}</select></label>${stdChips(l)}
+   <div class="nums" role="tablist" aria-label="문항">${Array.from({ length: n }, (_, i) => `<button class="num${i === q ? ' on' : ''}" data-act="qq" data-v="${i}">${i + 1}</button>`).join('')}</div>
+   ${l.problems[q] ? `<p style="margin:0;line-height:1.7"><b>${q + 1}번</b> ${esc(l.problems[q].q)}</p>` : ''}<span class="muted">학생 ${fs.length}명의 ${q + 1}번 풀이를 한 번에 봐요. 아래 버튼으로 표시하면 학생도 볼 수 있어요.</span></div>
+   <div class="qgrid">${fs.map(f => `<div class="card qcard"><b>${esc(userName(f.owner))}</b><canvas data-crop="${f.id}" data-region='${JSON.stringify(f.regions?.[q] || defaultRegion(q, n))}'></canvas>${qmarkChips(f, q)}<button class="linkbtn" style="color:var(--blue)" data-act="goSheet" data-id="${f.id}">전체 보기 ›</button></div>`).join('')}</div>`;
+}
+function sheetStats(ws) {
+  const [ls, l] = sheetLessonPick(ws); if (!l) return '<div class="card"><div class="empty">차시가 지정된 프린트가 없어요.</div></div>';
+  const fs = ws.filter(f => f.lessonId === l.id), n = l.problems.length || 1;
+  const rows = Array.from({ length: n }, (_, q) => { const c = {}; fs.forEach(f => { const t = f.qMarks?.[q]; if (t) c[t] = (c[t] || 0) + 1; }); const marked = Object.values(c).reduce((a, b) => a + b, 0), good = c.good || 0;
+    return `<tr><td><b>${q + 1}번</b><div class="muted" style="font-size:12px;max-width:260px">${esc((l.problems[q]?.q || '').slice(0, 40))}</div></td>${QTAGS.map(([k]) => `<td>${c[k] || 0}</td>`).join('')}<td>${fs.length - marked}</td><td style="min-width:120px"><div class="qbar" title="잘함 ${marked ? Math.round(good / marked * 100) : 0}%"><i style="width:${marked ? good / marked * 100 : 0}%"></i></div><span class="muted" style="font-size:12px">${marked ? Math.round(good / marked * 100) + '%' : '-'}</span></td></tr>`; }).join('');
+  return `<div class="card"><label class="field" style="max-width:420px">차시<select data-change="filt" data-k="qLesson">${opts(ls.map(x => [x.id, `${x.subject} ${x.no}차시 ${x.title}`]), l.id)}</select></label>${stdChips(l)}
+   <div class="muted">프린트 ${fs.length}장 · '문항 모아 보기'에서 표시한 결과를 세어요.</div>
+   <div class="scroll"><table class="t"><thead><tr><th>문항</th>${QTAGS.map(([, x]) => `<th>${x}</th>`).join('')}<th>표시 안 함</th><th>잘함 비율</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
+
+// --- 포트폴리오: 대표작, 학년 타임라인, 성취기준 ---
+const schoolYear = t => { const d = new Date(t); return d.getMonth() >= 2 ? d.getFullYear() : d.getFullYear() - 1; };
+const thumbCard = f => `<div class="bcard pthumb"><img data-file="${f.id}" alt="${esc(f.name)}" loading="lazy"><span class="bcap"><b>${f.starred ? '⭐ ' : ''}${esc(f.name)}</b><span class="muted">${esc(f.subject)} · ${esc(TYPES[f.type])} · ${fmtDate(f.createdAt)}</span>${f.reflection ? `<span class="refl">✍️ ${esc(f.reflection)}</span>` : ''}</span></div>`;
+function pfStars() {
+  const st = S.files.filter(f => f.starred);
+  return st.length ? `<div class="bgrid">${st.map(thumbCard).join('')}</div>` : '<div class="card"><div class="empty">아직 대표작이 없어요. \'올리기·내 파일\'에서 잘한 작품을 골라 ☆ 대표작으로 고르기를 눌러 보세요.</div></div>';
+}
+function pfTimeline() {
+  if (!S.files.length) return '<div class="card"><div class="empty">아직 올린 자료가 없어요.</div></div>';
+  const by = {}; S.files.slice().sort((a, b) => a.createdAt - b.createdAt).forEach(f => (by[schoolYear(f.createdAt)] = by[schoolYear(f.createdAt)] || []).push(f));
+  const ys = Object.keys(by).sort();
+  return ys.map((y, i) => `<div class="tl"><div class="tlhead"><b>${y}학년도</b>${S.user.grade && i === ys.length - 1 ? `<span class="chip">${S.user.grade}학년</span>` : ''}<span class="muted">${by[y].length}개 · ${Object.entries(TYPES).map(([k, l]) => { const c = by[y].filter(f => f.type === k).length; return c ? `${l} ${c}` : ''; }).filter(Boolean).join(' · ')}</span></div>
+   ${Object.entries(TYPES).map(([k, l]) => { const a = by[y].filter(f => f.type === k); return a.length ? `<div class="muted" style="font-weight:700;margin:6px 0">${l}</div><div class="bgrid">${a.map(thumbCard).join('')}</div>` : ''; }).join('')}</div>`).join('');
+}
+function pfStandards() {
+  const ws = S.files.filter(f => f.type === 'worksheet' && f.lessonId), map = {};
+  ws.forEach(f => { const l = lessonOf(f); stdList(l).forEach(s => { (map[s] = map[s] || { ls: new Set(), fs: [] }).ls.add(l); map[s].fs.push(f); }); });
+  const ks = Object.keys(map).sort();
+  if (!ks.length) return '<div class="card"><div class="empty">성취기준이 달린 차시 프린트가 아직 없어요. 마스터가 \'차시 관리\'에서 성취기준을 넣으면 여기에 모여요.</div></div>';
+  return `<div class="card"><div class="scroll"><table class="t"><thead><tr><th>성취기준</th><th>차시</th><th>올린 프린트</th><th>선생님 표시</th></tr></thead><tbody>${ks.map(k => { const m = map[k], c = {}; m.fs.forEach(f => Object.values(f.qMarks || {}).forEach(t => c[t] = (c[t] || 0) + 1));
+    return `<tr><td><b>${esc(k)}</b></td><td>${[...m.ls].map(l => `${l.no}차시 ${esc(l.title)}`).join('<br>')}</td><td>${m.fs.length}장</td><td>${QTAGS.filter(([t]) => c[t]).map(([t, l, cl]) => `<span class="qtag ${cl} on" style="cursor:default">${l} ${c[t]}</span>`).join(' ') || '<span class="muted">-</span>'}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+}
+
+// --- 친구 작품 갤러리 + 좋아요 ---
+function likeInfo(id) { const ls = (S.likes || []).filter(x => x.file === id); return [ls.length, ls.some(x => x.user === meKey())]; }
+function galleryHTML(subj) {
+  if (S.user.role === 'master') return `<div class="card" style="margin-top:12px"><label class="chk"><input type="checkbox" data-change="galToggle" ${S.galOn ? 'checked' : ''}> 🌟 친구 작품 갤러리 켜기</label><div class="muted" style="font-size:13px">켜면 선생님이 '친구 작품 갤러리에 보이기'로 고른 작품만 같은 학교 학생에게 보여요. 가정통신문으로 동의를 받은 뒤 켜 주세요.</div></div>`;
+  if (S.user.role !== 'student' || !S.galOn) return '';
+  const g = (S.gallery || []).filter(f => !subj || f.subject === subj).sort((a, b) => b.createdAt - a.createdAt);
+  return `<div class="card" style="margin-top:16px"><b style="font-size:18px">🌟 친구 작품 갤러리</b><div class="muted">선생님이 고른 친구들의 작품이에요. 마음에 들면 ❤를 눌러 주세요.</div></div>
+   ${g.length ? `<div class="bgrid">${g.map(f => { const [n, mine] = likeInfo(f.id); return `<div class="bcard gcard"><img data-file="${f.id}" alt="${esc(f.name)}" loading="lazy"><span class="bcap"><b>${esc(f.ownerName || '친구')}</b><span class="muted">${esc(f.subject)} · ${esc(TYPES[f.type])}</span>${f.reflection ? `<span class="refl">✍️ ${esc(f.reflection)}</span>` : ''}<button class="like${mine ? ' on' : ''}" data-act="like" data-id="${f.id}" aria-pressed="${mine}">${mine ? '❤' : '🤍'} ${n}</button></span></div>`; }).join('')}</div>` : '<div class="card"><div class="empty">아직 갤러리에 올라온 작품이 없어요.</div></div>'}`;
+}
+
+// --- 방과후 만족도 분포 ---
+function abDist(rated) {
+  if (!rated.length) return '';
+  const c = [5, 4, 3, 2, 1].map(k => [k, rated.filter(r => r.rating === k).length]), mx = Math.max(...c.map(x => x[1]));
+  return `<div class="card abdist"><b>만족도 분포</b>${c.map(([k, n]) => `<div class="abdrow"><span>${'★'.repeat(k)}</span><div class="qbar"><i style="width:${mx ? n / mx * 100 : 0}%"></i></div><span>${n}명</span></div>`).join('')}</div>`;
+}
+
+// --- 녹음 ---
+async function recStart(id) {
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') return toast('이 브라우저에서는 녹음을 할 수 없어요.');
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return toast('마이크를 쓸 수 없어요. 브라우저에서 마이크 권한을 허용해 주세요.'); }
+  const type = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
+  const mr = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 24000 }), chunks = [];
+  mr.ondataavailable = e => e.data.size && chunks.push(e.data);
+  mr.onstop = async () => { stream.getTracks().forEach(t => t.stop()); clearInterval(S.rec?.timer); S.rec = null;
+    const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' }); if (!blob.size) { render(); return toast('녹음된 소리가 없어요.'); }
+    const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
+    try { await Store.setVoice(id, url, S.user.name); await reload(); toast('음성 피드백을 저장했어요.'); } catch (e) { render(); toast(e.message); } };
+  S.rec = { id, mr, t0: Date.now(), timer: setInterval(() => { const s = Math.floor((Date.now() - S.rec.t0) / 1000), el = $('#recT'); if (el) el.textContent = s; if (s >= 60) mr.stop(); }, 500) };
+  mr.start(); render();
+}
+
+Object.assign(ACT, {
+  noteChip: el => { const ta = el.closest('form').querySelector('textarea[name=note]'), p = presets()[+el.dataset.i]; if (!ta || !p) return; ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + p; ta.focus(); },
+  presetAdd: el => { const v = el.closest('form').querySelector('textarea[name=note]').value.trim(); if (!v) return toast('먼저 아래 칸에 글을 써 주세요.'); const ps = presets(); if (ps.includes(v)) return toast('이미 있는 버튼이에요.'); LS.set(presetKey(), JSON.stringify([...ps, v.slice(0, 120)])); render(); toast('피드백 버튼을 만들었어요.'); },
+  presetDel: el => { if (!armed(el, '?')) return; const ps = presets().filter((_, i) => i !== +el.dataset.i); LS.set(presetKey(), JSON.stringify(ps)); render(); },
+  noteClear: async el => { if (!armed(el, '한 번 더 누르면 지움')) return; const id = el.closest('form').dataset.id; try { await Store.setNote(id, null, S.user.name); await reload(); toast('피드백을 지웠어요.'); } catch (e) { toast(e.message); } },
+  recStart: el => recStart(el.dataset.id),
+  recStop: () => { if (S.rec?.mr?.state === 'recording') S.rec.mr.stop(); },
+  voicePlay: async el => { try { const d = await Store.getVoice(el.dataset.id); if (!d) return toast('음성을 찾지 못했어요.'); new Audio(d).play(); } catch (e) { toast('음성을 재생하지 못했어요.'); } },
+  voiceDel: async el => { if (!armed(el, '한 번 더 누르면 지움')) return; try { await Store.setVoice(el.dataset.id, null); await reload(); toast('음성 피드백을 지웠어요.'); } catch (e) { toast(e.message); } },
+  star: async el => { const f = byId(el.dataset.id); if (!f) return; const g = f.bundle ? S.files.filter(x => x.bundle === f.bundle) : [f], on = !g.some(x => x.starred);
+    try { for (const x of g) await Store.updateFile(x.id, { starred: on }); await reload(); toast(on ? '⭐ 대표작으로 골랐어요. 포트폴리오 맨 위에 모여요.' : '대표작에서 뺐어요.'); } catch (e) { toast(e.message); } },
+  reflEdit: el => { S.reflEdit = el.dataset.id; render(); $('form[data-submit=saveRefl] input')?.focus(); },
+  reflCancel: () => { S.reflEdit = null; render(); },
+  newsGo: el => { const id = el.dataset.id; if (id) { S.sel = id; S.sub = byId(id)?.status === 'published' ? 'result' : 'photo'; const f = byId(id); if (f) S.filt.upSubject = f.subject; } S.tab = el.dataset.v; render(); },
+  newsClear: () => { const me = S.user.id; LS.set('photo-site.seen.' + me, String(Date.now())); LS.set('photo-site.seenPub.' + me, JSON.stringify(S.files.filter(f => f.status === 'published').map(f => f.id))); render(); },
+  shMode: el => { S.shMode = el.dataset.v; render(); },
+  qq: el => { S.qq = +el.dataset.v; render(); },
+  qMark: async el => { const f = anyFile(el.dataset.id), q = +el.dataset.q, v = el.dataset.v, cur = f?.qMarks?.[q];
+    try { await Store.setQMark(el.dataset.id, q, cur === v ? null : v); await reload(); } catch (e) { toast(e.message); } },
+  pfView: el => { S.pfView = el.dataset.v; render(); },
+  like: async el => { const [, mine] = likeInfo(el.dataset.id); try { await Store.toggleLike(el.dataset.id, !mine); S.likes = await Store.likeList(); render(); } catch (e) { toast(e.message); } },
+});
+Object.assign(SUBMIT, {
+  saveNote: async form => { const v = form.note.value.trim(); if (!v) return toast('피드백을 써 주세요. 위 버튼을 눌러도 돼요.'); try { await Store.setNote(form.dataset.id, v, S.user.name); await reload(); toast('피드백을 저장했어요. 학생이 볼 수 있어요.'); } catch (e) { toast(e.message); } },
+  saveRefl: async form => { const f = byId(form.dataset.id), v = form.reflection.value.trim().slice(0, 200), g = f?.bundle ? S.files.filter(x => x.bundle === f.bundle) : [f];
+    try { for (const x of g) await Store.updateFile(x.id, { reflection: v || null }); S.reflEdit = null; await reload(); toast('성찰을 저장했어요.'); } catch (e) { toast(e.message); } },
+});
+Object.assign(CHANGE, {
+  setShared: async el => { try { await Store.setShared(el.dataset.id, el.checked); await reload(); toast(el.checked ? '친구 작품 갤러리에 보여요.' : '갤러리에서 뺐어요.'); } catch (e) { el.checked = !el.checked; toast(e.message); } },
+  galToggle: async el => { try { await Store.setSetting('gallery', { on: el.checked }); S.galOn = el.checked; render(); toast(el.checked ? '친구 작품 갤러리를 켰어요.' : '친구 작품 갤러리를 껐어요.'); } catch (e) { el.checked = !el.checked; toast(e.message); } },
 });
 
 

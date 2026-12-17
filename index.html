@@ -369,6 +369,8 @@ button.ab-card:hover,button.ab-card:focus-visible{transform:translateY(-2px);box
 .ab-opt input:checked+span{border-color:var(--blue);background:#F0F6FF;box-shadow:0 0 0 1px var(--blue) inset}.ab-opt input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
 .ab-plist{display:flex;flex-direction:column;gap:8px}.ab-who{display:flex;align-items:center;gap:10px;min-width:180px}
 @media (max-width:760px){.ab-title h2,.ab-hero h2{font-size:21px}.ab-hero{padding:18px;border-radius:18px}.ab-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ab-stat{padding:12px}.ab-stat .ic{width:38px;height:38px;font-size:18px}.ab-stat b{font-size:20px}.ab-info{grid-template-columns:repeat(2,minmax(0,1fr))}.ab-grid{grid-template-columns:1fr}.ab-seg button{padding:9px 11px;font-size:13px}.ab-date{width:52px}.ab-prow .actions{width:100%}}
+/* 2026-12-16 휴대폰 아래 메뉴: 7개까지 한 화면에 (글자는 두 줄까지) */
+@media (max-width:760px){.topbar .tab{flex:1 1 0;min-width:50px;padding:4px 2px;font-size:11px;line-height:1.15;white-space:normal;text-align:center;word-break:keep-all}.topbar .tab .ti{font-size:20px}}
 </style>
 </head>
 <body>
@@ -429,6 +431,7 @@ const DOC_TYPES = {
 };
 const DOC_EXTS = Object.values(DOC_TYPES).flatMap(t => t.ext);
 const FILE_ACCEPT = 'image/*,' + DOC_EXTS.map(e => '.' + e).join(',');
+const FILE_COLS = 'id,owner,owner_username,owner_name,subject,type,lesson_id,name,sort_order,storage_path,status,regions,student_edit,created_at,bundle_id'; // 학생도 읽을 수 있는 칸
 const MAX_UPLOAD = 50 * 1024 * 1024; // Supabase 무료 요금제 한 파일 최대 50MB
 const extOfName = n => ((/\.([a-z0-9]{1,5})$/i.exec(n || '') || [])[1] || '').toLowerCase();
 // 사진이면 '' , 문서면 확장자
@@ -439,7 +442,7 @@ const docType = ext => Object.entries(DOC_TYPES).find(([, t]) => t.ext.includes(
 function uploadExt(file) {
   const e = extOfName(file.name);
   if (DOC_EXTS.includes(e)) return e;
-  if ((file.type || '').startsWith('image/')) return '';
+  if ((file.type || '').startsWith('image/') || /^(jpe?g|png|gif|webp|heic|heif|bmp)$/.test(e)) return ''; // 종류 정보가 없는 사진도 확장자로 알아봄
   return null;
 }
 function docMime(ext, file) { const t = docType(ext)[1]; return (file && file.type) || t.mime || { docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', csv: 'text/csv', txt: 'text/plain' }[ext] || 'application/octet-stream'; }
@@ -767,12 +770,15 @@ const SupaStore = {
   async setPerms(u, perms) { const { error } = await this.client().rpc('photo_set_perms', { p_uid: u.uid, p_perms: perms }); if (error) throw this.abErr(error); },
   // 점수는 선생님(같은 학교·자기 교과)과 마스터만 저장 (서버 함수 photo_set_score가 확인)
   async setScore(id, score) { const { error } = await this.client().rpc('photo_set_score', { p_id: id, p_score: score || null }); if (error) throw new Error(/photo_set_score/.test(error.message || '') && /function|find/i.test(error.message || '') ? '점수 저장 칸이 아직 없어요. 관리자가 Supabase에서 migration_score.sql을 실행해야 해요.' : error.message); },
-  async listFiles() { const { data, error } = await this.client().from('photo_files').select('*').order('sort_order'); if (error) throw error; return data.map(r => this.row(r)); }, // 볼 수 있는 범위는 RLS가 정함
+  // 보고서·피드백·점수는 학생이 직접 못 읽게 막혀 있어 photo_file_extras() 함수로 따로 받음 (2026-12-16 migration_hide_private.sql)
+  async listFiles() { const c = this.client(); const [a, x] = await Promise.all([c.from('photo_files').select(FILE_COLS).order('sort_order'), c.rpc('photo_file_extras')]);
+    if (x.error) { const { data, error } = await c.from('photo_files').select('*').order('sort_order'); if (error) throw error; return data.map(r => this.row(r)); } // 아직 SQL을 안 돌린 경우
+    if (a.error) throw a.error; const ex = new Map((x.data || []).map(e => [e.id, e])); return a.data.map(r => this.row({ ...r, ...(ex.get(r.id) || {}) })); }, // 볼 수 있는 범위는 RLS가 정함
   async addFile(user, meta, blob) {
     const id = crypto.randomUUID(); const path = `${user.uid}/${id}${meta.ext ? '.' + meta.ext : ''}`;
     const up = await this.client().storage.from(CONFIG.BUCKET).upload(path, blob, { contentType: meta.ext ? docMime(meta.ext, blob) : blob.type }); if (up.error) throw up.error;
     const row = { id, owner: user.uid, owner_username: user.id, owner_name: user.name, subject: meta.subject, type: meta.type, lesson_id: meta.lessonId || null, name: meta.name, sort_order: -Date.now(), storage_path: path, status: 'none' };
-    let { data, error } = await this.client().from('photo_files').insert(meta.bundle ? { ...row, bundle_id: meta.bundle } : row).select().single();
+    let { data, error } = await this.client().from('photo_files').insert(meta.bundle ? { ...row, bundle_id: meta.bundle } : row).select(FILE_COLS).single();
     if (error && meta.bundle && /bundle_id/.test(error.message || '')) ({ data, error } = await this.client().from('photo_files').insert(row).select().single()); // 아직 묶음 칸이 없으면 낱장으로 저장
     if (error) throw error; return this.row(data);
   },
@@ -1333,7 +1339,7 @@ function studentFiles() {
   return `<div class="row up"><div class="main">${left}</div><aside class="side"><div class="card">
   <div class="field">1. 교과 고르기<div class="pills">${CONFIG.SUBJECTS.map(s => upPill('upSubject', s, subj, s, subjN(s))).join('')}</div><span class="muted">고른 교과에 올린 파일만 아래 '내 파일'에 보여요.</span></div>
   <div class="field">2. 활동 종류 고르기<div class="pills">${Object.entries(TYPES).map(([k, l]) => upPill('upType', k, type, l)).join('')}</div></div>
-  ${type === 'worksheet' ? `<label class="field">차시<select data-change="filt" data-k="upLesson">${ls.length ? opts(ls.map(l => [l.id, `${l.no}차시 ${l.title}`]), S.filt.upLesson) : '<option value="">등록된 차시가 없어요</option>'}</select></label>` : ''}
+  ${type === 'worksheet' ? `<label class="field">차시<select data-change="filt" data-k="upLesson">${ls.length ? opts(ls.map(l => [l.id, `${l.no}차시 ${l.title}`]), S.filt.upLesson) : '<option value="">등록된 차시가 없어요</option>'}</select>${ls.length ? '' : '<span class="muted">이 교과는 아직 차시가 없어서 \'차시 미지정\'으로 올라가요. 선생님께 차시 등록을 부탁하세요.</span>'}</label>` : ''}
   <div class="drop" data-drop>3. 사진 또는 파일 올리기<div class="grid2"><label class="btn primary" style="display:flex;align-items:center;justify-content:center;white-space:nowrap">사진·파일 고르기<input type="file" accept="${FILE_ACCEPT}" multiple class="hidden" data-change="upload"></label><label class="btn" style="display:flex;align-items:center;justify-content:center">바로 촬영<input type="file" accept="image/*" capture="environment" class="hidden" data-change="upload"></label></div><span class="muted">여러 개를 한 번에 고를 수 있어요. 사진과 한글·PDF·워드·엑셀·파워포인트 파일(한 개 50MB까지)을 올릴 수 있어요. PC에서는 여기로 끌어다 놓아도 돼요.</span></div>
   <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between"><b>내 파일 · ${esc(subj)} (${groupEntries(mine).length})</b><span class="pills" role="group" aria-label="정렬" style="gap:4px">${[['order', '올린 순'], ['name', '이름순']].map(([v, l]) => `<button type="button" class="pill${(v === 'name') === byName ? ' on' : ''}" style="padding:4px 12px;font-size:13px;min-height:0" data-act="fileSort" data-v="${v}" aria-pressed="${(v === 'name') === byName}">${l}</button>`).join('')}</span></div><div class="fgroups">${list || `<div class="muted">${esc(subj)}에 올린 사진이나 파일이 없어요.</div>`}</div></div></aside></div>`;
 }
@@ -1593,13 +1599,14 @@ async function doUpload(list, opt = {}) {
   const subj = opt.subject || S.filt.upSubject || LS.get('photo-site.lastSubject') || CONFIG.SUBJECTS[0], type = opt.type || S.filt.upType || 'inquiry';
   let lessonId = null;
   if (type === 'worksheet') { const ls = S.lessons.filter(l => l.subject === subj); lessonId = ls.find(l => l.id === S.filt.upLesson)?.id || ls[0]?.id || null; }
-  const all = [...list], bad = all.filter(f => uploadExt(f) === null), big = all.filter(f => uploadExt(f) !== null && f.size > MAX_UPLOAD);
+  const all0 = [...list], empty = all0.filter(f => !f.size), all = all0.filter(f => f.size), bad = all.filter(f => uploadExt(f) === null), big = all.filter(f => uploadExt(f) !== null && f.size > MAX_UPLOAD);
   const imgs = all.filter(f => uploadExt(f) !== null && f.size <= MAX_UPLOAD);
   if (bad.length || big.length) toast(bad.length ? `올릴 수 없는 파일이에요: ${bad.map(f => f.name).slice(0, 3).join(', ')} (사진, 한글, PDF, 워드, 엑셀, 파워포인트, 메모만 돼요)` : `50MB가 넘는 파일은 올릴 수 없어요: ${big.map(f => f.name).slice(0, 3).join(', ')}`);
-  if (!imgs.length) { if (!bad.length && !big.length) toast('올릴 파일을 골라 주세요.'); return; }
+  if (empty.length && !bad.length && !big.length) toast(`빈 파일(0바이트)은 올릴 수 없어요: ${empty.map(f => f.name).slice(0, 3).join(', ')}`);
+  if (!imgs.length) { if (!bad.length && !big.length && !empty.length) toast('올릴 파일을 골라 주세요.'); return; }
   if (doUpload.busy) return toast('지금 올리는 중이에요. 끝나면 다시 올려 주세요.'); doUpload.busy = true;
   const box = document.createElement('div'); box.className = 'progress'; box.setAttribute('role', 'status'); document.body.appendChild(box);
-  let last, ok = 0; const fail = [];
+  let last, ok = 0, why = ''; const fail = [];
   // 사진을 한 번에 2장 이상 올리면 한 묶음(하나의 항목)으로 저장. 문서 파일은 따로따로
   const nPhoto = imgs.filter(f => !uploadExt(f)).length, bundle = nPhoto > 1 ? uuid4() : null;
   window.onbeforeunload = () => '사진을 올리는 중이에요.';
@@ -1607,13 +1614,13 @@ async function doUpload(list, opt = {}) {
     for (const [i, file] of imgs.reverse().entries()) {
       box.textContent = `📤 올리는 중… ${i + 1} / ${imgs.length}개 (창을 닫지 마세요)`;
       try { const ext = uploadExt(file), small = ext ? file : await shrinkImage(file); last = await Store.addFile(S.user, { name: file.name, subject: subj, type, lessonId, ...(ext ? { ext } : bundle ? { bundle } : {}) }, small); ok++; }
-      catch (e) { console.error(e); fail.push(file.name); }
+      catch (e) { console.error(e); fail.push(file.name); if (e && /HEIC|형식|빈 파일/.test(e.message)) why = e.message; }
     }
   } finally { box.remove(); window.onbeforeunload = null; doUpload.busy = false; }
   LS.set('photo-site.lastSubject', subj);
   if (last && !opt.board) { S.sel = last.id; S.sub = 'photo'; S.fgOpen = { ...(S.fgOpen || {}), [type]: true }; }
   await reload();
-  if (ok || fail.length) toast(fail.length ? `${ok}개는 올렸고, ${fail.length}개(${fail.slice(0, 3).join(', ')})는 못 올렸어요. 다시 올려 주세요.` : `✅ ${subj} ${TYPES[type]}(으)로 ${ok}개를 올렸어요.${bundle ? ` 사진 ${nPhoto}장은 한 묶음으로 보여요.` : ''}`);
+  if (ok || fail.length) toast(fail.length ? (why ? `${ok ? ok + '개는 올렸고, ' : ''}${fail.slice(0, 3).join(', ')}은(는) 못 올렸어요. ${why}` : `${ok}개는 올렸고, ${fail.length}개(${fail.slice(0, 3).join(', ')})는 못 올렸어요. 다시 올려 주세요.`) : `✅ ${subj} ${TYPES[type]}(으)로 ${ok}개를 올렸어요.${bundle ? ` 사진 ${nPhoto}장은 한 묶음으로 보여요.` : ''}`);
 }
 async function download(f) { const url = Store.dlUrl ? await Store.dlUrl(f) : await Store.url(f); const a = document.createElement('a'); a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }
 
@@ -1640,7 +1647,7 @@ const PE = {
         const k = Math.min(1, 4000 / Math.max(bmp.width, bmp.height)); // 너무 큰 사진은 긴 변 4000px로
         this.f = f; this.img = bmp; this.W = Math.round(bmp.width * k); this.H = Math.round(bmp.height * k); this.srcType = b.type;
       }
-    } catch (e) { console.error(e); return toast(docEls ? '이 문서는 그림으로 바꾸지 못했어요.' : '사진을 열지 못했어요. 잠시 뒤 다시 해 주세요.'); }
+    } catch (e) { console.error(e); return toast(docEls ? '이 문서는 그림으로 바꾸지 못했어요.' : '사진을 열지 못했어요. 빈 파일이거나 이 기기에서 열 수 없는 형식(예: 아이폰 HEIC)일 수 있어요. \'다시 올리기\'로 바꿔 주세요.'); }
     this.strokes = []; this.redo = []; this.cur = null; this.dirty = false; this.ptrs.clear();
     const fz = this.W / 900 * 1.0; this.size = Math.max(3, Math.round(6 * Math.max(1, fz)));
     const d = document.createElement('div'); d.className = 'pe'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', this.doc ? '문서에 그리기' : '사진에 그리기');
@@ -1980,8 +1987,17 @@ function verifyBox() {
     ${S.acc.proofName ? `<span class="muted">올릴 파일: <b>${esc(S.acc.proofName)}</b></span>` : ''}<span class="muted">재직증명서는 마스터만 볼 수 있고, 승인하거나 거절하면 바로 지워져요.</span></div>` : ''}</div>`;
 }
 // 저장 공간(무료 1GB)을 아끼려고 300KB가 넘는 사진은 긴 변 1600px, JPEG 품질 0.8로 줄여서 보냄 (문서는 그대로)
+const isHeic = f => /heic|heif/i.test(f.type || '') || /\.(heic|heif)$/i.test(f.name || '');
+const HEIC_MSG = '아이폰 HEIC 사진은 이 기기에서 열 수 없어요. 아이폰 설정 → 카메라 → 포맷 → \'높은 호환성\'으로 바꾸거나, 사진 앱에서 골라 올려 주세요.';
 async function shrinkImage(f) {
-  if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size < 300 * 1024) return f;
+  if (!f.size) throw new Error('빈 파일이에요.');
+  const web = /^image\/(jpeg|png|webp|gif)$/.test(f.type);
+  if (f.type === 'image/gif' || (web && f.size < 300 * 1024)) return f;
+  if (!web) { // HEIC·BMP 등: 모든 기기에서 보이도록 JPEG로 바꿈. 이 기기에서 못 열면 올리지 않음
+    let bmp; try { bmp = await createImageBitmap(f); } catch { throw new Error(isHeic(f) ? HEIC_MSG : '이 사진 형식은 열 수 없어요. JPG나 PNG로 올려 주세요.'); }
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85)); if (!b) throw new Error('사진을 바꾸지 못했어요.'); return new File([b], f.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
+  }
   try { const bmp = await createImageBitmap(f), k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)); const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height); const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8)); return b && b.size < f.size ? new File([b], f.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : f; } catch { return f; }
 }
 function joinRerender(form, fn) { keepAcc(form); const keep = ['pw', 'pw2', 'code'].map(n => [n, form[n]?.value || '']), chk = ['consent', 'age14'].map(n => [n, !!form[n]?.checked]); fn(); render(); const f = $('form[data-submit=join]'); if (!f) return; keep.forEach(([n, v]) => { if (f[n]) f[n].value = v; }); chk.forEach(([n, v]) => { if (f[n]) f[n].checked = v; }); }
@@ -2049,11 +2065,11 @@ const SUBMIT = {
   saveSetup: form => { const d = Object.fromEntries(new FormData(form)); if (!/^https:\/\/.+/.test(d.url.trim()) || d.key.trim().length < 20) return toast('주소와 키를 확인해 주세요.'); try { localStorage.setItem('photo-site.supabase', JSON.stringify({ url: d.url.trim().replace(/\/$/, ''), key: d.key.trim() })); location.reload(); } catch { toast('이 창에서는 설정을 저장할 수 없어요. 파일을 내려받아 브라우저로 열어 주세요.'); } },
   signup: async form => { const d = Object.fromEntries(new FormData(form)); const err = $('#loginErr'); if (!d.id || !d.pw || d.pw.length < 6) { err.textContent = '아이디와 6자 이상 비밀번호를 넣어 주세요.'; return; } try { await Store.signUp(d.id, d.pw, d.name || d.id); err.style.color = 'var(--green)'; err.textContent = `"${d.id}" 계정을 만들었어요. 다른 계정도 만들고, 다 만들면 SQL로 역할을 정해 주세요.`; form.reset(); } catch (e) { err.style.color = 'var(--red)'; err.textContent = e.message; } },
   login: async form => { const d = Object.fromEntries(new FormData(form)); if (!d.id || !d.pw) { $('#loginErr').textContent = '아이디와 비밀번호를 넣어 주세요.'; return; } try { S.user = await loginWithSchool(d); S.users = await Store.users(); S.tab = ''; S.sel = null; await reload(); } catch (e) { $('#loginErr').textContent = e.message || '로그인 중 문제가 생겼어요.'; console.error(e); } },
-  saveScore: async form => { const v = (new FormData(form).get('score') || '').toString().trim().replace(/\s*점$/, ''); if (!v) return toast('점수를 넣어 주세요.'); try { await Store.setScore(form.dataset.id, v, S.user.name); await reload(); toast(`${v}점으로 저장했어요.`); } catch (e) { toast(e.message); } },
+  saveScore: async form => { const v = (new FormData(form).get('score') || '').toString().trim().replace(/\s*점$/, ''); if (!v) return toast('점수를 넣어 주세요.'); if (/^-/.test(v) || (/^[\d.]+$/.test(v) && !(+v >= 0 && +v <= 1000))) return toast('점수는 0 이상 숫자(또는 A+, 상 같은 짧은 글)로 넣어 주세요.'); if (/[<>&"'`{}]/.test(v)) return toast('점수에 < > & 같은 기호는 쓸 수 없어요.'); try { await Store.setScore(form.dataset.id, v, S.user.name); await reload(); toast(`${v}점으로 저장했어요.`); } catch (e) { toast(e.message); } },
   saveEdit: async form => { const d = Object.fromEntries(new FormData(form)); const p = { subject: d.subject, type: d.type, lessonId: d.lessonId || null }; if (form.dataset.bundle) { for (const x of S.files.filter(x => x.bundle === form.dataset.bundle)) await Store.updateFile(x.id, p); } else await Store.updateFile(form.dataset.id, { name: (d.name || '').trim() || '사진', ...p }); S.editing = null; if (S.user.role === 'student' && d.subject) { S.filt.upSubject = d.subject; S.sel = form.dataset.id; } await reload(); toast('고쳤어요.'); },
   savePf: async form => { const d = Object.fromEntries(new FormData(form)); await Store.updateFile(form.dataset.id, { studentEdit: d }); S.pfEdit = null; await reload(); toast('포트폴리오에 고친 내용을 저장했어요.'); },
   saveReport: async form => { const f = byId(form.dataset.id); await Store.updateFile(f.id, { report: readReportForm(form, f.report) }); await reload(); toast('저장했어요.'); },
-  saveLesson: async form => { const d = Object.fromEntries(new FormData(form)); const problems = d.problems.split('\n').map(s => s.trim()).filter(Boolean).map(s => { const [q, ...a] = s.split('|'); return { q: q.trim(), answer: a.join('|').trim() }; }); await Store.saveLesson({ ...S.editLesson, subject: d.subject, no: +d.no, unit: d.unit, title: d.title, problems }); S.editLesson = null; await reload(); toast('차시를 저장했어요.'); },
+  saveLesson: async form => { const d = Object.fromEntries(new FormData(form)); if (!(+d.no > 0) || !d.title.trim()) return toast('차시 번호(1 이상)와 제목을 넣어 주세요.'); const problems = d.problems.split('\n').map(s => s.trim()).filter(Boolean).map(s => { const [q, ...a] = s.split('|'); return { q: q.trim(), answer: a.join('|').trim() }; }); await Store.saveLesson({ ...S.editLesson, subject: d.subject, no: +d.no, unit: d.unit, title: d.title, problems }); S.editLesson = null; await reload(); toast('차시를 저장했어요.'); },
 };
 const CHANGE = {
   libPick: el => { const f = el.closest('form'); S.filt.lTitle = f.title.value; S.filt.lDesc = f.desc.value; const fs = [...el.files]; el.value = ''; const big = fs.filter(x => x.size > 20 * 1024 * 1024); S.libFiles = fs.filter(x => x.size <= 20 * 1024 * 1024); if (big.length) toast(`20MB가 넘는 파일 ${big.length}개는 뺐어요.`); render(); },
@@ -2063,7 +2079,7 @@ const CHANGE = {
   pickSel: el => { S.sel = el.value; S.q = 0; render(); },
   upload: el => { doUpload(el.files); el.value = ''; },
   boardUpload: el => { const ty = S.filt.bType || 'inquiry'; doUpload(el.files, { subject: boardSubject(), type: ty, board: true }); el.value = ''; },
-  replace: async el => { const file = el.files[0]; if (!file) return; el.value = ''; const ext = uploadExt(file); if (ext === null) return toast('사진, 한글, PDF, 워드, 엑셀, 파워포인트, 메모 파일만 올릴 수 있어요.'); if (file.size > MAX_UPLOAD) return toast('50MB가 넘는 파일은 올릴 수 없어요.'); toast('새 파일로 바꾸는 중…'); await Store.replaceBlob(el.dataset.id, ext ? file : await shrinkImage(file), ext); await Store.updateFile(el.dataset.id, { name: file.name, status: 'none', report: null, feedback: null, regions: null, studentEdit: null }); await reload(); toast('새 파일로 바꿨어요. 결과물은 다시 만들어집니다.'); },
+  replace: async el => { const file = el.files[0]; if (!file) return; el.value = ''; const ext = uploadExt(file); if (ext === null) return toast('사진, 한글, PDF, 워드, 엑셀, 파워포인트, 메모 파일만 올릴 수 있어요.'); if (file.size > MAX_UPLOAD) return toast('50MB가 넘는 파일은 올릴 수 없어요.'); if (!file.size) return toast('빈 파일(0바이트)은 올릴 수 없어요.'); toast('새 파일로 바꾸는 중…'); let small; try { small = ext ? file : await shrinkImage(file); } catch (e) { return toast(e.message); } await Store.replaceBlob(el.dataset.id, small, ext); await Store.updateFile(el.dataset.id, { name: file.name, status: 'none', report: null, feedback: null, regions: null, studentEdit: null }); await reload(); toast('새 파일로 바꿨어요. 결과물은 다시 만들어집니다.'); },
   check: el => { el.checked ? S.checked.add(el.dataset.id) : S.checked.delete(el.dataset.id); render(); },
   checkAll: el => { document.querySelectorAll('input[data-change="check"]').forEach(c => el.checked ? S.checked.add(c.dataset.id) : S.checked.delete(c.dataset.id)); render(); },
   vizForm: el => { const form = el.form, f = byId(form.dataset.id); const r = readReportForm(form, f.report); if (el.name === 'mode') { f.report = r; render(); return; } const box = form.querySelector('.viz'); live3d.splice(0).forEach(s => s()); box.dataset.viz = JSON.stringify(r.viz); drawViz(form); },
@@ -2358,13 +2374,16 @@ Object.assign(ACT, {
 Object.assign(SUBMIT, {
   abSaveCourse: async form => {
     const fd = new FormData(form), d = Object.fromEntries(fd); const grades = fd.getAll('grades').map(Number);
+    if (!d.title.trim() || !d.applyFrom || !d.applyTo || !d.startDate || !d.endDate) return toast('제목과 날짜 4개를 모두 넣어 주세요.');
     if (d.applyTo < d.applyFrom || d.endDate < d.startDate) return toast('날짜 순서를 확인해 주세요 (시작이 끝보다 앞이어야 해요).');
+    if (d.endDate < d.applyTo) return toast('운영 끝 날짜가 신청 마감보다 앞이에요. 날짜를 확인해 주세요.');
+    if (+d.capacity < 0 || +d.planHours < 0) return toast('정원과 계획 시간은 0 이상으로 넣어 주세요.');
     const old = form.dataset.id ? abCourse(form.dataset.id) : null;
-    const c = { ...(old || {}), id: form.dataset.id || undefined, title: d.title.trim(), term: d.term.trim(), teacherName: d.teacherName.trim() || S.user.name, room: d.room.trim(), capacity: +d.capacity || 0, waitlist: d.waitlist === '1', planHours: +d.planHours || 0, applyFrom: d.applyFrom, applyTo: d.applyTo, startDate: d.startDate, endDate: d.endDate, grades, desc: d.desc };
+    const c = { ...(old || {}), id: form.dataset.id || undefined, title: d.title.trim(), term: d.term.trim(), teacherName: d.teacherName.trim() || S.user.name, room: d.room.trim(), capacity: Math.max(0, Math.floor(+d.capacity || 0)), waitlist: d.waitlist === '1', planHours: +d.planHours || 0, applyFrom: d.applyFrom, applyTo: d.applyTo, startDate: d.startDate, endDate: d.endDate, grades, desc: d.desc };
     if (!old) { c.teacherUid = meKey(); c.school = S.user.school || null; c.schoolName = S.user.schoolName || null; c.status = can('abhead') ? 'open' : 'pending'; }
     try { const saved = await Store.abSaveCourse(c); S.abEdit = null; await abReload(); S.abSel = saved.id; render(); toast(old ? '고쳤어요.' : c.status === 'open' ? '개설했어요. 학생들이 신청할 수 있어요.' : '개설 신청했어요. 방과후 총괄 선생님이 승인하면 학생에게 보여요.'); } catch (e) { toast(e.message); }
   },
-  abSaveSess: async form => { const d = Object.fromEntries(new FormData(form)); const periods = d.periods.split('\n').map(s => s.trim()).filter(Boolean); if (!periods.length) return toast('시간을 한 줄 이상 넣어 주세요.'); try { await Store.abSaveSession({ id: form.dataset.sid || undefined, course: form.dataset.id, date: d.date, periods, room: d.room.trim(), content: d.content, note: d.note.trim() }); S.abSess = null; await abReload(); toast('저장했어요.'); } catch (e) { toast(e.message); } },
+  abSaveSess: async form => { const d = Object.fromEntries(new FormData(form)); if (!d.date) return toast('날짜를 넣어 주세요.'); const periods = d.periods.split('\n').map(s => s.trim()).filter(Boolean); if (!periods.length) return toast('시간을 한 줄 이상 넣어 주세요.'); try { await Store.abSaveSession({ id: form.dataset.sid || undefined, course: form.dataset.id, date: d.date, periods, room: d.room.trim(), content: d.content, note: d.note.trim() }); S.abSess = null; await abReload(); toast('저장했어요.'); } catch (e) { toast(e.message); } },
   abRefEdit: async form => { const d = Object.fromEntries(new FormData(form)); try { await Store.abEditReflect(form.dataset.id, form.dataset.u, { text: d.text.trim(), rating: +d.rating || null, wish: (d.wish || '').trim() }); S.abRefEdit = null; await abReload(); toast('소감문을 고쳤어요.'); } catch (e) { toast(e.message); } },
   abReflect: async form => { const d = Object.fromEntries(new FormData(form)); if (!d.text.trim()) return toast('소감문을 써 주세요.'); try { await Store.abSaveReflect(S.user, { course: form.dataset.id, text: d.text.trim(), rating: +d.rating || null, wish: (d.wish || '').trim() }); await abReload(); toast('제출했어요. 고마워요!'); } catch (e) { toast(e.message); } },
 });
@@ -2377,7 +2396,7 @@ Object.assign(CHANGE, {
 document.addEventListener('click', e => {
   // 미리보기 창처럼 양식 제출이 막힌 곳에서도 되도록, 제출 버튼 클릭을 직접 처리
   const sb = e.target.closest('button'); const form = sb && sb.closest('form[data-submit]');
-  if (form && (sb.type === 'submit' || !sb.getAttribute('type')) && !sb.dataset.act) { e.preventDefault(); SUBMIT[form.dataset.submit](form); return; }
+  if (form && (sb.type === 'submit' || !sb.getAttribute('type')) && !sb.dataset.act) { e.preventDefault(); if (form.reportValidity && !form.reportValidity()) return; SUBMIT[form.dataset.submit](form); return; }
   const el = e.target.closest('[data-act]'); if (el && ACT[el.dataset.act]) { e.preventDefault(); ACT[el.dataset.act](el, e); }
 });
 document.addEventListener('submit', e => { const f = e.target.closest('form[data-submit]'); if (f) { e.preventDefault(); SUBMIT[f.dataset.submit](f); } });

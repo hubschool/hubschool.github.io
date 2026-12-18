@@ -1100,7 +1100,7 @@ const HOME_CARDS = [
   { tab: 'files', icon: '📷', title: '사진 또는 파일 올리기', short: '올리기·내 파일', desc: '활동지, 프린트 풀이, 만든 교구를 사진이나 파일(한글·PDF·엑셀·PPT 등)로 올리고 정리해요.', roles: ['student'], badge: () => { const n = S.files.filter(f => f.status === 'published').length; return n ? `공개된 결과물 ${n}개` : ''; } },
   { tab: 'list', icon: '🗂️', title: '학생 파일', desc: '우리 교과 학생들이 올린 사진을 보고 내려받아요. Claude로 보내기도 여기서 해요.', roles: ['teacher'], badge: () => { const n = S.files.length; return n ? `자료 ${n}개` : ''; } },
   { tab: 'board', icon: '🖼️', title: '활동 보드', desc: '교과별로 올라온 사진을 한눈에 봐요. 새 사진이 올라오면 바로 떠요.', roles: ['student', 'teacher', 'master'] },
-  { tab: 'sheet', icon: '✏️', title: '프린트 풀이', desc: '차시 프린트 문항을 눌러 크게 보고, 풀이와 피드백을 확인해요.', roles: ['student', 'teacher'] },
+  { tab: 'sheet', icon: '🔒', title: '프린트 풀이', desc: '잠시 잠가 두었어요. 고친 뒤 다시 열어요.', roles: ['student', 'teacher'], locked: true }, // 2026-12-18 사용자 요청: 잠시 잠금(다시 열 때 locked 빼고 icon '✏️', desc 되돌리기)
   { tab: 'portfolio', icon: '📚', title: '포트폴리오', desc: '탐구 보고서를 학년별로 모아 보고 고쳐 넣어요.', roles: ['student'] },
   { tab: 'tasks', icon: '📌', title: '할 일', short: '할 일', desc: '선생님이 낸 활동을 마감일 안에 올려요.', roles: ['student'], badge: () => { const n = openTasksForMe().length, e = typeof openExitsForMe === 'function' ? openExitsForMe().length : 0; return [n ? `안 낸 활동 ${n}개` : '', e ? `답할 질문 ${e}개` : ''].filter(Boolean).join(' · '); } },
   { tab: 'wrong', icon: '🔁', title: '오답 모음', short: '오답', desc: '선생님이 표시한 틀린 문항을 모아 다시 풀어요.', roles: ['student'], badge: () => { const n = wrongItems().filter(x => !x.fix).length; return n ? `다시 풀 문항 ${n}개` : ''; } },
@@ -1127,7 +1127,7 @@ function homePage() {
    <div class="hello"><div><div class="muted" style="font-size:14px">${esc(role)}</div><h1 style="margin:2px 0 0">${esc(name)}${S.user.role === 'master' ? '' : '님'}, 안녕하세요! 👋</h1></div></div>
    ${notes ? `<div class="notes">${notes}</div>` : ''}
    ${newsHTML()}${installHTML()}
-   <div class="hgrid">${cards.map((c, i) => `${i && c.cat !== cards[i - 1].cat ? '<div class="hsep" aria-hidden="true"></div>' : ''}<button class="hcard c${i % 6}" data-act="tab" data-v="${c.tab}"><span class="hicon" aria-hidden="true">${c.icon}</span><span class="htxt"><b>${esc(c.title)}</b><span class="muted">${esc(c.desc)}</span>${c.badge && c.badge() ? `<span><span class="chip">${esc(c.badge())}</span></span>` : ''}</span></button>`).join('')}</div>
+   <div class="hgrid">${cards.map((c, i) => `${i && c.cat !== cards[i - 1].cat ? '<div class="hsep" aria-hidden="true"></div>' : ''}<button class="hcard c${i % 6}${c.locked ? ' locked' : ''}" data-act="tab" data-v="${c.tab}"${c.locked ? ' aria-disabled="true" style="opacity:.55;filter:grayscale(.6)"' : ''}><span class="hicon" aria-hidden="true">${c.icon}</span><span class="htxt"><b>${esc(c.title)}</b><span class="muted">${esc(c.desc)}</span>${c.badge && c.badge() ? `<span><span class="chip">${esc(c.badge())}</span></span>` : ''}</span></button>`).join('')}</div>
   </section>`;
 }
 
@@ -1204,6 +1204,8 @@ function statsPage() {
   </section>`;
 }
 
+const tabLocked = t => S.user?.role !== 'master' && !!HOME_CARDS.find(c => c.tab === t && c.locked);
+function lockedToast() { toast('🔒 프린트 풀이는 잠시 잠가 두었어요. 고친 뒤 다시 열게요.'); }
 function render() {
   live3d.splice(0).forEach(stop => stop());
   const app = $('#app');
@@ -1211,6 +1213,7 @@ function render() {
   document.body.classList.toggle('inapp', !!S.user);
   if (!S.user) { app.innerHTML = loginView(); return; }
   const tabs = [['home', '홈', '🏠'], ...homeCards().map(c => [c.tab, c.short || c.title, c.icon, c.cat])];
+  if (tabLocked(S.tab)) S.tab = 'home';
   if (!tabs.some(t => t[0] === S.tab) && S.tab !== 'manual') S.tab = tabs[0][0];
   const who = S.user.role === 'student' ? userName(S.user.id) : S.user.role === 'teacher' ? `${S.user.name} (${S.user.subject})` : '마스터';
   const body = { home: homePage, board: boardPage, library: libraryPage, approve: approvePage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage, after: afterPage, perms: permsPage, tasks: tasksPage, notice: noticePage, wrong: wrongPage, record: recordPage, archive: archivePage, manual: () => manualPage() }[S.tab]();
@@ -2062,7 +2065,7 @@ const ACT = {
     catch (e) { show(e.message); }
   },
   proofView: async el => { const w = window.open('', '_blank'); try { const u = await Store.proofUrl(el.dataset.id); if (w) w.location = u; else location.href = u; } catch (e) { if (w) w.close(); toast(e.message); } },
-  tab: el => { if (el.dataset.v === 'after') { S.ab = null; S.abSel = null; S.abEdit = null; S.abSess = null; S.abDraft = null; } S.tab = el.dataset.v; S.sel = null; S.q = 0; S.editing = null; S.boardView = null; render(); window.scrollTo(0, 0); },
+  tab: el => { if (tabLocked(el.dataset.v)) return lockedToast(); if (el.dataset.v === 'after') { S.ab = null; S.abSel = null; S.abEdit = null; S.abSess = null; S.abDraft = null; } S.tab = el.dataset.v; S.sel = null; S.q = 0; S.editing = null; S.boardView = null; render(); window.scrollTo(0, 0); },
   logout: async () => { await Store.logout(); S.ab = null; S.abSel = null; S.user = null; S.files = []; S.users = []; S.boardView = null; S.mySch = false; S.schFind = null; S.schoolList = null; render(); },
   pick: el => { S.sel = el.dataset.id; S.editing = null; S.q = 0; render(); },
   clearSearch: () => { ['sGrade', 'sCls', 'sNum', 'sName'].forEach(k => delete S.filt[k]); render(); },
@@ -2116,7 +2119,7 @@ const ACT = {
   sub: el => { S.sub = el.dataset.v; render(); },
   mTab: el => { S.mTab = el.dataset.v; render(); },
   q: el => { S.q = +el.dataset.v; render(); },
-  goSheet: el => { S.tab = 'sheet'; S.sel = el.dataset.id; S.q = 0; render(); },
+  goSheet: el => { if (tabLocked('sheet')) return lockedToast(); S.tab = 'sheet'; S.sel = el.dataset.id; S.q = 0; render(); },
   print: async el => { const f = byId(el.dataset.id); if (isDocFile(f)) { if (fileExt(f) !== 'pdf') { toast('이 파일은 내려받아 한글·오피스 프로그램에서 인쇄해 주세요.'); return download(f); } const u = URL.createObjectURL(new Blob([await Store.blob(f)], { type: 'application/pdf' })); if (!window.open(u, '_blank')) toast('팝업이 막혀 있어요.'); return; } const url = await Store.url(f); const w = window.open('', '_blank'); if (!w) return toast('팝업이 막혀 있어요.'); w.document.write(`<title>${esc(f.name)}</title><img src="${url}" style="max-width:100%" onload="print()">`); w.document.close(); },
   printPage: () => window.print(),
   download: el => download(byId(el.dataset.id)),

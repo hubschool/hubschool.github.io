@@ -453,6 +453,36 @@ button.ab-card:hover,button.ab-card:focus-visible{transform:translateY(-2px);box
 .grpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px}
 .grnames{display:flex;flex-wrap:wrap;gap:4px}
 .grauto{display:flex;flex-direction:column;gap:6px;margin-top:12px;border-top:1px dashed var(--line);padding-top:12px}
+/* 2026-12-18 사용 설명서 */
+.hsep{grid-column:1/-1;height:0;border-top:2px dashed #D3DCE8;margin:2px 6px}
+.tsep{flex:none;align-self:stretch;width:0;border-left:2px dashed #D3DCE8;margin:4px 2px}
+.manual{display:flex;flex-direction:column;gap:14px;max-width:960px}
+.manhead{display:flex;flex-direction:column;gap:10px}
+.mantocg{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px 12px;margin-top:8px}
+.mantocg a{color:var(--ink);text-decoration:none;padding:4px 6px;border-radius:8px}.mantocg a:hover{background:#EEF5FF}
+.manpart{scroll-margin-top:90px}
+.manpart h3{margin:0 0 6px;font-size:20px}
+.mansec{padding:10px 0;border-top:1px dashed #E3E8EF}.manpart .mansec:first-of-type{border-top:0}
+.mansec h4{margin:0 0 4px;font-size:16px;color:#2466C2}
+.mansec ol{margin:4px 0;padding-left:22px;line-height:1.7}.mansec li{margin:2px 0}
+.mand{margin:2px 0 8px;padding:8px 10px;border-radius:10px;background:#F2F8FF;color:var(--ink)}
+.mantip{margin:6px 0 0;padding:8px 10px;background:#FFF9E6;border-radius:10px;font-size:14px}
+.manlay{display:flex;align-items:flex-start}
+.manmain{flex:1;min-width:0}
+.manside{position:sticky;flex:none;display:flex;flex-direction:column;min-width:200px;max-width:50vw;background:#fff;border-right:1px solid var(--line);box-shadow:2px 0 12px rgba(36,102,194,.05);z-index:4}
+.manbar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px 10px 16px;border-bottom:1px solid var(--line);background:#F2F8FF}
+.manbar b{font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.manx{flex:none;width:32px;height:32px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:15px;cursor:pointer}.manx:hover{background:#FDECEC;border-color:#F2B8B8}
+.manbody{flex:1;overflow:auto;padding:6px 16px 16px;font-size:14px}
+.manbody .mansec h4{font-size:15px}.manbody .mansec ol{padding-left:20px;line-height:1.65}
+.mangrip{position:absolute;top:0;right:-5px;bottom:0;width:10px;cursor:col-resize;z-index:5}
+.mangrip:hover,.manresize .mangrip{background:linear-gradient(90deg,transparent 4px,#9CC3F5 4px,#9CC3F5 6px,transparent 6px)}
+.manresize{user-select:none;cursor:col-resize}
+.manfab{position:fixed;left:16px;bottom:16px;z-index:6;height:42px;padding:0 16px;border-radius:21px;border:1px solid #9CC3F5;background:#fff;color:#2466C2;font-weight:700;font-size:14px;box-shadow:0 4px 14px rgba(36,102,194,.18);cursor:pointer}
+@media (max-width:760px){.manside,.manfab{display:none!important}.manlay{display:block}.tsep{margin:6px 0}}
+@media print{.manside,.manfab{display:none!important}.manlay{display:block}.manual{max-width:none}.manpart{break-inside:auto}.mansec{break-inside:avoid}.mantocg a{color:#000}}
+.shbox{border:2px solid #9CC3F5;background:#F2F8FF;margin-bottom:14px;display:flex;flex-direction:column;gap:8px}
+.shlist{display:flex;flex-wrap:wrap;gap:6px}.shlist span{padding:4px 10px;border-radius:10px;background:#fff;border:1px solid var(--line);font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* 2026-12-17 조사 기능 */
 .nchips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.nchip{display:inline-flex;align-items:center;border:1px solid #B9D6FB;background:#F2F8FF;border-radius:99px;overflow:hidden}.nchip button{border:0;background:none;padding:6px 10px;font:inherit;font-size:13px;color:var(--blue);cursor:pointer;text-align:left}.nchip .x{padding:6px 8px 6px 2px;color:#8aa0bd}.nchip button:hover{background:#E3EFFF}
 .notebox textarea{width:100%;box-sizing:border-box}.voicebox{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}.rec{color:#d13b3b;font-weight:700}
@@ -1083,7 +1113,7 @@ const HOME_CARDS = [
 ];
 
 function homePage() {
-  const cards = HOME_CARDS.filter(c => c.roles.includes(S.user.role) && (!c.can || c.can()));
+  const cards = homeCards();
   const name = S.user.role === 'student' ? (S.users.find(u => u.id === S.user.id)?.name || S.user.name || '') : S.user.role === 'teacher' ? S.user.name : '마스터';
   const role = { student: '학생', teacher: `${S.user.subject || ''} 선생님`, master: '마스터' }[S.user.role];
   const notes = cards.map(c => c.badge && c.badge() ? `<button class="note" data-act="tab" data-v="${c.tab}">${c.icon} ${esc(c.badge())} →</button>` : '').join('');
@@ -1091,7 +1121,7 @@ function homePage() {
    <div class="hello"><div><div class="muted" style="font-size:14px">${esc(role)}</div><h1 style="margin:2px 0 0">${esc(name)}${S.user.role === 'master' ? '' : '님'}, 안녕하세요! 👋</h1></div></div>
    ${notes ? `<div class="notes">${notes}</div>` : ''}
    ${newsHTML()}${installHTML()}
-   <div class="hgrid">${cards.map((c, i) => `<button class="hcard c${i % 6}" data-act="tab" data-v="${c.tab}"><span class="hicon" aria-hidden="true">${c.icon}</span><span class="htxt"><b>${esc(c.title)}</b><span class="muted">${esc(c.desc)}</span>${c.badge && c.badge() ? `<span><span class="chip">${esc(c.badge())}</span></span>` : ''}</span></button>`).join('')}</div>
+   <div class="hgrid">${cards.map((c, i) => `${i && c.cat !== cards[i - 1].cat ? '<div class="hsep" aria-hidden="true"></div>' : ''}<button class="hcard c${i % 6}" data-act="tab" data-v="${c.tab}"><span class="hicon" aria-hidden="true">${c.icon}</span><span class="htxt"><b>${esc(c.title)}</b><span class="muted">${esc(c.desc)}</span>${c.badge && c.badge() ? `<span><span class="chip">${esc(c.badge())}</span></span>` : ''}</span></button>`).join('')}</div>
   </section>`;
 }
 
@@ -1174,12 +1204,12 @@ function render() {
   if (CONFIG.MODE === 'test') { const b = $('#banner'); b.textContent = STORAGE_OK ? '테스트 모드: 올린 사진과 결과물은 이 브라우저에만 저장됩니다. AI 결과는 예시 초안입니다.' : '테스트 모드: 이 창은 저장이 막혀 있어서 새로고침하면 올린 사진이 사라져요. 파일을 내려받아 크롬이나 엣지로 열면 저장됩니다.'; b.classList.remove('hidden'); }
   document.body.classList.toggle('inapp', !!S.user);
   if (!S.user) { app.innerHTML = loginView(); return; }
-  const tabs = [['home', '홈', '🏠'], ...HOME_CARDS.filter(c => c.roles.includes(S.user.role) && (!c.can || c.can())).map(c => [c.tab, c.short || c.title, c.icon])];
+  const tabs = [['home', '홈', '🏠'], ...homeCards().map(c => [c.tab, c.short || c.title, c.icon, c.cat])];
   if (!tabs.some(t => t[0] === S.tab)) S.tab = tabs[0][0];
   const who = S.user.role === 'student' ? userName(S.user.id) : S.user.role === 'teacher' ? `${S.user.name} (${S.user.subject})` : '마스터';
-  const body = { home: homePage, board: boardPage, library: libraryPage, approve: approvePage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage, after: afterPage, perms: permsPage, tasks: tasksPage, notice: noticePage, wrong: wrongPage, record: recordPage, archive: archivePage }[S.tab]();
-  app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로"><span class="logo" aria-hidden="true">📒</span>학교 활동 모음집</button><nav class="tabs" aria-label="메뉴">${tabs.map(([k, l, ic]) => `<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}"><span class="ti" aria-hidden="true">${ic}</span><span>${l}</span></button>`).join('')}</nav><div class="who"><span>${S.user.role !== 'master' ? `<button type="button" class="linkbtn" data-act="mySch" title="내 학교 보기·바꾸기" style="font-weight:700;padding:0">🏫 ${esc(S.user.schoolName || '학교 없음')}</button> · ` : ''}${esc(who)}</span><button class="btn sm" data-act="myPw">비밀번호 변경</button><button class="btn sm" data-act="logout">로그아웃</button></div></header><div class="wrap">${S.myPw ? myPwView() : ''}${S.mySch ? mySchView() : ''}${body}</div>`;
-  hydrate(); boardLive();
+  const body = { home: homePage, board: boardPage, library: libraryPage, approve: approvePage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage, after: afterPage, perms: permsPage, tasks: tasksPage, notice: noticePage, wrong: wrongPage, record: recordPage, archive: archivePage, manual: () => manualPage() }[S.tab]();
+  app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로"><span class="logo" aria-hidden="true">📒</span>학교 활동 모음집</button><nav class="tabs" aria-label="메뉴">${tabs.map(([k, l, ic, ct], i) => `${i > 1 && ct !== tabs[i - 1][3] ? '<span class="tsep" aria-hidden="true"></span>' : ''}<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}"><span class="ti" aria-hidden="true">${ic}</span><span>${l}</span></button>`).join('')}</nav><div class="who"><span>${S.user.role !== 'master' ? `<button type="button" class="linkbtn" data-act="mySch" title="내 학교 보기·바꾸기" style="font-weight:700;padding:0">🏫 ${esc(S.user.schoolName || '학교 없음')}</button> · ` : ''}${esc(who)}</span><button class="btn sm" data-act="myPw">비밀번호 변경</button><button class="btn sm" data-act="logout">로그아웃</button></div></header>${manWrap(`<div class="wrap">${S.myPw ? myPwView() : ''}${S.mySch ? mySchView() : ''}${body}</div>`)}`;
+  manAfter(); hydrate(); boardLive();
 }
 async function hydrate() {
   for (const img of [...document.querySelectorAll('img[data-file]')]) { const f = byId(img.dataset.file); if (!f || !isDocFile(f)) continue;
@@ -1244,6 +1274,7 @@ function myPwView() {
    <div class="actions"><button class="btn primary">바꾸기</button><button type="button" class="btn" data-act="myPw">닫기</button></div></form>`;
 }
 function loginView() {
+  if (S.screen === 'manual') return `<div class="wrap">${manualPage(true)}</div>`;
   if (S.screen === 'setup') return `<div class="login"><form class="card" data-submit="saveSetup"><h1 style="margin:0;font-size:22px">Supabase 연결 설정</h1>
    <p class="muted" style="margin:0">Supabase 프로젝트의 Settings → API(또는 Data API)에서 Project URL과 anon public key를 복사해 넣으세요. service_role 키는 절대 넣지 마세요. 이 브라우저에만 저장됩니다.</p>
    <label class="field">Project URL<input name="url" placeholder="https://xxxx.supabase.co" value="${esc(CONFIG.SUPABASE_URL)}"></label>
@@ -1307,6 +1338,7 @@ function loginView() {
   <button class="btn primary" style="height:50px;font-size:17px">로그인</button><p id="loginErr" class="muted" style="margin:0;color:var(--red)"></p>
   <div class="loginlinks"><button type="button" class="linkbtn" data-act="screen" data-v="findId">아이디 찾기</button><span>|</span><button type="button" class="linkbtn" data-act="screen" data-v="findPw">비밀번호 찾기</button></div>
   <button type="button" class="joinbtn" data-act="screen" data-v="join">처음이에요? 회원가입</button>
+  <button type="button" class="btn" data-act="screen" data-v="manual">📖 사용 설명서 보기</button>
   ${hint}
   <div class="actions" style="justify-content:space-between;align-items:center"><button type="button" class="linkbtn muted" data-act="screen" data-v="privacy" style="font-size:12px">개인정보 처리방침</button>${CONFIG.FIXED ? '' : '<button type="button" class="btn sm" data-act="screen" data-v="setup">Supabase 연결 설정</button>'}</div></form></div>`;
 }
@@ -3742,6 +3774,209 @@ Object.assign(CHANGE, {
   tplAll: el => { S.filt.tplAll = el.checked; render(); },
   arChk: el => { S.arcChk = el.checked; render(); },
 });
+
+/* ---------- 2026-12-18 사용 설명서: 홈 '사용 설명서' 탭(인터넷으로 보기·PDF 저장) + 컴퓨터 화면 왼쪽 도움말 패널 ---------- */
+// 각 화면 설명. r: 누구에게 보이는지(all·student·teacher·master·staff=선생님+마스터), v: 활동 내기 안의 세부 화면, d: 한 줄 설명, l: 순서대로 하는 일, tip: 알아 두기
+const MANUAL = [
+  { k: 'start', icon: '🚀', t: '처음 시작하기', s: [
+    { r: 'all', h: '로그인', l: ['첫 화면에서 **학교**를 검색해 고릅니다. (한 번 고르면 다음부터 기억해요)', '**아이디**와 **비밀번호**를 넣고 **로그인**을 누릅니다.', '로그인하면 **홈**이 나와요. 홈의 큰 카드를 누르면 그 기능으로 갑니다.'], tip: ['아이디를 잊었으면 **아이디 찾기**, 비밀번호를 잊었으면 **비밀번호 찾기**를 누르세요. 가입할 때 넣은 이메일로 인증번호가 가요.', '비밀번호는 오른쪽 위 **비밀번호 변경**에서 바꿀 수 있어요.'] },
+    { r: 'all', h: '회원가입', l: ['로그인 화면의 **처음이에요? 회원가입**을 누릅니다.', '**학생**인지 **교사**인지 고릅니다.', '학교를 검색해 고르고, 학생은 학년·반·번호·이름을, 교사는 이름·과목을 넣습니다.', '아이디를 정하고 **중복 확인**을 누릅니다. (중복 확인을 해야 가입할 수 있어요)', '이메일로 온 **인증번호**를 넣고 개인정보 수집에 동의하면 가입 신청이 끝나요.', '학생은 같은 학교 선생님이, 교사는 사이트 담당자(마스터)가 **승인**해야 로그인할 수 있어요.'], tip: ['교사는 **재직증명서**(사진·PDF, 5MB까지)를 올리거나 **사이트 담당자에게 연락**하는 방법 중 하나를 골라요.', '만 14세 이상만 직접 가입할 수 있어요.'] },
+    { r: 'all', h: '화면 둘러보기', l: ['맨 위 줄에 **메뉴 탭**이 있어요. 지금 보고 있는 탭은 진하게 표시돼요.', '왼쪽 위 **📒 학교 활동 모음집**을 누르면 언제든 홈으로 돌아가요.', '오른쪽 위 **🏫 학교 이름**을 누르면 내 학교를 보고 바꿀 수 있어요. (여러 학교에 다니는 선생님)', '컴퓨터에서는 화면 왼쪽에 **지금 화면 설명**이 나와요. 가장자리를 끌어 넓이를 바꾸고, **✕**로 끌 수 있어요. 끈 뒤에는 왼쪽 아래 **📖 설명** 버튼으로 다시 켭니다.'], tip: ['휴대폰에서는 메뉴 탭이 아래쪽에 있고, 옆으로 밀면 더 있어요.', '홈의 **앱처럼 설치하기**를 누르면 휴대폰 바탕화면에 아이콘이 생겨요.'] },
+  ] },
+  { k: 'home', icon: '🏠', t: '홈', s: [
+    { r: 'all', d: '내가 쓸 수 있는 기능이 큰 카드로 모여 있는 첫 화면이에요.', h: '이렇게 써요', l: ['카드를 누르면 그 기능 화면으로 갑니다.', '카드 아래의 노란 표시(예: "안 낸 활동 2개", "승인 대기 3명")는 지금 해야 할 일이에요. 맨 위 알림 줄을 눌러도 바로 가요.', '**🔔 새 소식**에는 새 공지, 새 피드백, 새 자료가 모여요. 다 봤으면 **모두 읽음**을 누르세요.'] },
+    { r: 'student', h: '학생에게', l: ['선생님이 활동을 내면 **할 일** 카드에 "안 낸 활동"이 떠요.', '선생님이 틀린 문항을 표시하면 **오답 모음** 카드에 "다시 풀 문항"이 떠요.'] },
+    { r: 'staff', h: '선생님·마스터에게', l: ['가입 신청이 오면 **가입 승인**(마스터는 **계정 관리**) 카드에 숫자가 떠요.', '권한에 따라 보이는 카드가 달라요. 권한은 학교 관리자나 마스터가 **교사 권한**에서 줘요.'] },
+  ] },
+  { k: 'manual', icon: '📖', t: '사용 설명서', s: [
+    { r: 'all', d: '모든 화면의 사용법을 한곳에 모은 곳이에요.', h: '이렇게 써요', l: ['위의 **학생용 / 선생님용 / 마스터용**을 눌러 보고 싶은 설명서를 고릅니다.', '**목차**에서 화면 이름을 누르면 그 설명으로 바로 내려가요.', '**📄 PDF로 내려받기**를 누르고, 인쇄 창의 대상에서 **PDF로 저장**을 고르면 PDF 파일로 받아져요.'], tip: ['로그인하지 않아도 로그인 화면의 **📖 사용 설명서**에서 볼 수 있어요.'] },
+  ] },
+  { k: 'library', icon: '📂', t: '자료실', s: [
+    { r: 'all', d: '선생님이 올린 교과별 학습 자료(한글·PDF·PPT 등)를 내려받는 곳이에요.', h: '자료 찾고 받기', l: ['위의 교과 단추를 눌러 교과를 고릅니다.', '**🔍 자료 찾기** 칸에 제목·설명·파일 이름·선생님 이름을 넣고 **찾기**를 누릅니다.', '**정렬**에서 정한 순서·최신순·오래된 순·이름순을 고를 수 있어요.', '자료의 **⬇️ 내려받기**를 누르면 파일이 받아져요.'] },
+    { r: 'staff', h: '자료 올리기 (선생님·마스터)', l: ['**📤 자료 올리기**에서 **파일 고르기**를 누릅니다. 여러 개를 한 번에 고를 수 있어요(한 파일 20MB까지).', '**제목**과 **설명**을 넣습니다. 제목을 비우면 파일 이름으로 들어가요.', '**올리기**를 누르면 우리 학교 학생이 바로 볼 수 있어요.', '**위로 / 아래로**로 자료 순서를 바꾸고, 필요 없는 자료는 **삭제**합니다.'], tip: ['선생님은 자기 교과 자료실에만 올려요. 마스터가 올린 자료는 모든 학교에 보여요.'] },
+  ] },
+  { k: 'files', icon: '📷', t: '사진 또는 파일 올리기 (내 파일)', s: [
+    { r: 'student', d: '활동지, 프린트 풀이, 만든 교구를 사진이나 파일로 올리고 내 파일을 정리하는 곳이에요.', h: '올리기', l: ['**1. 교과 고르기**에서 교과를 누릅니다.', '**2. 활동 종류 고르기**에서 탐구 활동지 / 차시 프린트 / 만든 교구 중 하나를 고릅니다. 차시 프린트면 **차시**도 고르세요.', '선생님이 낸 활동이 있으면 **📌 선생님이 낸 활동에 올리기**에서 그 활동을 고릅니다. (교과·종류가 저절로 맞춰져요)', '모둠 작품이면 **👥 누구 작품인가요?**에서 모둠을 고릅니다. 모둠 친구들의 내 파일에도 함께 보여요.', '**3. 사진·파일 고르기**(또는 휴대폰의 **바로 촬영**)를 누르면 올라가요.'], tip: ['종이를 비스듬히 찍었다면 **📐 올리기 전에 사진 반듯하게 펴기**를 켜고 올리세요. 스캔한 것처럼 펴져요.', '**한 줄 성찰**과 **✅ 스스로 확인** 체크는 안 해도 올릴 수 있어요.', '인터넷이 끊겨도 올리기를 누르면 기다렸다가 다시 연결될 때 저절로 올라가요.', '휴대폰 사진첩이나 카메라에서 찍은 사진을 고르고 **공유 → 학교 활동 모음집**을 누르면 여기로 바로 와요. 교과·종류를 고르고 **📤 공유한 파일 올리기**를 누르세요. (홈에서 **앱처럼 설치하기**를 한 안드로이드 휴대폰)', '아이폰은 공유 목록에 안 나와요. 이 화면의 **바로 촬영**을 눌러 찍으면 바로 올라가요.', '한 번에 2장 이상 올린 사진은 한 묶음으로 보여요.'] },
+    { r: 'student', h: '내 파일 정리', l: ['**위로 / 아래로**로 순서를 바꾸고, **정렬**에서 이름순으로도 볼 수 있어요.', '**수정**으로 이름·교과·활동 종류를 바꾸고, **삭제**로 지웁니다.', '**✏️ 그리기**로 사진 위에 펜으로 쓰거나 그릴 수 있어요. 저장할 때 원본을 덮어쓸지, 새 파일로 저장할지 골라요.', '**📐 반듯하게**로 이미 올린 사진도 펼 수 있어요.', '잘한 작품은 **☆ 대표작으로 고르기**를 누르면 포트폴리오에 모여요.'] },
+    { r: 'student', h: '피드백 보고 다시 내기', l: ['선생님 피드백·점수 기준표·결과물(보고서)은 파일을 누르면 아래에 보여요.', '고쳐서 다시 내려면 **✍️ 고쳐서 다시 내기**로 새 사진을 올립니다. 이전 판과 나란히 비교할 수 있어요.'] },
+  ] },
+  { k: 'list', icon: '🗂️', t: '학생 파일', s: [
+    { r: 'teacher', d: '우리 학교 학생들이 내 교과에 올린 사진과 파일을 보고 피드백하는 곳이에요.', h: '찾아보기', l: ['학년·반·번호·이름으로 학생을 검색합니다.', '**종류**(탐구 활동지·차시 프린트·만든 교구)와 **정렬**을 골라 목록을 좁힙니다.', '**보기**를 누르면 사진이 크게 열리고, **다운로드**로 받을 수 있어요.'] },
+    { r: 'teacher', h: '피드백 주기', l: ['사진을 연 뒤 **피드백** 칸에 글을 씁니다. 자주 쓰는 말은 **✚ 지금 글을 버튼으로**를 눌러 버튼으로 저장해 두면 한 번에 넣을 수 있어요.', '**🎤 음성 피드백**으로 60초까지 녹음할 수 있어요.', '**점수** 칸에 85, 8/10, A처럼 적고 **저장**합니다. 점수는 선생님과 마스터만 봐요.', '활동에 평가 기준표가 붙어 있으면 **📏 평가 기준표**의 칸을 누르기만 하면 채점이 저장돼요.', '잘한 작품은 **🌟 친구 작품 갤러리에 보이기**를 켤 수 있어요. (갤러리 기능이 켜져 있을 때 학생들이 봐요)'] },
+    { r: 'teacher', h: '모아서 내보내기', l: ['**📕 학생별 활동 모음 PDF**: 검색한 학년·반 학생들의 올해 활동을 학생별로 모아 인쇄하거나 PDF로 저장해요.', '**내 Claude에서 포트폴리오 정리하기**: 글이 복사되고 Claude 새 대화가 열려요. 대화창에 붙여 넣기(Ctrl+V) 하세요.'] },
+  ] },
+  { k: 'board', icon: '🖼️', t: '활동 보드', s: [
+    { r: 'all', d: '교과별로 올라온 사진을 한눈에 보는 게시판이에요. 새 사진이 올라오면 바로 나타나요.', h: '이렇게 써요', l: ['위에서 **교과**와 **종류**를 고릅니다.', '사진을 누르면 크게 보이고, **◀ 이전 / 다음 ▶**으로 넘겨 봐요.', '**내려받기**로 받고, **자세히**로 정보를 봅니다.'] },
+    { r: 'student', h: '학생에게', l: ['학생은 보드에서 **내가 올린 것**만 보여요. **📷 사진 또는 파일 올리기**로 바로 올릴 수 있어요.', '마스터가 **친구 작품 갤러리**를 켜면 선생님이 고른 친구 작품이 보이고 ❤로 좋아요를 누를 수 있어요.'] },
+    { r: 'staff', h: '선생님·마스터에게', l: ['**학생 찾기** 칸에 학년·반·번호·이름을 넣어 걸러 봅니다.', '**📽️ 발표 화면**을 누르면 보이는 작품을 전자칠판에 크게 띄워요. 방향키(← →)로 넘기고, **이름 보이기**를 끄면 이름이 가려져요. **⛶ 전체 화면**도 돼요.'], tip: ['마스터는 여기서 **🌟 친구 작품 갤러리 켜기** 스위치를 켜고 끌 수 있어요. 가정통신문 동의를 받은 뒤에 켜세요.'] },
+  ] },
+  { k: 'sheet', icon: '✏️', t: '프린트 풀이', s: [
+    { r: 'student', d: '차시 프린트로 올린 풀이를 문항별로 크게 보고, 풀이와 선생님 피드백을 확인하는 곳이에요.', h: '이렇게 써요', l: ['차시를 고릅니다.', '문항 번호를 누르면 그 부분이 크게 보이고, 풀이와 피드백이 나와요.', '선생님이 표시한 문항(계산 실수·개념 다시)은 **오답 모음**에도 모여요.'] },
+    { r: 'teacher', d: '학생들의 차시 프린트 풀이를 문항별로 보고 표시하는 곳이에요.', h: '이렇게 써요', l: ['차시와 학생을 고르고 문항 번호를 눌러 크게 봅니다.', '문항마다 **잘함 / 계산 실수 / 개념 다시 / 빈칸**을 눌러 표시합니다. 표시한 문항은 학생의 오답 모음으로 가요.', '**같은 문항 모아 보기**로 한 문항에 대한 여러 학생의 풀이를 나란히 봐요.', '**문항별 통계**로 문항마다 잘함 비율을 확인해요.'] },
+  ] },
+  { k: 'portfolio', icon: '📚', t: '포트폴리오', s: [
+    { r: 'student', d: '공개된 탐구 보고서와 대표작을 학년별로 모아 보는 곳이에요.', h: '이렇게 써요', l: ['공개된 탐구 보고서를 보고, **고치기**로 제목·내용을 내 말로 고쳐 넣을 수 있어요. **AI 원본으로**를 누르면 처음 내용으로 돌아가요.', '**대표작**, **학년 타임라인**, **성취기준**으로 한 해 활동을 돌아봐요.', '**📕 한 해 활동 모음 PDF**를 누르고 **PDF로 저장 (인쇄)**를 고르면 내 활동을 PDF로 받아 둘 수 있어요.'] },
+  ] },
+  { k: 'tasks', icon: '📌', t: '할 일 / 활동 내기', s: [
+    { r: 'student', d: '선생님이 낸 활동을 마감일 안에 내는 곳이에요.', h: '할 일 (학생)', l: ['활동 목록에서 **⏳ 아직 안 냈어요** 표시를 확인합니다.', '활동을 눌러 설명과 마감일을 보고, **사진 또는 파일 올리기**에서 그 활동을 골라 올립니다.', '낸 활동은 ✅로 바뀌고, **내 파일 보기**로 확인할 수 있어요.', '선생님이 **✋ 수업 끝 한 문항**을 내면 여기 맨 위에 나와요. 답을 고르거나 쓰고 내면 끝!'], tip: ['마감일이 지나서 내면 "늦게 냄"으로 표시돼요.'] },
+    { r: 'staff', v: 'list', d: '활동을 내고 누가 냈는지 확인하는 곳이에요. 위의 단추로 세부 화면을 바꿔요.', h: '📌 활동과 제출 현황', l: ['**✚ 새 활동 내기**를 누릅니다.', '제목, 활동 종류, **마감일**, 대상 학년·반(비우면 모두), 설명을 넣습니다.', '필요하면 **학생 자기평가 항목**, **평가 기준표**, **성취기준**도 넣고 저장합니다.', '활동을 누르면 **냄 / 늦게 냄 / 안 냄** 현황이 나와요. **안 낸 학생만 보기**, **📋 안 낸 학생 이름 복사**도 할 수 있어요.', '**📽️ 발표 화면**으로 낸 작품을 전자칠판에 띄웁니다.'] },
+    { r: 'staff', v: 'rubric', h: '📏 평가 기준표', l: ['**✚ 새 평가 기준표 만들기**를 누릅니다.', '한 줄에 기준 하나씩 "기준 이름: 1단계 / 2단계 / 3단계" 모양으로 적고 저장합니다. (단계 2~5개)', '활동을 낼 때 기준표를 붙이면, 학생 파일에서 칸만 눌러 채점할 수 있어요. 학생도 결과를 표로 봐요.'] },
+    { r: 'staff', v: 'mastery', h: '🎯 성취기준 현황', l: ['학년·반을 검색하면 학생마다 성취기준별로 **도달 / 거의 / 도움 필요 / 근거 없음**이 표로 나와요.', '근거는 프린트 문항 표시와 평가 기준표 채점이에요. 차시나 활동에 성취기준을 넣어야 나와요.'] },
+    { r: 'staff', v: 'exit', h: '✋ 수업 끝 한 문항', l: ['**✚ 새 질문 내기**를 누르고 질문을 씁니다.', '답하는 방법을 **짧은 답** 또는 **고르기**로 정합니다. 고르기면 보기를 한 줄에 하나씩 적어요(6개까지).', '**질문 내기**를 누르면 학생 휴대폰 **할 일**에 바로 떠요.', '답이 모이면 결과를 보고, **📽️ 크게 보기**로 전자칠판에 띄웁니다. 다 끝나면 질문을 닫아요.'], tip: ['**학생 이름 보기**를 끄면 누가 답했는지 가려져요.'] },
+    { r: 'staff', v: 'group', h: '👥 모둠', l: ['**✚ 새 모둠 만들기**에서 학년·반을 고르고, 모둠 이름과 모둠원(10명까지)을 골라 저장합니다.', '한 번에 나누려면 **⚡ 반 전체 자동으로 나누기**에서 한 모둠 인원을 정하고 **번호 순서로 나누기**를 누릅니다.', '학생이 올릴 때 **모둠 작품**으로 고르면 모둠원 모두의 내 파일에 함께 보여요.', '**📽️ 발표**로 모둠 작품을 크게 띄워요.'] },
+    { r: 'staff', v: 'tpl', h: '🎁 활동 틀 나눔', l: ['**📤 내가 만든 틀 나누기**에서 나누고 싶은 활동이나 기준표의 **나누기**를 켭니다. 다른 학교 선생님도 보고 복사할 수 있어요(학생 이름·작품은 안 보여요).', '**🎁 다른 선생님이 나눈 틀**에서 마음에 드는 것을 **📥 내 활동으로 복사**(기준표는 **📥 내 기준표로 복사**)합니다.', '복사한 활동은 마감일·대상이 비어 있어요. **고치기**로 채운 뒤 내세요.'] },
+  ] },
+  { k: 'wrong', icon: '🔁', t: '오답 모음', s: [
+    { r: 'student', d: '선생님이 "계산 실수"나 "개념 다시"로 표시한 문항을 모아 다시 푸는 곳이에요.', h: '이렇게 써요', l: ['**아직** 칸에 다시 풀 문항이 모여 있어요. **풀이 보기**로 풀이를 확인합니다.', '종이에 다시 풀고 **📷 다시 풀어 올리기**로 사진을 올립니다.', '다 풀었으면 **✔ 해결했어요**를 누르면 **해결** 칸으로 옮겨져요. 잘못 눌렀으면 **되돌리기**.', '**프린트에서 보기**로 원래 프린트를 볼 수 있어요.'] },
+  ] },
+  { k: 'notice', icon: '📢', t: '공지', s: [
+    { r: 'student', d: '선생님 공지를 보는 곳이에요.', h: '이렇게 써요', l: ['새 공지는 홈 카드와 새 소식에 숫자로 떠요.', '공지를 열어 읽으면 읽음으로 표시돼요.'] },
+    { r: 'staff', d: '학생들에게 공지를 쓰고 누가 읽었는지 보는 곳이에요.', h: '공지 쓰기', l: ['**✚ 새 공지 쓰기**를 누릅니다.', '제목과 내용을 쓰고, 대상 학년·반을 고릅니다. (안 고르면 모두에게 가요)', '**공지 올리기**를 누르면 학생 홈에 바로 떠요.', '공지 아래에서 읽은 학생 수와 안 읽은 학생을 확인합니다.'] },
+  ] },
+  { k: 'record', icon: '📝', t: '세특 초안', s: [
+    { r: 'staff', d: '학생의 한 해 활동을 모아 세부능력 및 특기사항 초안을 만드는 곳이에요.', h: '이렇게 써요', l: ['학년도·학년·반을 고르면 왼쪽에 학생 목록이 나와요.', '학생을 누르면 그 학생의 활동 기록(올린 활동, 성찰, 피드백, 평가)과 **세특 문장** 초안이 나와요.', '초안을 읽고 사실에 맞게 고쳐 쓴 뒤 **저장**합니다. 글자 수(바이트)가 함께 보여요.', '**📋 복사**로 나이스에 붙여 넣고, 처음부터 다시 만들려면 **↺ 초안 다시 만들기**.'], tip: ['자동으로 만든 초안이에요. 사실과 다른 내용이 없는지 꼭 확인하세요.', '선생님은 자기 교과 학생 또는 "생활기록부 담당" 권한이 있을 때 볼 수 있어요.'] },
+  ] },
+  { k: 'approve', icon: '✅', t: '가입 승인', s: [
+    { r: 'teacher', d: '우리 학교 학생의 가입 신청을 승인하는 곳이에요. 학교 관리자는 선생님 가입도 승인해요.', h: '이렇게 써요', l: ['승인 대기 목록에서 이름·학년·반·번호를 확인합니다.', '맞으면 **승인**, 아니면 **거절**을 누릅니다.', '학교 관리자는 선생님의 **재직증명서 보기**로 서류를 확인한 뒤 승인해요. 승인하거나 거절하면 서류는 바로 지워져요.'] },
+  ] },
+  { k: 'after', icon: '🏫', t: '방과후', s: [
+    { r: 'student', d: '방과후 수업을 신청하고 출석과 소감문을 확인하는 곳이에요.', h: '학생', l: ['**신청할 수 있는 방과후**에서 수업을 보고 **신청하기**를 누릅니다. 정원이 차면 대기자로 들어갈 수 있어요.', '**내 방과후**에서 내 출석을 확인합니다.', '수업이 끝나면 **✍️ 소감문**에 배운 점, 만족도, 바라는 점을 써서 냅니다.'] },
+    { r: 'staff', d: '방과후 수업을 열고 명단·출석·운영일지·소감문을 관리하는 곳이에요.', h: '선생님', l: ['**＋ 방과후 개설**에서 프로그램명, 기간, 대상, 정원, "정원이 차면(선착순 마감 / 대기자로 더 받기)"을 넣고 저장합니다.', '방과후 총괄 선생님이 **승인**하면 학생에게 보여요.', '수업을 열고 **명단**에서 신청 학생을 보고, 대기자를 **명단에 넣기**, 학생을 직접 **＋ 넣기** 할 수 있어요.', '**운영일지**에서 **＋ 수업 넣기**로 날짜·시간·지도 내용을 적으면 출석부 칸이 생겨요.', '**출석부**에서 칸을 눌러 출석을 표시하고(**모두 ○**도 가능), **📊 엑셀** 또는 **🖨️ 인쇄**로 내보내요.', '**소감문**에서 학생 소감과 평균 만족도를 보고 엑셀로 받아요.'] },
+  ] },
+  { k: 'perms', icon: '🔑', t: '교사 권한', s: [
+    { r: 'staff', d: '선생님마다 맡은 일을 정해 주는 곳이에요. 학교 관리자와 마스터만 보여요.', h: '이렇게 써요', l: ['선생님 이름 옆의 권한을 켜고 끕니다: **교과**, **방과후**, **방과후 총괄**, **생활기록부 담당**, **학교 관리자**.', '한 선생님에게 여러 권한을 줄 수 있어요. 바꾸면 바로 저장돼요.'], tip: ['학교 관리자는 마스터만 정할 수 있어요.'] },
+  ] },
+  { k: 'report', icon: '🧩', t: '사진내용 정리', s: [
+    { r: 'master', d: '학생 사진을 AI로 정리해 2D/3D 보고서를 만들고 공개하는 곳이에요.', h: '이렇게 써요', l: ['교과와 상태를 골라 정리할 사진을 찾습니다.', '사진을 고르고 **보고서 만들기**를 누릅니다. 평면 내용은 2D, 입체 내용은 3D로 만들어져요.', '제목·구성·3D 모양·2D 자료를 고친 뒤 **저장**합니다.', '**저장하고 학생·선생님께 공개**를 누르면 학생 내 파일과 포트폴리오에 보여요. 되돌리려면 **공개 취소**.'] },
+  ] },
+  { k: 'feedback', icon: '💬', t: '풀이 피드백', s: [
+    { r: 'master', d: '차시 프린트 풀이에 문항별 풀이와 문장 피드백을 다는 곳이에요.', h: '이렇게 써요', l: ['차시를 고르고 학생 사진을 엽니다.', '문항 번호를 고른 뒤 사진 위를 끌어서 그 문항의 영역을 정합니다. (초록 밑줄 = 영역이 정해진 문항)', '**AI 초안 만들기**로 전체 문항 초안을 만들고, **풀이**와 **피드백** 칸을 고쳐요. 칸을 벗어나면 바로 저장돼요.', '**학생·선생님께 공개**를 누르면 학생이 프린트 풀이 화면에서 봐요.'] },
+  ] },
+  { k: 'lessons', icon: '🗓️', t: '차시 관리', s: [
+    { r: 'master', d: '차시와 문항, 정답, 성취기준을 등록하는 곳이에요.', h: '이렇게 써요', l: ['**새 차시 등록**에서 교과, 차시 번호, 단원, 제목을 넣습니다.', '**성취기준**은 쉼표로 여러 개 넣을 수 있어요. 예: [9수04-05], [9수04-06]', '**문항**은 한 줄에 하나씩 "문제 | 정답" 모양으로 적습니다. 정답은 비워도 돼요.', '**고치기**, **삭제**로 관리합니다.'] },
+  ] },
+  { k: 'stats', icon: '📊', t: '사이트 현황', s: [
+    { r: 'master', d: '가입한 사람과 올라온 사진을 한눈에 보는 곳이에요.', h: '볼 수 있는 것', l: ['학생·선생님·승인 대기·학교 수, 올라온 사진과 공개된 결과물 수', '최근 7일 올라온 사진, 교과별·활동 종류별 사진, 정리 상태', '학교별 가입 인원과 최근 올라온 사진 목록'] },
+  ] },
+  { k: 'archive', icon: '🗄️', t: '학년말 보관', s: [
+    { r: 'master', d: '지난 학년 자료를 압축 파일로 받고, 사이트에서 지워 저장 공간을 비우는 곳이에요.', h: '이렇게 써요', l: ['**💾 저장 공간 확인하기**로 얼마나 찼는지 봅니다. 80%를 넘으면 정리하세요.', '**1. 보관할 자료 고르기**에서 학년도·학교·학년·교과를 고릅니다.', '**2. 압축 파일로 내려받기**를 누릅니다. 학교/학생/교과/활동 종류 폴더와 목록.csv가 들어 있어요. 받으면 **✅ 받았어요**.', '압축 파일을 열어 잘 받아졌는지 확인하고 **압축 파일을 열어 확인했어요**에 체크한 뒤 **3. 사이트에서 지우기**를 누릅니다.'], tip: ['⚠️ 지운 파일은 되돌릴 수 없어요. 꼭 압축 파일을 먼저 확인하세요.', '파일이 많으면 학년이나 교과를 나눠 여러 번 받으세요.'] },
+  ] },
+  { k: 'accounts', icon: '👥', t: '계정 관리', s: [
+    { r: 'master', d: '가입 승인, 계정 만들기, 비밀번호 초기화를 하는 곳이에요.', h: '이렇게 써요', l: ['맨 위 승인 대기 표에서 가입 신청을 **승인** 또는 **거절**합니다. 교사는 **재직증명서 보기** 또는 **담당자 연락** 표시를 확인하세요.', '**학교 추가 요청**이 오면 승인하면 그 선생님이 다른 학교도 고를 수 있어요.', '**계정 한꺼번에 만들기**에 한 줄에 한 명씩(쉼표 또는 엑셀에서 복사한 칸) 붙여 넣고 **계정 만들기**를 누릅니다. 비밀번호는 6자 이상.', '계정 목록에서 **비밀번호 바꾸기**로 새 비밀번호를 정해 줄 수 있어요.'] },
+  ] },
+];
+const MAN_ROLE = { student: '학생', teacher: '선생님', master: '마스터' };
+const manFor = (sec, role) => sec.r === 'all' || sec.r === role || (sec.r === 'staff' && role !== 'student');
+const manMd = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+function manSecHTML(x, open) {
+  return `<div class="mansec">${x.d ? `<p class="mand">${manMd(x.d)}</p>` : ''}<h4>${esc(x.h)}</h4><ol>${x.l.map(t => `<li>${manMd(t)}</li>`).join('')}</ol>${(x.tip || []).map(t => `<p class="mantip">${/^⚠️/.test(t) ? '' : '💡 '}${manMd(t)}</p>`).join('')}</div>`;
+}
+// 설명서 탭: 역할 고르기·목차·모든 화면 설명·PDF 저장(인쇄 창 → PDF로 저장)
+function manualPage(guest) {
+  const role = S.manRole || (S.user ? S.user.role : 'student');
+  const parts = MANUAL.map(p => [p, p.s.filter(x => manFor(x, role))]).filter(([, s]) => s.length);
+  const pills = Object.entries(MAN_ROLE).map(([k, l]) => `<button class="pill${k === role ? ' on' : ''}" data-act="manRole" data-v="${k}" aria-pressed="${k === role}">${l}용</button>`).join('');
+  return `<section class="manual">${guest ? '<div class="actions noprint" style="margin-bottom:10px"><button type="button" class="btn" data-act="screen" data-v="">← 로그인으로</button></div>' : ''}
+   <div class="card manhead"><div><h2 style="margin:0">📖 학교 활동 모음집 사용 설명서 <span class="chip">${MAN_ROLE[role]}용</span></h2><p class="muted" style="margin:4px 0 0">화면마다 무엇을 어떻게 하는지 정리했어요. 컴퓨터에서는 각 화면 왼쪽에도 그 화면 설명이 나와요.</p></div>
+    <div class="actions noprint"><button class="btn primary" data-act="manPdf">📄 PDF로 내려받기</button>${!guest && manOff() ? '<button class="btn" data-act="manOpen">📖 화면 옆 설명 켜기</button>' : ''}</div>
+    <div class="pills noprint">${pills}</div>
+    <p class="muted noprint" style="margin:0;font-size:13px">PDF로 내려받기를 누르면 인쇄 창이 열려요. 대상(프린터)에서 <b>PDF로 저장</b>을 고르고 저장을 누르세요.</p></div>
+   <div class="card mantoc"><b>목차</b><div class="mantocg">${parts.map(([p], i) => `<a href="#man-${p.k}" data-act="manGo" data-v="${p.k}">${i + 1}. ${p.icon} ${esc(p.t)}</a>`).join('')}</div></div>
+   ${parts.map(([p, s], i) => `<div class="card manpart" id="man-${p.k}"><h3>${i + 1}. ${p.icon} ${esc(p.t)}</h3>${s.map(x => manSecHTML(x)).join('')}</div>`).join('')}
+  </section>`;
+}
+// 컴퓨터 화면 왼쪽 도움말 패널 (휴대폰 760px 이하에서는 CSS로 숨김)
+const manOff = () => LS.get('photo-site.manOff') === '1';
+const manW = () => { const w = +LS.get('photo-site.manW'); return w >= 200 ? w : Math.round(Math.max(240, Math.min(420, window.innerWidth / 5))); };
+function manSideHTML() {
+  const role = S.user.role, p = MANUAL.find(x => x.k === S.tab) || MANUAL[1];
+  let s = p.s.filter(x => manFor(x, role));
+  if (S.tab === 'tasks' && role !== 'student') { const v = S.tkView || 'list'; s = s.filter(x => !x.v || x.v === v); }
+  const start = S.tab === 'home' ? MANUAL[0].s.filter(x => manFor(x, role)).slice(2) : [];
+  return `<aside class="manside noprint" aria-label="이 화면 설명" style="width:${manW()}px"><div class="manbar"><b>📖 ${esc(p.t)} 설명</b><button class="manx" data-act="manClose" title="설명 끄기" aria-label="설명 끄기">✕</button></div>
+   <div class="manbody">${s.map(x => manSecHTML(x)).join('') || '<p class="muted">이 화면 설명을 준비 중이에요.</p>'}${start.map(x => manSecHTML(x)).join('')}
+   ${S.tab !== 'manual' ? '<button class="btn sm" data-act="tab" data-v="manual" style="margin-top:8px">📖 전체 사용 설명서 보기</button>' : ''}</div>
+   <div class="mangrip" title="끌어서 넓이 바꾸기" aria-hidden="true"></div></aside>`;
+}
+function manWrap(html) {
+  if (!S.user) return html;
+  return manOff() ? `<div class="manlay">${html}</div><button class="manfab noprint" data-act="manOpen" title="이 화면 설명 보기">📖 설명</button>` : `<div class="manlay">${manSideHTML()}<div class="manmain">${html}</div></div>`;
+}
+function manAfter() {
+  const side = document.querySelector('.manside'); if (!side) return;
+  const top = document.querySelector('.topbar')?.offsetHeight || 0; side.style.top = top + 'px'; side.style.height = `calc(100vh - ${top}px)`;
+  const key = S.tab + '/' + (S.tkView || ''), b = side.querySelector('.manbody');
+  if (manAfter.key === key) b.scrollTop = manAfter.pos || 0; manAfter.key = key;
+  b.addEventListener('scroll', () => { manAfter.pos = b.scrollTop; }, { passive: true });
+  const grip = side.querySelector('.mangrip');
+  grip.addEventListener('pointerdown', e => {
+    e.preventDefault(); grip.setPointerCapture(e.pointerId); document.body.classList.add('manresize');
+    const x0 = e.clientX, w0 = side.offsetWidth;
+    const mv = ev => { const w = Math.max(200, Math.min(Math.round(window.innerWidth * 0.5), w0 + ev.clientX - x0)); side.style.width = w + 'px'; };
+    const up = () => { grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); document.body.classList.remove('manresize'); LS.set('photo-site.manW', String(side.offsetWidth)); };
+    grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+  });
+  grip.addEventListener('dblclick', () => { LS.del('photo-site.manW'); side.style.width = manW() + 'px'; });
+}
+Object.assign(ACT, {
+  manRole: el => { S.manRole = el.dataset.v; render(); },
+  manGo: el => { document.getElementById('man-' + el.dataset.v)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+  manClose: () => { LS.set('photo-site.manOff', '1'); render(); },
+  manOpen: () => { LS.del('photo-site.manOff'); render(); },
+  manPdf: () => {
+    const t = document.title, role = S.manRole || (S.user ? S.user.role : 'student');
+    document.title = `학교 활동 모음집 사용 설명서(${MAN_ROLE[role]}용)`; document.body.classList.add('manprint');
+    const done = () => { document.title = t; document.body.classList.remove('manprint'); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done); window.print(); setTimeout(done, 60000);
+  },
+});
+// 홈 카드·메뉴 순서(2026-12-18 사용자 요청): 학생 → 교사 → 관리자 → 마스터, 무리 사이에 연한 점선
+HOME_CARDS.unshift({ tab: 'manual', icon: '📖', title: '사용 설명서', short: '설명서', desc: '화면마다 무엇을 어떻게 하는지 알려 줘요. PDF로도 내려받아요.', roles: ['student', 'teacher', 'master'] });
+const CARD_CAT = { manual: 's', library: 's', files: 's', board: 's', portfolio: 's', wrong: 's', list: 't', record: 't', approve: 'a', perms: 'a', accounts: 'a' };
+const cardCat = c => CARD_CAT[c.tab] || (['sheet', 'notice', 'after', 'tasks'].includes(c.tab) ? (S.user.role === 'student' ? 's' : 't') : 'm');
+function homeCards() {
+  const o = { s: 0, t: 1, a: 2, m: 3 };
+  return HOME_CARDS.filter(c => c.roles.includes(S.user.role) && (!c.can || c.can())).map((c, i) => ({ ...c, cat: cardCat(c), i })).sort((a, b) => o[a.cat] - o[b.cat] || a.i - b.i);
+}
+
+/* ---------- 2026-12-18 휴대폰 '공유'로 바로 올리기: 사진첩·카메라에서 공유 → 학교 활동 모음집 (앱으로 설치한 안드로이드 휴대폰) ---------- */
+// sw.js가 공유받은 파일을 IndexedDB 'hub-share'에 넣고 ./?shared=1 로 넘김 → 여기서 꺼내 학생은 '올리기·내 파일', 선생님·마스터는 자료실 올리기로 보냄
+const shareDB = () => new Promise((res, rej) => { const q = indexedDB.open('hub-share', 1); q.onupgradeneeded = () => q.result.createObjectStore('s'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+async function shareTake() {
+  try { const db = await shareDB(); const v = await new Promise(res => { const q = db.transaction('s').objectStore('s').get('p'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); });
+    if (!v || !v.length) return [];
+    return v.map(x => x.blob instanceof File ? x.blob : new File([x.blob], x.name || 'photo.jpg', { type: x.type || x.blob.type }));
+  } catch { return []; }
+}
+async function shareClear() { try { const db = await shareDB(); db.transaction('s', 'readwrite').objectStore('s').delete('p'); } catch { } }
+function shareGo() {
+  if (!S.user || !S.shared?.length || S.sharedGo) return; S.sharedGo = true;
+  if (S.user.role === 'student') S.tab = 'files';
+  else { S.libFiles = S.shared.filter(f => f.size <= 20 * 1024 * 1024); S.shared = null; shareClear(); S.tab = 'library'; setTimeout(() => toast('📲 공유한 파일을 자료실 올리기에 넣었어요. 제목을 확인하고 올리기를 누르세요.'), 300); }
+}
+const _renderS = render;
+render = function () { shareGo(); return _renderS.apply(this, arguments); };
+const _studentFilesS = studentFiles;
+studentFiles = function () {
+  const f = S.shared || [];
+  if (!f.length) return _studentFilesS();
+  const subj = S.filt.upSubject || LS.get('photo-site.lastSubject') || CONFIG.SUBJECTS[0], type = TYPES[S.filt.upType || 'inquiry'] || '탐구 활동지';
+  return `<div class="card shbox noprint"><b style="font-size:17px">📲 공유한 파일 ${f.length}개가 기다려요</b>
+   <div class="shlist">${f.slice(0, 12).map(x => `<span>${/^image\//.test(x.type) ? '🖼️' : fileIcon(x.name)} ${esc(x.name)}</span>`).join('')}${f.length > 12 ? `<span>… ${f.length - 12}개 더</span>` : ''}</div>
+   <div class="muted">아래 <b>1. 교과</b>와 <b>2. 활동 종류</b>를 먼저 고른 뒤 올리기를 누르세요. 지금 고른 것: <b>${esc(subj)}</b> · <b>${esc(type)}</b></div>
+   <div class="actions"><button class="btn primary" data-act="shareUp">📤 공유한 파일 올리기 (${f.length}개)</button><button class="btn" data-act="shareDrop">버리기</button></div></div>${_studentFilesS()}`;
+};
+Object.assign(ACT, {
+  shareUp: async () => { const f = S.shared || []; if (!f.length) return; if (doUpload.busy) return toast('지금 올리는 중이에요. 끝나면 다시 눌러 주세요.'); S.shared = null; shareClear(); render(); await doUpload(f); },
+  shareDrop: () => { S.shared = null; shareClear(); render(); toast('공유한 파일을 버렸어요.'); },
+});
+(async () => {
+  if (!('indexedDB' in window)) return;
+  const f = await shareTake(); if (!f.length) return;
+  if (/[?&]shared=1/.test(location.search)) history.replaceState(null, '', location.pathname);
+  S.shared = f; S.sharedGo = false;
+  if (S.user) render();
+})();
 
 document.addEventListener('click', e => {
   // 미리보기 창처럼 양식 제출이 막힌 곳에서도 되도록, 제출 버튼 클릭을 직접 처리

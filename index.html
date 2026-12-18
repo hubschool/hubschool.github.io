@@ -28,7 +28,7 @@ a{color:var(--blue)}
 .tab{height:38px;padding:0 14px;border:1px solid var(--line2);border-radius:8px;background:#fff;color:var(--ink)}
 .tab.on{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:700}
 .who{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--ink2)}
-.wrap{max-width:1280px;margin:0 auto;padding:20px}
+.wrap{max-width:1280px;margin:0 auto;padding:20px;overflow-wrap:anywhere}.bgrid>*,.pgrid>*,.qgrid>*,.hgrid>*{min-width:0}.bgrid>*{max-width:100%}.bcard img{max-width:100%;overflow:hidden}
 .row{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
 .main{flex:999 1 520px;min-width:0}
 .side{flex:1 1 340px;min-width:0}
@@ -425,7 +425,7 @@ button.ab-card:hover,button.ab-card:focus-visible{transform:translateY(-2px);box
 .rcfacts{list-style:none;padding:0;margin:10px 0;display:flex;flex-direction:column;gap:5px;font-size:14px}
 .rcfacts li{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}.rcfacts b{white-space:nowrap}
 .rctext{width:100%;font-size:15px;line-height:1.7}
-.rcmeta{text-align:right;font-size:13px;color:var(--mute)}.rcmeta .bad{color:#B42318;font-weight:700}
+.rcmeta{text-align:right;font-size:13px;color:var(--mute)}.rcwarn:not(:empty){background:#FEF3F2;border:1px solid #FDA29B;color:#B42318;border-radius:10px;padding:8px 12px;font-size:14px;font-weight:600}.rcguide{background:#EFF8FF;border:1px solid #B2DDFF;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.6}.rcmeta .bad{color:#B42318;font-weight:700}
 .rclist{max-height:60vh}
 .exstu .exq{border-top:1px solid var(--line);padding:10px 0;display:flex;flex-direction:column;gap:6px}.exstu .exq:first-of-type{border-top:none}
 .exscale{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
@@ -767,7 +767,7 @@ const LocalStore = {
   async replaceBlob(id, blob, ext = '') { await idb.put(id, blob); const d = this.data(), f = d.files.find(x => x.id === id); if (f) { f.ext = ext; this.save(d); } delete this.urls[id]; },
   async deleteFile(id) { const d = this.data(); d.files = d.files.filter(x => x.id !== id); this.save(d); await idb.del(id); delete this.urls[id]; },
   async blob(f) { return idb.get(f.id); },
-  async url(f) { if (!this.urls[f.id]) { const b = await idb.get(f.id); if (!b) return ''; this.urls[f.id] = URL.createObjectURL(b); } return this.urls[f.id]; },
+  async url(f) { if (!this.urls[f.id]) { const b = await idb.get(f.id); if (!(b instanceof Blob)) return ''; this.urls[f.id] = URL.createObjectURL(b); } return this.urls[f.id]; },
   async lessons() { return this.data().lessons.slice().sort((a, b) => a.subject.localeCompare(b.subject) || a.no - b.no); },
   async saveLesson(l) { const d = this.data(); const i = d.lessons.findIndex(x => x.id === l.id); if (i >= 0) d.lessons[i] = l; else d.lessons.push({ ...l, id: uid() }); this.save(d); },
   async deleteLesson(id) { const d = this.data(); d.lessons = d.lessons.filter(x => x.id !== id); this.save(d); },
@@ -2165,7 +2165,9 @@ const HEIC_MSG = '아이폰 HEIC 사진은 이 기기에서 열 수 없어요. �
 async function shrinkImage(f) {
   if (!f.size) throw new Error('빈 파일이에요.');
   const web = /^image\/(jpeg|png|webp|gif)$/.test(f.type);
-  if (f.type === 'image/gif' || (web && f.size < 300 * 1024)) return f;
+  if (f.type === 'image/gif' || (web && f.size < 300 * 1024)) { // 작은 사진도 실제로 열리는지 확인 (이름만 .jpg인 파일 막기)
+    try { const b = await createImageBitmap(f); b.close?.(); } catch { throw new Error('사진 파일이 손상됐거나 사진이 아니에요: ' + f.name); }
+    return f; }
   if (!web) { // HEIC·BMP 등: 모든 기기에서 보이도록 JPEG로 바꿈. 이 기기에서 못 열면 올리지 않음
     let bmp; try { bmp = await createImageBitmap(f); } catch { throw new Error(isHeic(f) ? HEIC_MSG : '이 사진 형식은 열 수 없어요. JPG나 PNG로 올려 주세요.'); }
     const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
@@ -3501,7 +3503,21 @@ async function arcDelete() {
 /* ===================================================================
    4) 세특 초안 도우미: 한 학생의 활동을 모아 문장 초안 (선생님이 고쳐 씀)
    =================================================================== */
-const neisBytes = s => [...String(s)].reduce((a, c) => a + (c === '\n' ? 2 : c.charCodeAt(0) < 128 ? 1 : 3), 0);
+// 나이스 바이트(2026 기재요령): 한글 3, 영문·숫자·엔터 1
+const neisBytes = s => [...String(s)].reduce((a, c) => a + (c === '\r' ? 0 : c.charCodeAt(0) < 128 ? 1 : 3), 0);
+// 기재요령에서 세특에 쓸 수 없는 내용(대회·수상·공인어학·모의고사·자격증·논문·방과후·대학/기관/학교명 등) 찾기
+const RC_BAN = [['대회', '대회 참여·수상'], ['경진', '대회 참여·수상'], ['올림피아드', '대회 참여·수상'], ['수상', '수상 실적'], ['상장', '수상 실적'], ['표창', '교외상'], ['감사장', '교외상'], ['공로상', '교외상'], ['장학', '장학생·장학금'],
+  ['모의고사', '모의고사 성적'], ['학력평가', '모의고사 성적'], ['백분위', '모의고사 성적'], [/\d\s*등급/, '성적 등급'], [/TOEIC|TOEFL|TEPS|HSK|JLPT|JPT|IELTS|토익|토플|텝스/i, '공인어학시험'], ['한자능력', '인증시험'], ['인증시험', '인증시험'], ['자격증', '자격증'],
+  ['소논문', '연구보고서(소논문)'], [/(?<!소)논문/, '논문'], ['학회', '학회 발표'], ['출간', '도서 출간'], ['특허', '지식재산권'], ['실용신안', '지식재산권'], ['방과후', '방과후학교 활동'], ['어학연수', '해외 활동'], ['해외', '해외 활동'],
+  [/MOOC|KOCW/i, 'MOOC·KOCW'], [/[가-힣A-Za-z]*대학교?(?!생활)/, '대학명'], ['학원', '기관·상호명'], ['강사', '강사명'], ['축제', '학교 축제명']];
+function rcBanned(text, schoolName) {
+  const t = String(text || ''), hit = [];
+  RC_BAN.forEach(([w, why]) => { const m = w instanceof RegExp ? t.match(w) : t.includes(w) ? [w] : null; if (m && m[0]) hit.push(`'${m[0]}'(${why})`); });
+  const sn = String(schoolName || '').trim(); if (sn && t.includes(sn)) hit.push(`'${sn}'(학교명)`);
+  return [...new Set(hit)];
+}
+const schoolNameOf = code => (S.users || []).find(u => u.school === code && u.schoolName)?.schoolName || (S.user?.school === code ? S.user.schoolName : '') || '';
+const rcWarnHTML = (text, sn) => { const h = rcBanned(text, sn); return h.length ? `⚠️ 기재요령상 쓸 수 없는 내용이 있어요: ${esc(h.join(', '))}. 지우거나 바꿔 쓰세요.` : ''; };
 const rcSubjects = () => S.user.role === 'master' || can('record') ? CONFIG.SUBJECTS : [S.user.subject];
 function rcState() { const subjs = rcSubjects(); const subj = subjs.includes(S.filt.rcSubj) ? S.filt.rcSubj : (subjs.includes(S.user.subject) ? S.user.subject : subjs[0]); return { subj, y: +(S.filt.rcY || schoolYear(Date.now())) }; }
 function rcFacts(u, subj, y) {
@@ -3517,19 +3533,21 @@ function rcFacts(u, subj, y) {
     refl: cur.filter(f => f.reflection).sort((a, b) => b.createdAt - a.createdAt).map(f => f.reflection), stars: cur.filter(f => f.starred), resub: fs.filter(f => f.version > 1).length,
     notes: cur.filter(f => f.note).map(f => f.note), group: cur.filter(f => f.groupId).length, fixed };
 }
-function rcDraft(x, subj) {
-  if (!x.fs.length) return '';
-  const s = [], tw = { inquiry: '탐구 활동', worksheet: '차시 학습지', tool: '교구 만들기' };
-  s.push(`${subj} 수업에서 ${x.types.map(([k, n]) => `${tw[k] || TYPES[k]} ${n}건`).join(', ')}의 결과물을 꾸준히 기록함.`);
-  if (x.subs.length) { const names = x.subs.slice(0, 2).map(([t]) => `'${t.title}'`).join(', '); s.push(x.onTime >= x.subs.length * 0.8 ? `${names} 등 주어진 과제를 기한 안에 성실하게 수행함.` : `${names} 등의 과제에 참여함.`); }
-  if (x.stds.length) s.push(`${x.stds.slice(0, 2).map(t => `[${t.replace(/^\[|\]$/g, '')}]`).join(', ')}와 관련된 활동에 참여하며 개념을 익힘.`);
-  const top = [...new Set(x.rb.filter(r => r.top).map(r => r.n))]; if (top.length) s.push(`평가 기준 중 '${top.slice(0, 2).join("', '")}'에서 우수한 수준을 보임.`);
-  if ((x.marks.good || 0) >= 3) s.push('학습지 문항 풀이 과정이 정확하고 논리적임.');
-  if (x.resub) s.push(`피드백을 반영하여 결과물을 ${x.resub}회 고쳐 다시 제출하는 등 끝까지 개선하려는 태도가 돋보임.`);
-  if (x.fixed >= 2) s.push('틀린 문항을 스스로 다시 풀어 보며 부족한 개념을 보완함.');
-  if (x.group) s.push('모둠 활동에서 친구들과 협력하여 공동 결과물을 완성함.');
-  if (x.stars.length) s.push(`대표작으로 '${x.stars[0].name.replace(/\.[^.]+$/, '')}'을(를) 선정하여 자신의 학습을 돌아봄.`);
-  if (x.refl.length) s.push(`활동 후 "${x.refl[0].slice(0, 60)}"라고 성찰하며 배운 내용을 자신의 말로 정리함.`);
+function rcDraft(x, subj) { // 2026 기재요령: 성취기준에 따른 성취수준 특성·참여도·변화와 성장 중심. 건수 나열·학생 글 인용·과제 제목 넣지 않음
+  if (!x.fs.length && !x.subs.length) return '';
+  const s = [], std = x.stds.slice(0, 2).map(t => `[${t.replace(/^\[|\]$/g, '')}]`).join(', ');
+  const k = Object.fromEntries(x.types), how = [k.inquiry && '탐구 활동', k.worksheet && '학습지 풀이', k.tool && '교구 만들기'].filter(Boolean);
+  const steady = x.subs.length ? x.onTime >= x.subs.length * 0.8 : x.fs.length >= 3;
+  s.push(`${std ? std + ' 성취기준과 관련된 ' : ''}${how.length ? how.join('와 ').replace(/와 (?=[^와]*와 )/g, ', ') + ' 등의 ' : ''}수업 활동에 ${steady ? '꾸준하고 성실하게' : ''}${steady ? ' ' : ''}참여함.`);
+  const top = [...new Set(x.rb.filter(r => r.top).map(r => r.n))];
+  if (top.length) s.push(`특히 ${top.slice(0, 2).join('와 ')} 면에서 높은 성취수준을 보임.`);
+  if ((x.marks.good || 0) >= 3) s.push('문제 해결 과정을 단계적으로 정확하게 서술하며 개념을 논리적으로 적용하는 능력이 돋보임.');
+  else if ((x.marks.concept || 0) >= 2) s.push('개념을 적용하는 과정에서 어려움을 보였으나 피드백을 받아 이해를 넓혀 감.');
+  if (k.tool) s.push('추상적인 개념을 구체물로 표현하며 원리를 시각적으로 설명함.');
+  if (x.group) s.push('모둠 활동에서 역할을 맡아 친구들과 협력하여 공동의 결과물을 완성함.');
+  if (x.resub) s.push('피드백을 바탕으로 결과물을 스스로 고쳐 다시 제출하며 끝까지 개선하려는 태도를 보임.');
+  if (x.fixed >= 2) s.push('틀린 문항을 다시 풀어 보며 부족한 개념을 스스로 보완하는 등 자기주도적으로 학습함.');
+  if (x.refl.length || x.stars.length) s.push('활동을 마친 뒤 배운 내용과 자신의 학습 과정을 돌아보며 자신의 말로 정리하는 습관을 지님.');
   return s.join(' ');
 }
 function recordPage() {
@@ -3546,8 +3564,9 @@ function recordPage() {
     right = `<div class="card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><div><b style="font-size:18px">${esc(userName(sel.id))}</b><div class="muted">${esc(subj)} · ${y}학년도</div></div>${rec ? `<span class="muted">저장됨 · ${esc(rec.byName)} ${fmtDate(rec.at)}</span>` : '<span class="chip" style="align-self:flex-start;white-space:nowrap">아직 저장 안 함</span>'}</div>
       <ul class="rcfacts">${fact('📁', '올린 결과물', x.types.map(([k, n]) => `${TYPES[k]} ${n}`).join(' · '))}${fact('📌', '낸 활동', x.ts.length ? `${x.subs.length}/${x.ts.length} (기한 안 ${x.onTime})` : '')}${fact('🎯', '성취기준', esc(x.stds.slice(0, 4).join(', ')))}${fact('📏', '평가 기준표', esc(x.rb.slice(0, 6).map(r => `${r.n}: ${r.lv}`).join(' · ')))}${fact('✏️', '문항 표시', Object.entries(x.marks).map(([t, n]) => `${qtagLabel(t)} ${n}`).join(' · '))}${fact('🔁', '다시 낸 판', x.resub ? x.resub + '번' : '')}${fact('⭐', '대표작', esc(x.stars.map(f => f.name).join(', ')))}${fact('✍️', '한 줄 성찰', esc(x.refl.slice(0, 3).join(' / ')))}${fact('💬', '선생님 피드백', esc(x.notes.slice(0, 3).join(' / ')))}</ul>
       ${x.fs.length ? '' : `<div class="muted">${esc(subj)} 자료가 없어요.${S.user.role === 'teacher' && subj !== S.user.subject ? ' (다른 교과 파일은 그 교과 선생님만 볼 수 있어서 직접 써야 해요.)' : ''}</div>`}
-      <label class="field">세특 문장 <span class="muted" style="font-weight:400">자동으로 만든 초안이에요. 사실과 다른 내용이 없는지 꼭 확인하고 고쳐 쓰세요.</span><textarea rows="8" data-change="rcText" data-k="${esc(sel.id + subj + y)}" class="rctext">${esc(body)}</textarea></label>
-      <div class="rcmeta"><span class="${by > 1500 ? 'bad' : ''}">${[...body].length}자 · ${by} / 1500바이트 (나이스 기준)</span></div>
+      <div class="rcguide"><b>📘 2026 학생부 기재요령</b> 자동 초안(AI 포함)은 <b>그대로 입력할 수 없어요.</b> 학생의 실제 수행과 맞는지 직접 확인하고, 선생님이 관찰한 내용으로 고쳐 쓰세요. 성취기준에 따른 <b>성취수준의 특성·참여도·변화와 성장</b>을 중심으로, 활동 나열이나 학생이 쓴 글을 옮겨 적지 않아요.${subj === '수학' ? ' 공통수학1·2는 두 과목을 합쳐 500자(1,500바이트)예요.' : ''}${x.fs.length || x.subs.length ? '' : ' <b>이 학생은 자료가 없어요.</b> 수업에 참여하지 못했다면 사유를 쓰세요. 예: 장기결석으로 특이사항 없음.'}</div>
+      <label class="field">세특 문장 <span class="muted" style="font-weight:400">초안이에요. 꼭 확인하고 고쳐 쓰세요.</span><textarea rows="8" data-change="rcText" data-k="${esc(sel.id + subj + y)}" class="rctext">${esc(body)}</textarea></label>
+      <div class="rcmeta"><span class="${by > 1500 ? 'bad' : ''}">${[...body].length}자 · ${by} / 1500바이트 (나이스 기준: 한글 3, 영문·숫자·엔터 1)</span></div><div class="rcwarn" data-sn="${esc(sel.schoolName || schoolNameOf(sel.school) || '')}">${rcWarnHTML(body, sel.schoolName || schoolNameOf(sel.school))}</div>
       <div class="actions"><button class="btn primary" data-act="rcSave" data-id="${esc(sel.id)}">저장</button><button class="btn" data-act="rcCopy" data-id="${esc(sel.id)}">📋 복사</button><button class="btn" data-act="rcRedo" data-id="${esc(sel.id)}">↺ 초안 다시 만들기</button></div></div>`;
   }
   const pill = (k, v, cur, l) => `<button class="pill${String(v) === String(cur) ? ' on' : ''}" data-act="rcPick" data-k="${k}" data-v="${esc(v)}">${esc(l)}</button>`;
@@ -3731,6 +3750,7 @@ Object.assign(ACT, {
   rcSel: el => { S.rcSel = el.dataset.id; render(); },
   rcSave: async el => { const u = stuOf(el.dataset.id), { subj, y } = rcState(), ta = $('.rctext'); if (!u.id || !ta) return; const body = ta.value.trim();
     if (neisBytes(body) > 1500 && !armed(el, '1500바이트가 넘어요. 그래도 저장하려면 한 번 더')) return;
+    const ban = rcBanned(body, u.schoolName || schoolNameOf(u.school)); if (ban.length && !armed(el, `쓸 수 없는 내용(${ban.length}개)이 있어요. 그래도 저장하려면 한 번 더`)) { toast('⚠️ ' + ban.join(', ')); return; }
     try { await Store.saveRecord({ school: u.school, subject: subj, student: keyOf(u), year: y, body }); if (S.rcText) delete S.rcText[u.id + subj + y]; S.records = await Store.records(); render(); toast('📝 저장했어요.'); } catch (e) { toast(e.message); } },
   rcCopy: async () => { const ta = $('.rctext'); if (!ta) return; try { await navigator.clipboard.writeText(ta.value); toast('📋 복사했어요. 나이스에 붙여 넣으세요.'); } catch { ta.select(); document.execCommand('copy'); toast('📋 복사했어요.'); } },
   rcRedo: el => { const u = stuOf(el.dataset.id), { subj, y } = rcState(); if (!armed(el, '지금 쓴 내용이 바뀌어요. 한 번 더')) return; S.rcText = { ...(S.rcText || {}), [u.id + subj + y]: rcDraft(rcFacts(u, subj, y), subj) }; render(); },
@@ -3779,7 +3799,7 @@ Object.assign(CHANGE, {
     try { const nf = await Store.addFile(S.user, { name: `${l ? l.no + '차시 ' : ''}${q + 1}번 다시 풀기.jpg`, subject: f.subject, type: 'worksheet', lessonId: f.lessonId || null }, await shrinkImage(file));
       await wrSetFix(f.id, q, { at: new Date().toISOString(), by: nf.id }); box.remove(); await reload(); toast('✔ 다시 푼 사진을 올리고 해결로 옮겼어요.'); }
     catch (e) { box.remove(); toast('올리지 못했어요: ' + (e.message || '')); } },
-  rcText: el => { S.rcText = { ...(S.rcText || {}), [el.dataset.k]: el.value }; const m = el.closest('.card')?.querySelector('.rcmeta span'); if (m) { const b = neisBytes(el.value); m.textContent = `${[...el.value].length}자 · ${b} / 1500바이트 (나이스 기준)`; m.className = b > 1500 ? 'bad' : ''; } },
+  rcText: el => { S.rcText = { ...(S.rcText || {}), [el.dataset.k]: el.value }; const m = el.closest('.card')?.querySelector('.rcmeta span'); if (m) { const b = neisBytes(el.value); m.textContent = `${[...el.value].length}자 · ${b} / 1500바이트 (나이스 기준: 한글 3, 영문·숫자·엔터 1)`; m.className = b > 1500 ? 'bad' : ''; } const w = el.closest('.card')?.querySelector('.rcwarn'); if (w) w.innerHTML = rcWarnHTML(el.value, w.dataset.sn); },
   exNames: el => { S.filt.exNames = el.checked; render(); if (S.pres?.exit) presRender(); },
   tplAll: el => { S.filt.tplAll = el.checked; render(); },
   arChk: el => { S.arcChk = el.checked; render(); },

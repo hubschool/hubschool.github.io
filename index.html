@@ -902,7 +902,7 @@ const SupaStore = {
     const { data, error } = await this.client().from('photo_members').select('*').eq('user_id', userId).single();
     if (error || !data) throw new Error('이 사이트를 쓸 권한이 아직 없어요. 선생님께 등록을 요청하세요.');
     if (data.status && data.status !== 'active') { await this.client().auth.signOut(); throw new Error('가입 승인을 기다리고 있어요. 담당 선생님이 승인하면 들어올 수 있어요.'); }
-    return { id: data.username, uid: userId, role: data.role, name: data.name, grade: data.grade, cls: data.class_no, num: data.number, subject: data.subject, school: data.school_code, schoolName: data.school_name, perms: data.perms || null };
+    return { id: data.username, uid: userId, role: data.role, name: data.name, grade: data.grade, cls: data.class_no, num: data.number, subject: data.subject, school: data.school_code, schoolName: data.school_name, perms: data.perms || null, scope: data.scope || null, mySubjects: data.my_subjects || null };
   },
   async login(id, pw) {
     const { data, error } = await this.client().auth.signInWithPassword({ email: id.trim() + '@' + CONFIG.ID_DOMAIN, password: pw });
@@ -932,7 +932,7 @@ const SupaStore = {
     const { data } = await this.client().from('photo_members').select('*');
     const { data: cs } = await this.client().from('photo_contacts').select('*'); // 본인과 마스터만 읽힘
     const c = Object.fromEntries((cs || []).map(x => [x.user_id, x]));
-    return (data || []).map(m => ({ id: m.username, uid: m.user_id, role: m.role, name: m.name, grade: m.grade, cls: m.class_no, num: m.number, subject: m.subject, school: m.school_code, schoolName: m.school_name, perms: m.perms || null, verify: m.verify_method || '', status: m.status || 'active', email: c[m.user_id]?.email || '', consentAt: c[m.user_id]?.consent_at || null, createdAt: m.created_at }));
+    return (data || []).map(m => ({ id: m.username, uid: m.user_id, role: m.role, name: m.name, grade: m.grade, cls: m.class_no, num: m.number, subject: m.subject, school: m.school_code, schoolName: m.school_name, perms: m.perms || null, scope: m.scope || null, mySubjects: m.my_subjects || null, verify: m.verify_method || '', status: m.status || 'active', email: c[m.user_id]?.email || '', consentAt: c[m.user_id]?.consent_at || null, createdAt: m.created_at }));
   },
   row(r) { return { id: r.id, owner: r.owner_username, ownerUid: r.owner, ownerName: r.owner_name, subject: r.subject, type: r.type, lessonId: r.lesson_id, name: r.name, order: r.sort_order, createdAt: Date.parse(r.created_at), path: r.storage_path, status: r.status, report: r.report, feedback: r.feedback, regions: r.regions, studentEdit: r.student_edit, bundle: r.bundle_id || null, score: r.score ?? null, scoredAt: r.scored_at ? Date.parse(r.scored_at) : null, scoredBy: r.scored_by || null, reflection: r.reflection || '', starred: !!r.starred, shared: !!r.shared, note: r.t_note || '', noteBy: r.t_note_by || null, noteAt: r.t_note_at ? Date.parse(r.t_note_at) : null, qMarks: r.q_marks || {}, hasVoice: !!r.has_voice, taskId: r.task_id || null, prevId: r.prev_id || null, version: r.version || 1, superseded: !!r.superseded, selfCheck: r.self_check || null, rubric: r.rubric || null, qFixed: r.q_fixed || {}, groupId: r.group_id || null }; },
   // 방과후 (supabase/migration_afterschool.sql). 볼 수 있는 범위는 RLS가 정함
@@ -1288,8 +1288,8 @@ function render() {
   if (tabLocked(S.tab)) S.tab = 'home';
   if (!tabs.some(t => t[0] === S.tab) && S.tab !== 'manual') S.tab = tabs[0][0];
   const who = S.user.role === 'student' ? userName(S.user.id) : S.user.role === 'teacher' ? `${S.user.name} (${S.user.subject})` : '마스터';
-  const body = { home: homePage, board: boardPage, library: libraryPage, approve: approvePage, mkstu: mkStuPage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage, after: afterPage, perms: permsPage, tasks: tasksPage, notice: noticePage, wrong: wrongPage, record: recordPage, archive: archivePage, chreq: chreqPage, sitefb: siteFbPage, subjects: subjectsPage, manual: () => manualPage() }[S.tab]();
-  app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로"><span class="logo" aria-hidden="true">📒</span>학교 활동 모음집</button><nav class="tabs" aria-label="메뉴">${backBtnHTML()}${tabs.map(([k, l, ic, ct], i) => `${i === 1 ? yearTabHTML() : ''}${i > 1 && ct !== tabs[i - 1][3] ? '<span class="tsep" aria-hidden="true"></span>' : ''}<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}"><span class="ti" aria-hidden="true">${ic}</span><span>${l}</span></button>`).join('')}</nav><div class="who"><span>${S.user.role !== 'master' ? `<button type="button" class="linkbtn" data-act="mySch" title="내 학교 보기·바꾸기" style="font-weight:700;padding:0">🏫 ${esc(S.user.schoolName || '학교 없음')}</button> · ` : ''}${esc(who)}</span><button class="btn sm${S.myInfo ? ' on' : ''}" data-act="myInfo">👤 내 정보</button><button class="btn sm" data-act="logout">로그아웃</button><button class="btn sm manbtn${S.tab === 'manual' ? ' on' : ''}" data-act="tab" data-v="manual">📖 <span class="mbl">사용 </span>설명서</button></div></header>${manWrap(`<div class="wrap">${yearBanner()}${S.user.first && !S.firstLater ? firstView() : `${S.user.mustPw && !S.mustLater && !S.myPw ? mustPwView() : ''}${S.myPw ? myPwView() : ''}${S.mySch ? mySchView() : ''}${body}`}</div>`)}`;
+  const body = { home: homePage, board: boardPage, library: libraryPage, approve: approvePage, mkstu: mkStuPage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage, after: afterPage, perms: permsPage, tasks: tasksPage, notice: noticePage, wrong: wrongPage, record: recordPage, archive: archivePage, chreq: chreqPage, sitefb: siteFbPage, subjects: subjectsPage, school: schoolPage, mysubj: mySubjPage, manual: () => manualPage() }[S.tab]();
+  app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로"><span class="logo" aria-hidden="true">📒</span>학교 활동 모음집</button><nav class="tabs" aria-label="메뉴">${backBtnHTML()}${tabs.map(([k, l, ic, ct], i) => `${i === 1 ? yearTabHTML() : ''}${i > 1 && ct !== tabs[i - 1][3] ? '<span class="tsep" aria-hidden="true"></span>' : ''}<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}"><span class="ti" aria-hidden="true">${ic}</span><span>${l}</span></button>`).join('')}</nav><div class="who"><span>${S.user.role !== 'master' ? `<button type="button" class="linkbtn" data-act="mySch" title="내 학교 보기·바꾸기" style="font-weight:700;padding:0">🏫 ${esc(S.user.schoolName || '학교 없음')}</button> · ` : ''}${esc(who)}${tSubjPick()}</span><button class="btn sm${S.myInfo ? ' on' : ''}" data-act="myInfo">👤 내 정보</button><button class="btn sm" data-act="logout">로그아웃</button><button class="btn sm manbtn${S.tab === 'manual' ? ' on' : ''}" data-act="tab" data-v="manual">📖 <span class="mbl">사용 </span>설명서</button></div></header>${manWrap(`<div class="wrap">${yearBanner()}${S.user.first && !S.firstLater ? firstView() : `${S.user.mustPw && !S.mustLater && !S.myPw ? mustPwView() : ''}${S.myPw ? myPwView() : ''}${S.mySch ? mySchView() : ''}${body}`}</div>`)}`;
   manAfter(); hydrate(); boardLive();
 }
 async function hydrate() {
@@ -5300,83 +5300,270 @@ function testNeis(b) {
 }
 
 
-/* ---------- 2026-12-21 교과 선택: 학교 관리자(자기 학교)·마스터(모든 학교)가 쓰는 교과를 목록에서 고르거나 직접 넣음 ---------- */
-// 저장: photo_settings 'subjects' = { 학교코드: [교과…], '*': 모든 학교 기본(마스터만) }. 쓰기는 RPC photo_set_subjects(학교 관리자·마스터만).
-// 로그인하면 CONFIG.SUBJECTS를 내 학교 목록으로 바꿔서, 사진 올리기·내 파일·자료실·활동 보드·할 일·세특 등 교과가 나오는 모든 곳에 그대로 반영됨.
-// 회원가입(교사 과목)은 고른 학교의 목록을 account 함수 action 'subjects'로 받음. 교과를 빼도 이미 올린 자료는 지우지 않음.
+/* ---------- 2026-12-21 ⚙️ 학교 설정(학교 관리자·마스터) + 학생 ⚙️ 설정(내 과목) + 학생 '📚 교과 옮기기' ---------- */
+// 학교 과목: photo_settings 'subjects' = { 학교코드: [{n:'공통수학1', g:[1]}, {n:'미술'} 또는 예전 '미술'], '*': 모든 학교 기본 }. g 없으면 모든 학년.
+//   저장 RPC photo_set_subjects2(마스터=모든 학교와 '*', 학교 관리자=자기 학교). 처음 열면 나이스 시간표에서 과목을 불러와 저장(사용자 요청).
+// 선생님 담당: photo_members.scope = [{s:과목, g:학년, c:[반…]}] → RPC photo_set_scope. DB 정책 photo_t_sees/photo_t_subj가 담당 과목·학년·반 자료만 보여 줌.
+//   담당이 여러 과목이면 위쪽 이름 옆에서 과목을 바꿔 봄(S.user.subject를 바꿈). scope가 비면 예전처럼 photo_members.subject 한 과목.
+// 학생 내 과목: photo_members.my_subjects → RPC photo_set_my_subjects. 없으면 학교 과목 중 내 학년 것 전부.
+// 로그인하면 CONFIG.SUBJECTS를 이 목록으로 바꿔서 교과가 나오는 모든 화면(올리기·내 파일·자료실·보드·할 일·세특 등)에 반영. 과목을 빼도 올린 자료는 안 지움.
 const BASE_SUBJECTS = [...CONFIG.SUBJECTS];
 const SB_PRESETS = [
   ['기본 교과', ['국어', '수학', '영어', '사회', '과학', '역사', '한국사', '도덕', '기술·가정', '정보', '음악', '미술', '체육']],
-  ['고등학교 과목', ['통합사회', '통합과학', '물리학', '화학', '생명과학', '지구과학', '지리', '윤리', '경제', '정치', '제2외국어', '한문', '진로와 직업']],
+  ['고등학교 과목', ['공통국어1', '공통국어2', '공통수학1', '공통수학2', '공통영어1', '공통영어2', '통합사회1', '통합사회2', '통합과학1', '통합과학2', '수학Ⅰ', '수학Ⅱ', '확률과 통계', '미적분Ⅰ', '물리학', '화학', '생명과학', '지구과학', '제2외국어', '한문', '진로와 직업']],
   ['초등학교', ['바른 생활', '슬기로운 생활', '즐거운 생활', '실과']],
   ['그 밖에', ['창의적 체험활동', '보건', '환경', '진로', '동아리', '자율 활동']],
 ];
-const sbFor = code => { const m = S.subjMap || {}, l = (code && Array.isArray(m[code]) && m[code].length) ? m[code] : m['*']; return Array.isArray(l) && l.length ? [...l] : [...BASE_SUBJECTS]; };
+const sbNorm = l => (Array.isArray(l) ? l : []).map(x => typeof x === 'string' ? { n: x } : (x && x.n ? { n: String(x.n), ...(Array.isArray(x.g) && x.g.length ? { g: x.g.map(Number).filter(v => v >= 1 && v <= 6) } : {}) } : null)).filter(Boolean);
+const sbItems = code => { const m = S.subjMap || {}, l = (code && Array.isArray(m[code]) && m[code].length) ? m[code] : m['*']; return Array.isArray(l) && l.length ? sbNorm(l) : BASE_SUBJECTS.map(n => ({ n })); };
+const sbFor = code => sbItems(code).map(x => x.n);
+const sbForGrade = (code, g) => sbItems(code).filter(x => !x.g || !g || x.g.includes(+g)).map(x => x.n);
+const sbMaxG = (name = '') => /초등/.test(name) ? 6 : 3;
+const tScope = u => (u && u.role === 'teacher' && Array.isArray(u.scope) && u.scope.length) ? u.scope : null;
+const tSubjects = u => { const sc = tScope(u); return sc ? [...new Set(sc.map(x => x.s))] : (u?.subject ? [u.subject] : []); };
 function sbApply() {
   if (!S.user) { CONFIG.SUBJECTS = [...BASE_SUBJECTS]; return; }
-  if (S.user.role === 'master') { const all = [...sbFor('*')]; for (const [k, v] of Object.entries(S.subjMap || {})) if (k !== '*' && Array.isArray(v)) v.forEach(x => { if (!all.includes(x)) all.push(x); }); CONFIG.SUBJECTS = all; }
-  else CONFIG.SUBJECTS = sbFor(S.user.school);
-  // 예전에 고른 교과가 목록에서 빠졌으면 첫 교과로
+  const u = S.user;
+  if (u.role === 'master') { const all = [...sbFor('*')]; for (const [k, v] of Object.entries(S.subjMap || {})) if (k !== '*') sbNorm(v).forEach(x => { if (!all.includes(x.n)) all.push(x.n); }); CONFIG.SUBJECTS = all; }
+  else if (u.role === 'student') { const mine = Array.isArray(u.mySubjects) && u.mySubjects.length ? u.mySubjects : null; CONFIG.SUBJECTS = mine ? [...mine] : sbForGrade(u.school, u.grade); if (!CONFIG.SUBJECTS.length) CONFIG.SUBJECTS = sbFor(u.school); }
+  else { CONFIG.SUBJECTS = sbFor(u.school); const ts = tSubjects(u); if (tScope(u)) { const keep = LS.get('photo-site.tSubj'); u.subject = ts.includes(keep) ? keep : (ts.includes(u.subject) ? u.subject : ts[0]); } ts.forEach(x => { if (!CONFIG.SUBJECTS.includes(x)) CONFIG.SUBJECTS.push(x); }); }
   const ok = x => !x || CONFIG.SUBJECTS.includes(x);
   if (!ok(LS.get('photo-site.lastSubject'))) LS.del('photo-site.lastSubject');
   for (const k of ['upSubject', 'lUpSubj', 'lSubj', 'bSubj', 'tkSubj', 'mSubject', 'arSubj', 'rcSubj']) if (S.filt && !ok(S.filt[k])) delete S.filt[k];
 }
-async function sbLoad() { try { S.subjMap = (await Store.getSetting('subjects')) || {}; } catch (e) { console.warn('교과 목록', e); S.subjMap = S.subjMap || {}; } sbApply(); }
-async function sbSave(code, list) {
-  if (CONFIG.MODE === 'supabase') { const { data, error } = await Store.client().rpc('photo_set_subjects', { p_school: code, p_list: list }); if (error) throw new Error(error.message); S.subjMap = data || {}; }
-  else { const m = { ...((await Store.getSetting('subjects')) || {}) }; if (list) m[code] = list; else delete m[code]; await Store.setSetting('subjects', m); S.subjMap = m; }
+// 시험 모드: 담당·내 과목·이름을 브라우저에 저장하고 사용자 목록에 합침
+const sbLocal = () => (CONFIG.MODE === 'supabase' ? null : LocalStore.data());
+function sbMergeLocal(u) { const d = sbLocal(); if (!d || !u) return u; const x = (d.sbUsers || {})[u.id]; return x ? { ...u, ...x } : u; }
+if (CONFIG.MODE !== 'supabase') {
+  const _us = LocalStore.users.bind(LocalStore); LocalStore.users = async () => (await _us()).map(sbMergeLocal);
+  const _lf = LocalStore.listFiles.bind(LocalStore); LocalStore.listFiles = async (user, ...a) => { const sc = tScope(S.user); const fs = await _lf(sc ? { ...user, role: 'master' } : user, ...a); if (!sc) return fs;
+    return fs.filter(f => { const o = (S.users || []).find(x => x.id === f.owner); return sc.some(e => e.s === f.subject && (!o || o.role !== 'student' || ((!e.g || e.g === +o.grade) && (!e.c || !e.c.length || e.c.includes(+o.cls))))); }); };
+}
+async function sbLoad() {
+  try { S.subjMap = (await Store.getSetting('subjects')) || {}; } catch (e) { console.warn('과목 목록', e); S.subjMap = S.subjMap || {}; }
+  if (CONFIG.MODE !== 'supabase' && S.user) { const m = sbMergeLocal(S.user); Object.assign(S.user, { scope: m.scope, mySubjects: m.mySubjects, name: m.name }); }
   sbApply();
 }
+async function sbSave(code, items) {
+  if (CONFIG.MODE === 'supabase') { const { data, error } = await Store.client().rpc('photo_set_subjects2', { p_school: code, p_list: items }); if (error) throw new Error(error.message); S.subjMap = data || {}; }
+  else { const m = { ...((await Store.getSetting('subjects')) || {}) }; if (items) m[code] = items; else delete m[code]; await Store.setSetting('subjects', m); S.subjMap = m; }
+  sbApply();
+}
+async function sbSetScope(u, scope, name) {
+  if (CONFIG.MODE === 'supabase') { const { error } = await Store.client().rpc('photo_set_scope', { p_uid: u.uid, p_scope: scope, p_name: name || null }); if (error) throw new Error(error.message); }
+  else { const d = sbLocal(); d.sbUsers = d.sbUsers || {}; d.sbUsers[u.id] = { ...(d.sbUsers[u.id] || {}), scope: scope.length ? scope : null, ...(name ? { name } : {}), ...(scope.length ? { subject: scope[0].s } : {}) }; LocalStore.save(d); }
+  Object.assign(u, { scope: scope.length ? scope : null, ...(name ? { name } : {}), ...(scope.length ? { subject: scope[0].s } : {}) });
+}
+async function sbSetMine(list) {
+  if (CONFIG.MODE === 'supabase') { const { error } = await Store.client().rpc('photo_set_my_subjects', { p_list: list }); if (error) throw new Error(error.message); }
+  else { const d = sbLocal(); d.sbUsers = d.sbUsers || {}; d.sbUsers[S.user.id] = { ...(d.sbUsers[S.user.id] || {}), mySubjects: list }; LocalStore.save(d); }
+  S.user.mySubjects = list; sbApply();
+}
+async function sbReset(username, pw, must) {
+  if (CONFIG.MODE === 'supabase') return Store.admin({ action: 'reset', username, password: pw, mustpw: !!must });
+  const t = TEST_USERS.find(u => u.id === username); if (!t) throw new Error('그 아이디를 찾지 못했어요.'); t.pw = pw; t.mustPw = !!must;
+}
 { const _le = loadExtras; loadExtras = async function () { await _le(); await sbLoad(); }; }
-{ const _lo = ACT.logout; ACT.logout = async (...a) => { await _lo(...a); S.subjMap = {}; S.sb = null; CONFIG.SUBJECTS = [...BASE_SUBJECTS]; }; }
-// 테스트 모드의 account(회원가입 화면)도 학교별 목록을 줌
-if (CONFIG.MODE !== 'supabase') { const _ac = Store.account.bind(Store); Store.account = async b => { if (b?.action === 'subjects') { const m = (await Store.getSetting('subjects')) || {}, l = m[b.school] || m['*']; return { ok: true, subjects: Array.isArray(l) && l.length ? l : BASE_SUBJECTS }; } return _ac(b); }; }
-// 회원가입: 학교를 고르면 그 학교 교과로 과목 버튼을 바꿈
+{ const _lo = ACT.logout; ACT.logout = async (...a) => { await _lo(...a); S.subjMap = {}; S.sb = null; S.ss = null; CONFIG.SUBJECTS = [...BASE_SUBJECTS]; }; }
+// 회원가입(교사 과목)도 학교별 목록
+if (CONFIG.MODE !== 'supabase') { const _ac = Store.account.bind(Store); Store.account = async b => { if (b?.action === 'subjects') { const m = (await Store.getSetting('subjects')) || {}, l = sbNorm(m[b.school] || m['*']); return { ok: true, subjects: l.length ? l.map(x => x.n) : BASE_SUBJECTS }; } return _ac(b); }; }
 { const _pick = ACT.schoolPick, _clr = ACT.schoolClear;
   ACT.schoolPick = async el => { _pick(el); const sc = S.acc?.school; if (S.screen !== 'join' || S.acc?.role !== 'teacher' || !sc?.code) return;
-    try { const r = await Store.account({ action: 'subjects', school: sc.code }); if (S.acc.school !== sc || !Array.isArray(r?.subjects)) return; const f = $('form[data-submit="join"]'); if (f) keepAcc(f); S.acc.subjList = r.subjects; if (S.acc.subject && !r.subjects.includes(S.acc.subject)) S.acc.subject = ''; f ? keepRender(f) : render(); } catch (e) { console.warn('학교 교과', e); } };
+    try { const r = await Store.account({ action: 'subjects', school: sc.code }); if (S.acc.school !== sc || !Array.isArray(r?.subjects)) return; const f = $('form[data-submit="join"]'); if (f) keepAcc(f); S.acc.subjList = r.subjects; if (S.acc.subject && !r.subjects.includes(S.acc.subject)) S.acc.subject = ''; f ? keepRender(f) : render(); } catch (e) { console.warn('학교 과목', e); } };
   ACT.schoolClear = el => { if (S.acc) S.acc.subjList = null; _clr(el); }; }
 
-HOME_CARDS.splice(HOME_CARDS.findIndex(c => c.tab === 'perms') + 1, 0,
-  { tab: 'subjects', icon: '📚', title: '교과 선택', short: '교과 선택', desc: '우리 학교에서 쓰는 교과를 목록에서 고르거나 직접 넣어요. 사진 올리기·자료실·활동 보드 등 모든 곳에 보여요.', roles: ['teacher', 'master'], can: () => can('admin') });
-CARD_CAT.subjects = 'a';
+// 위쪽 이름 옆: 담당 과목이 여럿인 선생님은 과목 바꾸기
+function tSubjPick() {
+  const u = S.user; if (!u || u.role !== 'teacher') return ''; const ts = tSubjects(u); if (ts.length < 2) return '';
+  return ` <select data-change="tSubj" aria-label="볼 과목 바꾸기" style="font-size:13px;padding:2px 6px;border-radius:8px;min-height:0;height:auto">${opts(ts.map(x => [x, x]), u.subject)}</select>`;
+}
+Object.assign(CHANGE, { tSubj: el => { S.user.subject = el.value; LS.set('photo-site.tSubj', el.value); for (const k of ['upSubject', 'lUpSubj', 'lSubj', 'bSubj', 'tkSubj', 'mSubject', 'arSubj', 'rcSubj']) delete S.filt[k]; S.sel = null; render(); toast(`${el.value} 자료를 보여 줘요.`); } });
+
+// 메뉴: 학교 관리자·마스터 '⚙️ 학교 설정'(예전 교사 권한·교과 선택을 합침), 학생 '⚙️ 설정'
+for (const t of ['perms', 'subjects']) { const i = HOME_CARDS.findIndex(c => c.tab === t); if (i >= 0) HOME_CARDS.splice(i, 1); }
+HOME_CARDS.splice(HOME_CARDS.findIndex(c => c.tab === 'mkstu') + 1, 0,
+  { tab: 'school', icon: '⚙️', title: '학교 설정', short: '학교 설정', desc: '선생님 담당 과목·권한·비밀번호, 학생 비밀번호, 학교 과목(학년별)을 정해요.', roles: ['teacher', 'master'], can: () => can('admin') });
+HOME_CARDS.push({ tab: 'mysubj', icon: '⚙️', title: '설정', short: '설정', desc: '내가 듣는 과목을 고르거나 빼요. 고른 과목만 올리기 화면에 나와요.', roles: ['student'] });
+CARD_CAT.school = 'a'; CARD_CAT.mysubj = 's';
 { const pi = MANUAL.findIndex(m => m.k === 'perms');
-  MANUAL.splice(pi + 1, 0, { k: 'subjects', icon: '📚', t: '교과 선택', s: [
-    { r: 'staff', d: '우리 학교에서 쓰는 교과를 정하는 곳이에요. 학교 관리자와 마스터만 보여요.', h: '이렇게 써요', l: ['**목록에서 고르기**: 교과 버튼을 누르면 넣어지고, 한 번 더 누르면 빠져요.', '**직접 넣기**: 목록에 없는 교과(예: 수학Ⅰ, 공학 일반)는 이름을 쓰고 **추가**를 누릅니다.', '**지금 쓰는 교과**에서 ▲ ▼로 순서를 바꾸고 ✕로 뺄 수 있어요. 이 순서대로 버튼이 보여요.', '다 고쳤으면 **💾 저장하기**를 누릅니다. 저장하면 우리 학교 학생·선생님 화면(사진 올리기, 내 파일, 자료실, 활동 보드, 할 일, 회원가입 과목 등)에 바로 반영돼요.'], tip: ['교과를 빼도 이미 올린 자료는 지워지지 않아요.', '**기본으로 되돌리기**를 누르면 사이트 기본 교과를 써요.', '마스터는 학교를 고를 수 있고, **모든 학교 기본**을 바꾸면 따로 정하지 않은 학교에 모두 적용돼요.'] },
+  MANUAL.splice(pi + 1, 0, { k: 'school', icon: '⚙️', t: '학교 설정', s: [
+    { r: 'staff', d: '학교 관리자와 마스터가 선생님·학생·과목을 정하는 곳이에요. 위의 버튼으로 세 메뉴를 오가요.', h: '👩‍🏫 선생님', l: ['왼쪽에서 선생님을 누르면 오른쪽에 이름, 권한, 담당 과목이 나와요.', '**학교 과목**에서 과목을 눌러 고르고 **담당으로 →**를 누르면 그 선생님이 맡게 돼요. 담당에서 고르고 **← 빼기**로 뺄 수 있어요.', '담당 과목마다 **반**을 정할 수 있어요. 아무 반도 안 고르면 그 학년 모든 반이에요.', '다 했으면 **💾 저장하기**. 선생님은 담당 과목·학년·반 학생 자료만 볼 수 있어요.', '**🔑 비밀번호 리셋**: 새 비밀번호를 넣고, 처음 로그인할 때 바꾸라고 안내할지 고른 뒤 누릅니다.'], tip: ['권한(교과 교사·방과후·생활기록부 담당 등)은 누르면 바로 저장돼요. 학교 관리자 권한은 마스터만 바꿔요.'] },
+    { r: 'staff', h: '🎒 학생', l: ['학년·반·이름으로 찾아요.', '**🔑 비밀번호**를 누르고 새 비밀번호를 넣어요. **처음 로그인할 때 바꾸라고 안내**를 켜면 학생이 들어올 때 비밀번호 바꾸기 화면이 나와요. 끄면 그대로 써요.'] },
+    { r: 'staff', h: '📚 과목', l: ['처음 열면 **나이스 시간표**에서 학년별 과목을 불러와 저장해요. **🏫 나이스에서 다시 불러오기**로 언제든 더 불러올 수 있어요.', '과목마다 **학년** 버튼을 눌러 그 과목을 듣는 학년을 정해요(예: 1학년 공통수학1). 아무 학년도 안 고르면 모든 학년이에요.', '목록에 없는 과목은 **직접 넣기**에서 이름과 학년을 넣고 **추가**. 다 고쳤으면 **💾 저장하기**.'], tip: ['과목을 빼도 이미 올린 자료는 지워지지 않아요.'] },
+  ] });
+  MANUAL.push({ k: 'mysubj', icon: '⚙️', t: '설정 (내 과목)', s: [
+    { r: 'student', d: '내가 듣는 과목을 고르는 곳이에요.', h: '이렇게 써요', l: ['과목 버튼을 누르면 넣고, 한 번 더 누르면 빼요.', '**💾 저장하기**를 누르면 사진 올리기·내 파일에 고른 과목만 나와요.'], tip: ['과목을 빼도 올린 파일은 지워지지 않아요. 다시 넣으면 보여요.'] },
   ] }); }
 
-function sbTarget() { return S.user.role === 'master' ? (S.sbSch || '*') : (S.user.school || ''); }
-function sbState() { const t = sbTarget(); if (!S.sb || S.sb.t !== t) S.sb = { t, list: sbFor(t), dirty: false }; return S.sb; }
-function subjectsPage() {
+/* ===== ⚙️ 학교 설정 ===== */
+const ssSchool = () => S.user.role === 'master' ? (S.ssSch || (S.user.school) || schoolOpts()[0]?.[0] || '') : (S.user.school || '');
+const ssSchoolName = code => S.user.role === 'master' ? (schoolOpts().find(([c]) => c === code)?.[1] || code) : (S.user.schoolName || '우리 학교');
+function sbState() { const t = S.ssTab === 'subj' && S.user.role === 'master' && S.ssStar ? '*' : ssSchool(); if (!S.sb || S.sb.t !== t) S.sb = { t, list: sbItems(t), dirty: false }; return S.sb; }
+const sbSet = list => { const st = sbState(); st.list = list; st.dirty = JSON.stringify(list) !== JSON.stringify(sbItems(st.t)); render(); };
+function subjectsPage() { S.ssTab = 'subj'; return schoolPage(); }
+function schoolPage() {
   if (!(S.user.role === 'master' || can('admin'))) return '';
-  const st = sbState(), t = st.t, own = !!(S.subjMap || {})[t];
-  if (!t) return pageHead('📚', '교과 선택', '우리 학교에서 쓰는 교과를 정해요') + '<div class="card">학교가 정해지지 않은 계정이에요. 마스터에게 학교를 넣어 달라고 해 주세요.</div>';
-  const tc = x => (S.users || []).filter(u => u.role === 'teacher' && u.status !== 'pending' && (t === '*' || u.school === t) && u.subject === x).length;
-  const schName = t === '*' ? '모든 학교 기본' : (S.user.role === 'master' ? (schoolOpts().find(([c]) => c === t)?.[1] || t) : (S.user.schoolName || '우리 학교'));
-  const picker = S.user.role === 'master' ? `<div class="card" style="margin-bottom:12px"><label class="field">어느 학교 교과를 정할까요?<select data-change="sbSch">${opts([['*', '🌐 모든 학교 기본 (따로 정하지 않은 학교)'], ...schoolOpts()], t)}</select></label></div>` : '';
-  const chips = st.list.map((x, i) => `<span class="sbchip"><b>${esc(x)}</b>${tc(x) ? `<span class="muted" style="font-size:12px">선생님 ${tc(x)}</span>` : ''}<button type="button" class="btn sm" data-act="sbMove" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="${esc(x)} 앞으로">▲</button><button type="button" class="btn sm" data-act="sbMove" data-i="${i}" data-d="1" ${i < st.list.length - 1 ? '' : 'disabled'} aria-label="${esc(x)} 뒤로">▼</button><button type="button" class="btn sm" data-act="sbDel" data-i="${i}" aria-label="${esc(x)} 빼기">✕</button></span>`).join('');
-  const preset = SB_PRESETS.map(([g, xs]) => `<div style="margin-top:8px"><div class="muted" style="font-size:13px;margin-bottom:4px">${esc(g)}</div><div class="pills">${xs.map(x => `<button type="button" class="pill${st.list.includes(x) ? ' on' : ''}" data-act="sbToggle" data-v="${esc(x)}" aria-pressed="${st.list.includes(x)}">${st.list.includes(x) ? '✓ ' : ''}${esc(x)}</button>`).join('')}</div></div>`).join('');
-  return pageHead('📚', '교과 선택', '목록에서 고르거나 직접 넣어요. 저장하면 학생·선생님 화면에 바로 보여요') + picker + `
-   <div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>1. 지금 쓰는 교과 · ${esc(schName)} (${st.list.length}개)</b><span class="muted" style="font-size:13px">${own ? '이 학교에 맞게 정한 목록' : t === '*' ? '사이트 기본 목록' : '기본 목록을 쓰는 중'}</span></div>
-    <div class="sbchips">${chips || '<span class="muted">교과가 없어요. 아래에서 골라 넣어 주세요.</span>'}</div>
-    <div class="actions" style="margin-top:10px"><button type="button" class="btn primary" data-act="sbSave" ${st.dirty && st.list.length ? '' : 'disabled'}>💾 저장하기</button>${st.dirty ? '<button type="button" class="btn" data-act="sbUndo">고친 것 취소</button><span class="muted" style="align-self:center">저장하지 않았어요</span>' : ''}${own ? '<button type="button" class="btn" data-act="sbReset">기본으로 되돌리기</button>' : ''}</div></div>
-   <div class="card" style="margin-bottom:12px"><b>2. 목록에서 고르기</b> <span class="muted" style="font-size:13px">누르면 넣고, 한 번 더 누르면 빼요</span>${preset}</div>
-   <div class="card"><b>3. 직접 넣기</b><div style="display:flex;gap:6px;max-width:480px;margin-top:8px"><input id="sbNew" maxlength="20" placeholder="교과 이름 (예: 수학Ⅰ, 공학 일반)" style="flex:1" data-enter="sbAdd" aria-label="새 교과 이름"><button type="button" class="btn" data-act="sbAdd">추가</button></div>
-    <p class="muted" style="font-size:13px;margin:8px 0 0">교과를 빼도 이미 올린 자료는 지워지지 않아요. 20자까지, 40개까지 넣을 수 있어요.</p></div>`;
+  const code = ssSchool(), tab = S.ssTab || 'teacher';
+  if (!code) return pageHead('⚙️', '학교 설정', '선생님·학생·과목을 정해요') + '<div class="card">학교가 정해지지 않은 계정이에요. 마스터에게 학교를 넣어 달라고 해 주세요.</div>';
+  ssAutoNeis(code);
+  const picker = S.user.role === 'master' ? `<label class="field" style="max-width:420px">학교<select data-change="ssSch">${opts(schoolOpts(), code)}</select></label>` : '';
+  const tabs = [['teacher', '👩‍🏫 선생님'], ['student', '🎒 학생'], ['subj', '📚 과목']];
+  const body = tab === 'student' ? ssStudents(code) : tab === 'subj' ? ssSubjects(code) : ssTeachers(code);
+  return pageHead('⚙️', '학교 설정', `${ssSchoolName(code)} · 선생님 담당 과목과 비밀번호, 학생 비밀번호, 학교 과목을 정해요`) + picker
+    + `<div class="pills" role="tablist" style="margin:4px 0 12px">${tabs.map(([k, l]) => `<button type="button" class="pill${tab === k ? ' on' : ''}" role="tab" aria-selected="${tab === k}" data-act="ssTab" data-v="${k}">${l}</button>`).join('')}</div>` + body;
 }
-const sbSet = list => { const st = sbState(); st.list = list; st.dirty = JSON.stringify(list) !== JSON.stringify(sbFor(st.t)); render(); };
+// 학년별 반 목록 (나이스 반 정보, 없으면 학생 계정에서)
+function ssClasses(code, g) {
+  const z = (S.ssCls || {})[code]; const fromNeis = z && z.list ? z.list.filter(c => c.grade === +g).map(c => +c.cls).filter(Number.isFinite) : [];
+  const fromUsers = (S.users || []).filter(u => u.role === 'student' && u.school === code && +u.grade === +g).map(u => +u.cls).filter(Number.isFinite);
+  const all = [...new Set([...fromNeis, ...fromUsers])].sort((a, b) => a - b); return all.length ? all : Array.from({ length: 10 }, (_, i) => i + 1);
+}
+async function ssLoadClasses(code) {
+  S.ssCls = S.ssCls || {}; if (S.ssCls[code]) return; S.ssCls[code] = { busy: true };
+  try { const r = await Store.account({ action: 'neis', school_code: code, what: ['classes'], year: nzAY(nzToday()) }); S.ssCls[code] = { list: r.classes || [] }; } catch { S.ssCls[code] = { list: [] }; }
+  if (S.tab === 'school') render();
+}
+// 나이스 시간표에서 학년별 과목 모으기 (2주씩, 수업이 없으면 앞으로 2주씩 최대 4번)
+async function ssNeisSubjects(code) {
+  let grades = [];
+  try { const c = await Store.account({ action: 'neis', school_code: code, what: ['classes'], year: nzAY(nzToday()) }); grades = [...new Set((c.classes || []).map(x => x.grade))].filter(Boolean).sort((a, b) => a - b); S.ssCls = S.ssCls || {}; S.ssCls[code] = { list: c.classes || [] }; } catch { }
+  if (!grades.length) grades = Array.from({ length: sbMaxG(ssSchoolName(code)) }, (_, i) => i + 1);
+  const found = new Map(); let to = nzToday();
+  for (let k = 0; k < 4 && !found.size; k++) {
+    const from = nzAdd(to, -13);
+    const res = await Promise.all(grades.map(g => Store.account({ action: 'neis', school_code: code, what: ['timeAll'], grade: g, from, to }).catch(() => ({}))));
+    res.forEach((r, i) => (r.timeAll || []).forEach(x => { const n = String(x.subject || '').replace(/^[-*\s]+/, '').trim().slice(0, 20); if (!n) return; const s = found.get(n) || new Set(); s.add(+x.grade || grades[i]); found.set(n, s); }));
+    to = nzAdd(from, -1);
+  }
+  return [...found].map(([n, gs]) => ({ n, g: [...gs].sort((a, b) => a - b) })).sort((a, b) => a.g[0] - b.g[0] || a.n.localeCompare(b.n, 'ko'));
+}
+const sbMerge = (list, add) => { const out = list.map(x => ({ ...x, ...(x.g ? { g: [...x.g] } : {}) })); for (const a of add) { const o = out.find(x => x.n === a.n); if (!o) out.push(a); else if (o.g && a.g) o.g = [...new Set([...o.g, ...a.g])].sort((p, q) => p - q); else if (o.g && !a.g) delete o.g; } return out; };
+// 학교 과목을 아직 정하지 않았으면 처음 열 때 나이스에서 불러와 저장 (사용자 요청: 기본은 나이스, 추가분만 직접)
+function ssAutoNeis(code) {
+  S.ssAuto = S.ssAuto || {}; if (S.ssAuto[code] || code === '*' || Array.isArray((S.subjMap || {})[code])) return; S.ssAuto[code] = 'busy';
+  ssNeisSubjects(code).then(async l => { if (!l.length) { S.ssAuto[code] = 'none'; if (S.tab === 'school') render(); return; } await sbSave(code, l); S.sb = null; S.ssAuto[code] = 'done'; if (S.tab === 'school') { render(); toast(`나이스 시간표에서 과목 ${l.length}개를 불러와 저장했어요.`); } })
+    .catch(e => { S.ssAuto[code] = 'none'; console.warn('나이스 과목', e); if (S.tab === 'school') render(); });
+}
+const ssAutoNote = code => { const a = (S.ssAuto || {})[code]; return a === 'busy' ? '<div class="card" style="margin-bottom:12px">⏳ 나이스 시간표에서 우리 학교 과목을 불러오는 중이에요…</div>' : a === 'none' && !Array.isArray((S.subjMap || {})[code]) ? '<div class="card" style="margin-bottom:12px">나이스에서 과목을 찾지 못해 기본 과목을 보여 줘요. 📚 과목에서 직접 넣을 수 있어요.</div>' : ''; };
+
+/* --- 메뉴1 선생님 --- */
+const ssKey = (s, g) => `${g || 0}|${s}`;
+function ssLeftItems(code) { const mg = sbMaxG(ssSchoolName(code)); const out = []; for (const x of sbItems(code)) for (const g of (x.g && x.g.length ? x.g : Array.from({ length: mg }, (_, i) => i + 1))) out.push({ s: x.n, g }); return out.sort((a, b) => a.g - b.g || a.s.localeCompare(b.s, 'ko')); }
+const ssLabel = e => `${e.g ? e.g + '학년 ' : ''}${e.s}`;
+function ssTeachers(code) {
+  const ts = (S.users || []).filter(u => u.role === 'teacher' && u.status !== 'pending' && u.school === code).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
+  const q = (S.ssQ || '').trim(); const shown = q ? ts.filter(u => (u.name + ' ' + u.id).includes(q)) : ts;
+  const cur = ts.find(u => u.id === S.ssT?.id) || null; if (!cur) S.ssT = null;
+  const list = `<div class="card" style="padding:12px"><input value="${esc(q)}" placeholder="이름·아이디 찾기" data-change="ssQ" aria-label="선생님 찾기" style="width:100%;margin-bottom:8px">
+    <div class="list" style="max-height:520px;overflow:auto">${shown.map(u => `<button type="button" class="item${cur?.id === u.id ? ' on' : ''}" data-act="ssPickT" data-v="${esc(u.id)}" style="text-align:left${cur?.id === u.id ? ';outline:2px solid var(--blue)' : ''}"><b>${esc(u.name)}</b> <span class="muted" style="font-size:12px">${esc(u.id)}</span><div class="muted" style="font-size:12px">${esc(tSubjects(u).slice(0, 3).join(', ') || '담당 없음')}${tSubjects(u).length > 3 ? ' 외' : ''}</div></button>`).join('') || '<span class="muted">선생님이 없어요.</span>'}</div></div>`;
+  return ssAutoNote(code) + `<div class="sswrap"><div class="ssleft">${list}</div><div class="ssright">${cur ? ssTeacherBox(cur, code) : '<div class="card muted">왼쪽에서 선생님을 고르세요.</div>'}</div></div>`;
+}
+function ssTeacherBox(u, code) {
+  const st = S.ssT; if (!st.scope) st.scope = (tScope(u) || (u.subject ? [{ s: u.subject }] : [])).map(x => ({ ...x, ...(x.c ? { c: [...x.c] } : {}) }));
+  st.selL = st.selL || []; st.selR = st.selR || [];
+  const mine = new Set(st.scope.map(e => ssKey(e.s, e.g)));
+  const left = ssLeftItems(code).filter(e => !mine.has(ssKey(e.s, e.g)) && !(mine.has(ssKey(e.s, 0))));
+  const IC = { subject: '📘', ab: '🏫', abhead: '⭐', record: '📒', admin: '🔑' };
+  const perms = `<div class="ab-tgs" style="flex-wrap:wrap">${PERMS.map(([k, l]) => `<label class="ab-tg${k === 'admin' && S.user.role !== 'master' ? ' dis' : ''}"><input type="checkbox" data-change="setPerm" data-u="${esc(u.id)}" data-p="${k}" ${permsOf(u).includes(k) ? 'checked' : ''} ${k === 'admin' && S.user.role !== 'master' ? 'disabled' : ''}><span>${IC[k]} ${l}</span></label>`).join('')}</div>`;
+  const item = (e, side, i) => { const k = ssKey(e.s, e.g), on = (side === 'L' ? st.selL : st.selR).includes(k);
+    return `<div class="ssitem${on ? ' on' : ''}"><button type="button" class="linkbtn" data-act="ssSel" data-side="${side}" data-k="${esc(k)}" aria-pressed="${on}" style="flex:1;text-align:left">${on ? '☑' : '☐'} ${esc(ssLabel(e))}</button>${side === 'R' && e.g ? `<button type="button" class="btn sm" data-act="ssCls" data-i="${i}">${e.c && e.c.length ? esc(e.c.join('·')) + '반' : '모든 반'} ▾</button>` : ''}</div>${side === 'R' && st.clsOpen === i && e.g ? `<div class="pills" style="gap:4px;margin:4px 0 8px 22px">${ssClasses(code, e.g).map(c => `<button type="button" class="pill${(e.c || []).includes(c) ? ' on' : ''}" style="padding:2px 10px;min-height:0;font-size:13px" data-act="ssClsT" data-i="${i}" data-c="${c}">${c}반</button>`).join('')}<button type="button" class="btn sm" data-act="ssClsAll" data-i="${i}">모든 반</button></div>` : ''}`; };
+  return `<div class="card" style="margin-bottom:12px"><div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><label class="field" style="margin:0;flex:1;min-width:180px">이름<input id="ssName" maxlength="20" value="${esc(st.name ?? u.name)}" data-change="ssName"></label><span class="muted" style="font-size:13px;padding-bottom:10px">아이디 ${esc(u.id)}</span></div>
+    <div style="margin-top:10px"><b style="font-size:14px">권한</b> <span class="muted" style="font-size:12px">누르면 바로 저장돼요</span>${perms}</div></div>
+   <div class="card" style="margin-bottom:12px"><b>담당 과목</b> <span class="muted" style="font-size:13px">왼쪽에서 골라 옮겨 담으면 그 과목·학년(·반) 학생 자료만 볼 수 있어요</span>
+    <div class="ssmove"><div class="ssbox"><div class="ssboxh">🏫 학교 과목 (${left.length})</div><div class="sslist">${left.map(e => item(e, 'L')).join('') || '<span class="muted" style="padding:8px">모두 담았어요.</span>'}</div>
+      <div style="display:flex;gap:4px;padding:6px;border-top:1px solid var(--line,#dde3ee)"><input id="ssNewS" maxlength="20" placeholder="직접 넣기 (예: 수학Ⅰ)" style="flex:1;min-width:0" data-enter="ssAddS" aria-label="과목 직접 넣기"><select id="ssNewG" aria-label="학년">${Array.from({ length: sbMaxG(ssSchoolName(code)) }, (_, i) => `<option value="${i + 1}">${i + 1}학년</option>`).join('')}</select><button type="button" class="btn sm" data-act="ssAddS">추가</button></div></div>
+     <div class="ssbtns"><button type="button" class="btn primary" data-act="ssMoveR" ${st.selL.length ? '' : 'disabled'}>담당으로 →</button><button type="button" class="btn" data-act="ssMoveL" ${st.selR.length ? '' : 'disabled'}>← 빼기</button></div>
+     <div class="ssbox"><div class="ssboxh">✅ 담당 (${st.scope.length})</div><div class="sslist">${st.scope.map((e, i) => item(e, 'R', i)).join('') || '<span class="muted" style="padding:8px">담당 과목이 없어요.</span>'}</div></div></div>
+    <div class="actions" style="margin-top:10px"><button type="button" class="btn primary" data-act="ssSaveT" ${st.dirty ? '' : 'disabled'}>💾 저장하기</button>${st.dirty ? '<button type="button" class="btn" data-act="ssUndoT">고친 것 취소</button><span class="muted" style="align-self:center">저장하지 않았어요</span>' : ''}</div></div>
+   <div class="card">${ssPwBox(u, 'T')}</div>`;
+}
+function ssPwBox(u, k) {
+  return `<b>🔑 비밀번호 리셋</b><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px"><input id="ssPw${k}" type="text" autocomplete="off" minlength="6" maxlength="40" placeholder="새 비밀번호 (6자 이상)" style="flex:1;min-width:160px" aria-label="새 비밀번호"><button type="button" class="btn" data-act="ssPwGo" data-u="${esc(u.id)}" data-k="${k}">리셋</button></div>
+    <label class="chk" style="margin-top:6px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="ssMust${k}" checked> 처음 로그인할 때 비밀번호를 바꾸라고 안내하기 (끄면 안내 없이 그대로 씀)</label>`;
+}
+
+/* --- 메뉴2 학생 --- */
+function ssStudents(code) {
+  const all = (S.users || []).filter(u => u.role === 'student' && u.status !== 'pending' && u.school === code);
+  const g = S.ssG || '', c = S.ssC || '', q = (S.ssSQ || '').trim();
+  const gs = [...new Set(all.map(u => u.grade).filter(Boolean))].sort((a, b) => a - b), cs = [...new Set(all.filter(u => !g || +u.grade === +g).map(u => u.cls).filter(Boolean))].sort((a, b) => a - b);
+  const list = all.filter(u => (!g || +u.grade === +g) && (!c || +u.cls === +c) && (!q || (u.name + ' ' + u.id).includes(q))).sort((a, b) => (a.grade - b.grade) || (a.cls - b.cls) || (a.num - b.num));
+  const page = Math.min(S.ssPage || 0, Math.max(0, Math.ceil(list.length / 50) - 1)), shown = list.slice(page * 50, page * 50 + 50);
+  return `<div class="card" style="margin-bottom:12px"><div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))"><label class="field">학년<select data-change="ssF" data-k="ssG"><option value="">전체</option>${opts(gs.map(x => [x, x + '학년']), g)}</select></label><label class="field">반<select data-change="ssF" data-k="ssC"><option value="">전체</option>${opts(cs.map(x => [x, x + '반']), c)}</select></label><label class="field">이름·아이디<input value="${esc(q)}" data-change="ssF" data-k="ssSQ" placeholder="찾기"></label></div></div>
+   <div class="card" style="overflow:auto"><b>학생 ${list.length}명</b>
+    <table class="tbl" style="width:100%;margin-top:8px;border-collapse:collapse"><thead><tr><th>학년</th><th>반</th><th>번호</th><th>이름</th><th>아이디</th><th></th></tr></thead><tbody>
+    ${shown.map(u => `<tr><td>${esc(u.grade ?? '')}</td><td>${esc(u.cls ?? '')}</td><td>${esc(u.num ?? '')}</td><td>${esc(u.name)}</td><td>${esc(u.id)}</td><td style="text-align:right"><button type="button" class="btn sm" data-act="ssPwS" data-u="${esc(u.id)}">🔑 비밀번호 리셋</button></td></tr>${S.ssPwS === u.id ? `<tr><td colspan="6" style="background:#f7f9fd;padding:10px">${ssPwBox(u, 'S')}</td></tr>` : ''}`).join('') || '<tr><td colspan="6" class="muted">학생이 없어요.</td></tr>'}
+    </tbody></table>${list.length > 50 ? `<div class="actions" style="margin-top:8px"><button type="button" class="btn sm" data-act="ssPage" data-d="-1" ${page ? '' : 'disabled'}>◀ 앞</button><span class="muted" style="align-self:center">${page + 1} / ${Math.ceil(list.length / 50)}</span><button type="button" class="btn sm" data-act="ssPage" data-d="1" ${(page + 1) * 50 < list.length ? '' : 'disabled'}>뒤 ▶</button></div>` : ''}</div>`;
+}
+
+/* --- 메뉴3 과목 --- */
+function ssSubjects(code) {
+  const st = sbState(), t = st.t, own = !!(S.subjMap || {})[t], mg = t === '*' ? 6 : sbMaxG(ssSchoolName(code));
+  const star = S.user.role === 'master' ? `<label class="chk" style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input type="checkbox" data-change="ssStar" ${S.ssStar ? 'checked' : ''}> 🌐 모든 학교 기본 과목 정하기 (따로 정하지 않은 학교에 적용)</label>` : '';
+  const rows = st.list.map((x, i) => `<div class="sbrow"><b style="min-width:120px">${esc(x.n)}</b><span class="pills" style="gap:4px">${Array.from({ length: mg }, (_, k) => k + 1).map(g => `<button type="button" class="pill${(x.g || []).includes(g) ? ' on' : ''}" style="padding:2px 10px;min-height:0;font-size:13px" data-act="sbG" data-i="${i}" data-g="${g}" aria-pressed="${(x.g || []).includes(g)}">${g}학년</button>`).join('')}</span><span class="muted" style="font-size:12px">${x.g && x.g.length ? '' : '모든 학년'}</span><span style="margin-left:auto;display:flex;gap:4px"><button type="button" class="btn sm" data-act="sbMove" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="${esc(x.n)} 위로">▲</button><button type="button" class="btn sm" data-act="sbMove" data-i="${i}" data-d="1" ${i < st.list.length - 1 ? '' : 'disabled'} aria-label="${esc(x.n)} 아래로">▼</button><button type="button" class="btn sm" data-act="sbDel" data-i="${i}" aria-label="${esc(x.n)} 빼기">✕</button></span></div>`).join('');
+  const names = st.list.map(x => x.n);
+  const preset = SB_PRESETS.map(([g, xs]) => `<div style="margin-top:8px"><div class="muted" style="font-size:13px;margin-bottom:4px">${esc(g)}</div><div class="pills">${xs.map(x => `<button type="button" class="pill${names.includes(x) ? ' on' : ''}" data-act="sbToggle" data-v="${esc(x)}" aria-pressed="${names.includes(x)}">${names.includes(x) ? '✓ ' : ''}${esc(x)}</button>`).join('')}</div></div>`).join('');
+  return ssAutoNote(code) + star + `<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>1. ${t === '*' ? '모든 학교 기본' : esc(ssSchoolName(code))} 과목 (${st.list.length}개)</b><span style="display:flex;gap:6px;align-items:center">${t !== '*' ? `<button type="button" class="btn sm" data-act="sbNeis" ${S.sbNeisBusy ? 'disabled' : ''}>${S.sbNeisBusy ? '불러오는 중…' : '🏫 나이스에서 다시 불러오기'}</button>` : ''}<span class="muted" style="font-size:13px">${own ? '이 학교에 맞게 정한 목록' : '기본 목록'}</span></span></div>
+    <p class="muted" style="font-size:13px;margin:4px 0 0">학년 버튼을 눌러 그 과목을 듣는 학년을 정해요. 아무 학년도 안 고르면 모든 학년이에요.</p>
+    <div class="sbrows">${rows || '<span class="muted">과목이 없어요. 아래에서 넣어 주세요.</span>'}</div>
+    <div class="actions" style="margin-top:10px"><button type="button" class="btn primary" data-act="sbSave" ${st.dirty && st.list.length ? '' : 'disabled'}>💾 저장하기</button>${st.dirty ? '<button type="button" class="btn" data-act="sbUndo">고친 것 취소</button><span class="muted" style="align-self:center">저장하지 않았어요</span>' : ''}${own ? '<button type="button" class="btn" data-act="sbReset">기본으로 되돌리기</button>' : ''}</div></div>
+   <div class="card" style="margin-bottom:12px"><b>2. 직접 넣기</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center"><input id="sbNew" maxlength="20" placeholder="과목 이름 (예: 수학Ⅰ, 공학 일반)" style="flex:1;min-width:180px" data-enter="sbAdd" aria-label="새 과목 이름">${Array.from({ length: mg }, (_, k) => `<label class="chk" style="display:inline-flex;gap:3px;align-items:center"><input type="checkbox" class="sbNewG" value="${k + 1}">${k + 1}학년</label>`).join('')}<button type="button" class="btn" data-act="sbAdd">추가</button></div>
+    <p class="muted" style="font-size:13px;margin:8px 0 0">학년을 안 고르면 모든 학년 과목이 돼요. 과목을 빼도 이미 올린 자료는 지워지지 않아요.</p></div>
+   <details class="card"><summary><b>3. 목록에서 고르기</b> <span class="muted" style="font-size:13px">누르면 넣고, 한 번 더 누르면 빼요 (모든 학년)</span></summary>${preset}</details>`;
+}
+
+/* --- 학생 ⚙️ 설정: 내 과목 --- */
+function mySubjPage() {
+  const u = S.user, avail = sbForGrade(u.school, u.grade), cur = S.myS || (Array.isArray(u.mySubjects) && u.mySubjects.length ? [...u.mySubjects] : [...avail]);
+  S.myS = cur; const extra = cur.filter(x => !avail.includes(x)), dirty = JSON.stringify(cur) !== JSON.stringify(Array.isArray(u.mySubjects) && u.mySubjects.length ? u.mySubjects : avail);
+  return pageHead('⚙️', '설정', '내가 듣는 과목을 골라요. 고른 과목만 사진 올리기·내 파일에 나와요') + `<div class="card" style="margin-bottom:12px"><b>📚 내 과목 (${cur.length}개)</b> <span class="muted" style="font-size:13px">${esc(u.grade ? u.grade + '학년' : '')} 과목 가운데 누르면 넣고, 한 번 더 누르면 빼요</span>
+    <div class="pills" style="margin-top:10px">${[...avail, ...extra].map(x => `<button type="button" class="pill${cur.includes(x) ? ' on' : ''}" data-act="mySTog" data-v="${esc(x)}" aria-pressed="${cur.includes(x)}">${cur.includes(x) ? '✓ ' : ''}${esc(x)}</button>`).join('') || '<span class="muted">학교 과목이 아직 없어요.</span>'}</div>
+    <div class="actions" style="margin-top:12px"><button type="button" class="btn primary" data-act="mySSave" ${dirty && cur.length ? '' : 'disabled'}>💾 저장하기</button>${dirty ? '<button type="button" class="btn" data-act="mySUndo">취소</button>' : ''}${Array.isArray(u.mySubjects) && u.mySubjects.length ? '<button type="button" class="btn" data-act="mySAll">학교 과목 모두 쓰기</button>' : ''}</div>
+    <p class="muted" style="font-size:13px;margin:8px 0 0">과목을 빼도 올린 파일은 지워지지 않아요. 다시 넣으면 보여요.</p></div>`;
+}
+
 Object.assign(ACT, {
-  sbToggle: el => { const l = [...sbState().list], v = el.dataset.v, i = l.indexOf(v); if (i >= 0) l.splice(i, 1); else { if (l.length >= 40) return toast('교과는 40개까지 넣을 수 있어요.'); l.push(v); } sbSet(l); },
+  ssTab: el => { S.ssTab = el.dataset.v; S.sb = null; render(); },
+  ssPickT: el => { if (S.ssT?.dirty && !confirm('저장하지 않은 담당 과목이 있어요. 그래도 다른 선생님으로 옮길까요?')) return; S.ssT = { id: el.dataset.v }; render(); },
+  ssSel: el => { const st = S.ssT, side = el.dataset.side === 'L' ? 'selL' : 'selR', k = el.dataset.k; st[side] = st[side].includes(k) ? st[side].filter(x => x !== k) : [...st[side], k]; render(); },
+  ssMoveR: () => { const st = S.ssT; for (const k of st.selL) { const i = k.indexOf('|'), g = +k.slice(0, i), s = k.slice(i + 1); if (!st.scope.some(e => e.s === s && (e.g || 0) === g)) st.scope.push(g ? { s, g } : { s }); } st.selL = []; st.dirty = true; render(); },
+  ssMoveL: () => { const st = S.ssT; st.scope = st.scope.filter(e => !st.selR.includes(ssKey(e.s, e.g))); st.selR = []; st.clsOpen = null; st.dirty = true; render(); },
+  ssCls: el => { const st = S.ssT, i = +el.dataset.i; st.clsOpen = st.clsOpen === i ? null : i; render(); },
+  ssClsT: el => { const st = S.ssT, e = st.scope[+el.dataset.i], c = +el.dataset.c; e.c = (e.c || []).includes(c) ? e.c.filter(x => x !== c) : [...(e.c || []), c].sort((a, b) => a - b); if (!e.c.length) delete e.c; st.dirty = true; render(); },
+  ssClsAll: el => { const st = S.ssT; delete st.scope[+el.dataset.i].c; st.clsOpen = null; st.dirty = true; render(); },
+  ssAddS: async () => { const code = ssSchool(), n = ($('#ssNewS')?.value || '').replace(/\s+/g, ' ').trim(), g = +($('#ssNewG')?.value || 0); if (!n) return toast('과목 이름을 써 주세요.'); if (n.length > 20) return toast('과목 이름은 20자까지예요.');
+    try { await sbSave(code, sbMerge(sbItems(code), [g ? { n, g: [g] } : { n }])); S.sb = null; const st = S.ssT; if (st) { st.selL = [...new Set([...(st.selL || []), ssKey(n, g)])]; } render(); toast(`'${g ? g + '학년 ' : ''}${n}'을(를) 학교 과목에 넣었어요. 골라서 담당으로 옮기세요.`); } catch (e) { toast('넣지 못했어요: ' + e.message); } },
+  ssUndoT: () => { S.ssT = { id: S.ssT.id }; render(); },
+  ssSaveT: async el => { const st = S.ssT, u = (S.users || []).find(x => x.id === st.id); if (!u) return; const nm = ($('#ssName')?.value ?? st.name ?? '').trim(); if (!nm) return toast('이름을 넣어 주세요.'); el.disabled = true;
+    try { await sbSetScope(u, st.scope, nm !== u.name ? nm : null); S.ssT = { id: u.id }; render(); toast(`${u.name}${/선생님$/.test(u.name) ? '' : ' 선생님'} 담당 과목을 저장했어요.`); } catch (e) { el.disabled = false; toast('저장하지 못했어요: ' + e.message); } },
+  ssPwS: el => { S.ssPwS = S.ssPwS === el.dataset.u ? null : el.dataset.u; render(); $('#ssPwS')?.focus(); },
+  ssPwGo: async el => { const k = el.dataset.k, pw = ($(`#ssPw${k}`)?.value || '').trim(), must = !!$(`#ssMust${k}`)?.checked; if (pw.length < 6) return toast('비밀번호는 6자 이상으로 넣어 주세요.'); el.disabled = true;
+    try { await sbReset(el.dataset.u, pw, must); if (k === 'S') S.ssPwS = null; render(); toast(`${el.dataset.u} 비밀번호를 바꿨어요. ${must ? '처음 들어올 때 새 비밀번호로 바꾸라고 안내해요.' : '안내 없이 이 비밀번호로 들어가요.'}`); } catch (e) { el.disabled = false; toast('바꾸지 못했어요: ' + e.message); } },
+  ssPage: el => { S.ssPage = Math.max(0, (S.ssPage || 0) + +el.dataset.d); render(); },
+  sbG: el => { const l = sbState().list.map(x => ({ ...x, ...(x.g ? { g: [...x.g] } : {}) })), x = l[+el.dataset.i], g = +el.dataset.g; x.g = (x.g || []).includes(g) ? x.g.filter(v => v !== g) : [...(x.g || []), g].sort((a, b) => a - b); if (!x.g.length) delete x.g; sbSet(l); },
+  sbToggle: el => { const l = [...sbState().list], v = el.dataset.v, i = l.findIndex(x => x.n === v); if (i >= 0) l.splice(i, 1); else { if (l.length >= 80) return toast('과목은 80개까지 넣을 수 있어요.'); l.push({ n: v }); } sbSet(l); },
   sbDel: el => { const l = [...sbState().list]; l.splice(+el.dataset.i, 1); sbSet(l); },
   sbMove: el => { const l = [...sbState().list], i = +el.dataset.i, j = i + +el.dataset.d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; sbSet(l); },
-  sbAdd: () => { const inp = $('#sbNew'), v = (inp?.value || '').replace(/\s+/g, ' ').trim(); if (!v) return toast('교과 이름을 써 주세요.'); if (v.length > 20) return toast('교과 이름은 20자까지예요.'); const l = [...sbState().list]; if (l.includes(v)) return toast(`'${v}'은(는) 이미 있어요.`); if (l.length >= 40) return toast('교과는 40개까지 넣을 수 있어요.'); l.push(v); sbSet(l); setTimeout(() => $('#sbNew')?.focus(), 0); },
+  sbAdd: () => { const v = ($('#sbNew')?.value || '').replace(/\s+/g, ' ').trim(), gs = [...document.querySelectorAll('.sbNewG:checked')].map(x => +x.value); if (!v) return toast('과목 이름을 써 주세요.'); if (v.length > 20) return toast('과목 이름은 20자까지예요.'); const l = sbState().list; if (l.length >= 80 && !l.some(x => x.n === v)) return toast('과목은 80개까지 넣을 수 있어요.'); sbSet(sbMerge(l, [gs.length ? { n: v, g: gs } : { n: v }])); setTimeout(() => $('#sbNew')?.focus(), 0); },
+  sbNeis: async () => { const code = ssSchool(); S.sbNeisBusy = true; render(); try { const l = await ssNeisSubjects(code); S.sbNeisBusy = false; if (!l.length) { render(); return toast('나이스에서 과목을 찾지 못했어요.'); } const st = sbState(), before = st.list.length; sbSet(sbMerge(st.list, l)); toast(`나이스에서 ${l.length}개 과목을 찾았어요${st.list.length > before ? ` (새 과목 ${st.list.length - before}개)` : ''}. 확인하고 저장하세요.`); } catch (e) { S.sbNeisBusy = false; render(); toast('나이스에서 불러오지 못했어요: ' + e.message); } },
   sbUndo: () => { S.sb = null; render(); },
-  sbSave: async el => { const st = sbState(); if (!st.list.length) return toast('교과를 하나 이상 넣어 주세요.'); el.disabled = true; try { await sbSave(st.t, st.list); S.sb = null; render(); toast('저장했어요. 이제 이 교과들이 화면에 보여요.'); } catch (e) { el.disabled = false; toast('저장하지 못했어요: ' + e.message); } },
-  sbReset: async el => { if (!armed(el, '한 번 더 누르면 기본 교과로')) return; try { await sbSave(sbState().t, null); S.sb = null; render(); toast('기본 교과로 되돌렸어요.'); } catch (e) { toast('되돌리지 못했어요: ' + e.message); } },
+  sbSave: async el => { const st = sbState(); if (!st.list.length) return toast('과목을 하나 이상 넣어 주세요.'); el.disabled = true; try { await sbSave(st.t, st.list); S.sb = null; render(); toast('저장했어요. 이제 이 과목들이 화면에 보여요.'); } catch (e) { el.disabled = false; toast('저장하지 못했어요: ' + e.message); } },
+  sbReset: async el => { if (!armed(el, '한 번 더 누르면 기본 과목으로')) return; try { await sbSave(sbState().t, null); S.sb = null; render(); toast('기본 과목으로 되돌렸어요.'); } catch (e) { toast('되돌리지 못했어요: ' + e.message); } },
+  mySTog: el => { const v = el.dataset.v, l = [...(S.myS || [])]; const i = l.indexOf(v); if (i >= 0) l.splice(i, 1); else l.push(v); S.myS = l; render(); },
+  mySUndo: () => { S.myS = null; render(); },
+  mySSave: async el => { if (!(S.myS || []).length) return toast('과목을 하나 이상 골라 주세요.'); el.disabled = true; try { const avail = sbForGrade(S.user.school, S.user.grade); const l = [...avail.filter(x => S.myS.includes(x)), ...S.myS.filter(x => !avail.includes(x))]; await sbSetMine(l); S.myS = null; render(); toast('내 과목을 저장했어요.'); } catch (e) { el.disabled = false; toast('저장하지 못했어요: ' + e.message); } },
+  mySAll: async () => { try { await sbSetMine(null); S.myS = null; render(); toast('학교 과목을 모두 써요.'); } catch (e) { toast('바꾸지 못했어요: ' + e.message); } },
 });
-Object.assign(CHANGE, { sbSch: el => { if (S.sb?.dirty && !confirm('저장하지 않은 교과가 있어요. 그래도 다른 학교로 옮길까요?')) { el.value = S.sb.t; return; } S.sbSch = el.value; S.sb = null; render(); } });
+Object.assign(CHANGE, {
+  ssSch: el => { if ((S.sb?.dirty || S.ssT?.dirty) && !confirm('저장하지 않은 내용이 있어요. 그래도 다른 학교로 옮길까요?')) { el.value = ssSchool(); return; } S.ssSch = el.value; S.sb = null; S.ssT = null; S.ssPwS = null; render(); },
+  ssStar: el => { if (S.sb?.dirty && !confirm('저장하지 않은 과목이 있어요. 그래도 옮길까요?')) { el.checked = !el.checked; return; } S.ssStar = el.checked; S.sb = null; render(); },
+  ssQ: el => { S.ssQ = el.value; render(); },
+  ssName: el => { if (S.ssT) { S.ssT.name = el.value; S.ssT.dirty = true; render(); } },
+  ssF: el => { S[el.dataset.k] = el.value; if (el.dataset.k === 'ssG') S.ssC = ''; S.ssPage = 0; render(); },
+});
+{ const _t = ACT.tab; ACT.tab = (el, ...a) => { if (el?.dataset?.v === 'mysubj') S.myS = null; const r = _t(el, ...a); if (el?.dataset?.v === 'school' && S.user) ssLoadClasses(ssSchool()); return r; }; }
 
-/* ---------- 2026-12-21 학생 '내 파일' 📚 교과 옮기기: 다른 교과에 잘못 올린 파일(묶음이면 묶음 전체)을 눌러 교과만 바꿈 ---------- */
+/* ---------- 학생 '내 파일' 📚 교과 옮기기: 다른 교과에 잘못 올린 파일(묶음이면 묶음 전체)을 눌러 교과만 바꿈 ---------- */
 const sbPastMsg = () => toast(`${viewYear()}학년도 자료는 볼 수만 있어요. 새로 올리거나 고치려면 ${curYear()}학년도로 돌아가세요.`);
 { const _ef = editForm; editForm = function (x, n = 1) {
   if (S.editMode !== 'subj') return _ef(x, n);
@@ -5403,10 +5590,22 @@ Object.assign(ACT, {
   },
 });
 { const m = MANUAL.find(x => x.k === 'files'); const s = m?.s.find(y => y.r === 'student') || m?.s[0]; if (s) (s.tip = s.tip || []).push('다른 교과에 잘못 올렸으면 파일을 누르고 **📚 교과 옮기기**에서 옮길 교과를 누르세요. 묶음 사진은 묶음 전체가 옮겨져요.'); }
-document.head.insertAdjacentHTML('beforeend', `<style id="sb-css">/* 2026-12-21 교과 선택 */
-.sbchips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.sbchip{display:inline-flex;align-items:center;gap:4px;padding:4px 6px 4px 12px;border:1px solid var(--line,#dde3ee);border-radius:999px;background:#f7f9fd}
-.sbchip .btn.sm{min-height:0;padding:2px 8px;font-size:12px}</style>`);
+document.head.insertAdjacentHTML('beforeend', `<style id="sb-css">/* 2026-12-21 학교 설정 */
+.sbrows{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.sbrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--line,#dde3ee);border-radius:12px;background:#f7f9fd}
+.sbrow .btn.sm{min-height:0;padding:2px 8px;font-size:12px}
+.sswrap{display:grid;grid-template-columns:minmax(200px,260px) 1fr;gap:12px;align-items:start}
+.ssleft .list{display:flex;flex-direction:column;gap:4px}.ssleft .item{display:block;width:100%}
+.ssmove{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;margin-top:10px;align-items:stretch}
+.ssbox{border:1px solid var(--line,#dde3ee);border-radius:12px;display:flex;flex-direction:column;min-height:260px;background:#fff}
+.ssboxh{padding:8px 10px;font-weight:700;border-bottom:1px solid var(--line,#dde3ee);background:#f7f9fd;border-radius:12px 12px 0 0}
+.sslist{flex:1;overflow:auto;max-height:360px;padding:4px 6px}
+.ssitem{display:flex;align-items:center;gap:6px;padding:3px 4px;border-radius:8px}.ssitem.on{background:#e8f1ff}
+.ssitem .btn.sm{min-height:0;padding:2px 8px;font-size:12px}
+.ssbtns{display:flex;flex-direction:column;justify-content:center;gap:8px}
+#ssPwT,#ssPwS,#sbNew,#ssNewS,#ssNewG,[data-change=ssQ]{min-height:40px;border:1px solid var(--line2,#cfd6e1);border-radius:10px;padding:6px 10px;background:#fff;font-size:14px}
+.tbl th,.tbl td{padding:6px 8px;border-bottom:1px solid var(--line,#eef1f6);text-align:left;font-size:14px}
+@media (max-width:760px){.sswrap{grid-template-columns:1fr}.ssmove{grid-template-columns:1fr}.ssbtns{flex-direction:row;justify-content:center}}</style>`);
 
 (async function start() {
   if (CONFIG.MODE === 'supabase' && !window.supabase) { $('#app').innerHTML = '<div class="login"><div class="card">Supabase 프로그램을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.<button class="btn" data-act="clearSetup">테스트 모드로 돌아가기</button></div></div>'; return; }

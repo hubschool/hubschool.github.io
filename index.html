@@ -506,6 +506,7 @@ button.ab-card:hover,button.ab-card:focus-visible{transform:translateY(-2px);box
 @media (max-width:760px){.topbar .tab{flex:1 1 0;min-width:50px;padding:4px 2px;font-size:11px;line-height:1.15;white-space:normal;text-align:center;word-break:keep-all}.topbar .tab .ti{font-size:20px}}
 /* 2026-12-21 오늘의 학교 (나이스) */
 .nz{display:flex;flex-direction:column;gap:10px;border-color:#CDE7FF;background:#F7FBFF}
+.home .nz{margin-top:26px}.nzmsg{display:block;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;line-height:1.6}
 .nzhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .nznav{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.nzday{min-width:118px;text-align:center}
 .nzgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
@@ -5109,9 +5110,9 @@ function nzHTML() {
     <button class="linkbtn" data-act="nzFold" style="margin-left:auto">${z.open ? '접기 ▴' : '펼치기 ▾'}</button></div>`;
   if (!z.open) return `<div class="card nz">${head}</div>`;
   let body;
-  if (err) body = `<div class="vbox" style="color:var(--red)">${esc(err)} <button class="btn sm" data-act="nzReload">다시 받기</button></div>`;
+  if (err) body = `<div class="nzmsg" style="color:var(--red)">${esc(err)} <button class="btn sm" data-act="nzReload">다시 받기</button></div>`;
   else if (!r) body = '<div class="muted">나이스에서 급식·학사일정을 받아 오고 있어요…</div>';
-  else if (!r.school) body = `<div class="vbox">나이스에서 <b>${esc(sc.name || sc.code)}</b>을(를) 찾지 못했어요.${role === 'master' ? ' 아래 <b>🔗 나이스 학교 연결</b>에서 실제 학교를 골라 이어 주세요.' : ' 마스터에게 학교 연결을 부탁해 주세요.'}</div>`;
+  else if (!r.school) body = `<div class="nzmsg">나이스에서 <b>${esc(sc.name || sc.code)}</b>을(를) 찾지 못했어요.${role === 'master' ? ' 아래 <b>🔗 나이스 학교 연결</b>에서 실제 학교를 골라 이어 주세요.' : ' 마스터에게 학교 연결을 부탁해 주세요.'} <button class="btn sm" data-act="nzReload">다시 받기</button></div>`;
   else body = `<div class="nzgrid">${nzMealHTML(r)}${nzCalHTML()}</div>
     ${r.hasKey ? '' : `<div class="muted" style="font-size:13px">ℹ️ 나이스 인증키가 아직 없어서 한 번에 5줄까지만 보여요${role === 'master' ? '. Supabase Edge Functions → Secrets에 <b>NEIS_API_KEY</b>를 넣으면 모두 보여요' : ''}.</div>`}`;
   const link = role !== 'master' ? '' : nzLinkHTML(sc, r);
@@ -5142,7 +5143,7 @@ function nzWeekHTML() {
   const days = Array.from({ length: 6 }, (_, i) => nzAdd(z.wk, i)), today = nzToday();
   let inner;
   if (!gc) inner = '<div class="muted">학년과 반을 골라 주세요.</div>';
-  else if (err) inner = `<div class="vbox" style="color:var(--red)">${esc(err)} <button class="btn sm" data-act="nzTTReload">다시 받기</button></div>`;
+  else if (err) inner = `<div class="nzmsg" style="color:var(--red)">${esc(err)} <button class="btn sm" data-act="nzTTReload">다시 받기</button></div>`;
   else if (!r) inner = '<div class="muted">시간표를 받아 오고 있어요…</div>';
   else if (!r.school) inner = '<div class="muted">나이스에서 학교를 찾지 못했어요.</div>';
   else {
@@ -5169,7 +5170,7 @@ function nzCalHTML() {
   const pick = !z.calPick ? '' : `<div class="nzcalpick"><select data-change="nzCalY" aria-label="년도">${(yrs.includes(y) ? yrs : [y, ...yrs]).map(v => `<option value="${v}"${v === y ? ' selected' : ''}>${v}년</option>`).join('')}</select><select data-change="nzCalM" aria-label="달">${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}"${i + 1 === mo ? ' selected' : ''}>${i + 1}월</option>`).join('')}</select><label class="muted" style="font-size:13px">날짜 바로 넣기 <input type="date" data-change="nzCalD" value="${z.date.slice(0, 4)}-${z.date.slice(4, 6)}-${z.date.slice(6, 8)}"></label><button class="btn sm" data-act="nzCalToday">오늘</button><button class="btn sm" data-act="nzCalPick">닫기</button></div>`;
   const ev = rows.filter(x => x.date === z.date);
   return `<section class="nzbox nzcal"><div class="nzcalhead"><h3 style="margin:0">📅 학사일정</h3><span class="nznav"><button class="btn sm" data-act="nzCal" data-d="-1" aria-label="전달">◀</button><button class="nzym" data-act="nzCalPick" title="눌러서 년도·달·날짜 고르기">${y}년 ${mo}월 ▾</button><button class="btn sm" data-act="nzCal" data-d="1" aria-label="다음 달">▶</button></span></div>${pick}
-    ${err ? `<div class="vbox" style="color:var(--red)">${esc(err)} <button class="btn sm" data-act="nzCalReload">다시 받기</button></div>` : ''}
+    ${err ? `<div class="nzmsg" style="color:var(--red)">${esc(err)} <button class="btn sm" data-act="nzCalReload">다시 받기</button></div>` : ''}
     <div style="overflow-x:auto"><table class="nzcalt"><thead><tr>${'일월화수목금토'.split('').map((d, i) => `<th class="${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${d}</th>`).join('')}</tr></thead><tbody>${Array.from({ length: weeks }, (_, w) => `<tr>${Array.from({ length: 7 }, (_, i) => cell(nzAdd(start, w * 7 + i))).join('')}</tr>`).join('')}</tbody></table></div>
     ${!c && !err ? '<div class="muted" style="font-size:13px">학사일정을 받아 오고 있어요…</div>' : ''}
     ${c && c.total > (c.rows || []).length ? `<div class="muted" style="font-size:12px">이달 일정 ${c.total}개 중 ${c.rows.length}개만 보여요 (나이스 인증키를 넣으면 모두 보여요).</div>` : ''}

@@ -3632,7 +3632,7 @@ function recordPage() {
     const x = rcFacts(sel, subj, y), rec = recOf(sel), body = S.rcText?.[sel.id + subj + y] ?? (rec ? rec.body : rcDraft(x, subj)), by = neisBytes(body);
     const fact = (ic, label, v) => v ? `<li><span>${ic}</span><b>${label}</b> ${v}</li>` : '';
     right = `<div class="card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><div><b style="font-size:18px">${esc(userName(sel.id))}</b><div class="muted">${esc(subj)} · ${y}학년도</div></div>${rec ? `<span class="muted">저장됨 · ${esc(rec.byName)} ${fmtDate(rec.at)}</span>` : '<span class="chip" style="align-self:flex-start;white-space:nowrap">아직 저장 안 함</span>'}</div>
-      <ul class="rcfacts">${fact('📁', '올린 결과물', x.types.map(([k, n]) => `${TYPES[k]} ${n}`).join(' · '))}${fact('📌', '낸 활동', x.ts.length ? `${x.subs.length}/${x.ts.length} (기한 안 ${x.onTime})` : '')}${fact('🎯', '성취기준', esc(x.stds.slice(0, 4).join(', ')))}${fact('📏', '평가 기준표', esc(x.rb.slice(0, 6).map(r => `${r.n}: ${r.lv}`).join(' · ')))}${fact('✏️', '문항 표시', Object.entries(x.marks).map(([t, n]) => `${qtagLabel(t)} ${n}`).join(' · '))}${fact('🔁', '다시 낸 판', x.resub ? x.resub + '번' : '')}${fact('⭐', '대표작', esc(x.stars.map(f => f.name).join(', ')))}${fact('✍️', '한 줄 성찰', esc(x.refl.slice(0, 3).join(' / ')))}${fact('💬', '선생님 피드백', esc(x.notes.slice(0, 3).join(' / ')))}</ul>
+      ${rcDlHTML(sel)}<ul class="rcfacts">${fact('📁', '올린 결과물', x.types.map(([k, n]) => `${TYPES[k]} ${n}`).join(' · '))}${fact('📌', '낸 활동', x.ts.length ? `${x.subs.length}/${x.ts.length} (기한 안 ${x.onTime})` : '')}${fact('🎯', '성취기준', esc(x.stds.slice(0, 4).join(', ')))}${fact('📏', '평가 기준표', esc(x.rb.slice(0, 6).map(r => `${r.n}: ${r.lv}`).join(' · ')))}${fact('✏️', '문항 표시', Object.entries(x.marks).map(([t, n]) => `${qtagLabel(t)} ${n}`).join(' · '))}${fact('🔁', '다시 낸 판', x.resub ? x.resub + '번' : '')}${fact('⭐', '대표작', esc(x.stars.map(f => f.name).join(', ')))}${fact('✍️', '한 줄 성찰', esc(x.refl.slice(0, 3).join(' / ')))}${fact('💬', '선생님 피드백', esc(x.notes.slice(0, 3).join(' / ')))}</ul>
       ${x.fs.length ? '' : `<div class="muted">${esc(subj)} 자료가 없어요.${S.user.role === 'teacher' && subj !== S.user.subject ? ' (다른 교과 파일은 그 교과 선생님만 볼 수 있어서 직접 써야 해요.)' : ''}</div>`}
       <div class="rcguide"><b>📘 2026 학생부 기재요령</b> 자동 초안(AI 포함)은 <b>그대로 입력할 수 없어요.</b> 학생의 실제 수행과 맞는지 직접 확인하고, 선생님이 관찰한 내용으로 고쳐 쓰세요. 성취기준에 따른 <b>성취수준의 특성·참여도·변화와 성장</b>을 중심으로, 활동 나열이나 학생이 쓴 글을 옮겨 적지 않아요.${subj === '수학' ? ' 공통수학1·2는 두 과목을 합쳐 500자(1,500바이트)예요.' : ''}${x.fs.some(f => Object.keys(f.qMarks || {}).length) ? '' : ' 학습지 문항에 <b>잘함·계산 실수·개념 다시</b>를 표시하면 단원 내용과 성취수준이 들어간 문장으로 만들어져요.'}${x.fs.length || x.subs.length ? '' : ' <b>이 학생은 자료가 없어요.</b> 수업에 참여하지 못했다면 사유를 쓰세요. 예: 장기결석으로 특이사항 없음.'}</div>
       <label class="field">세특 문장 <span class="muted" style="font-weight:400">초안이에요. 꼭 확인하고 고쳐 쓰세요.</span><textarea rows="8" data-change="rcText" data-k="${esc(sel.id + subj + y)}" class="rctext">${esc(body)}</textarea></label>
@@ -3642,9 +3642,9 @@ function recordPage() {
   const pill = (k, v, cur, l) => `<button class="pill${String(v) === String(cur) ? ' on' : ''}" data-act="rcPick" data-k="${k}" data-v="${esc(v)}">${esc(l)}</button>`;
   return pageHead('📝', '세특 초안', '학생의 한 해 활동을 모아 과목별 세부능력 및 특기사항 초안을 만들어요') + ideaErrBox()
     + `<div class="card" style="margin-bottom:12px">${subjs.length > 1 ? `<div class="pills">${subjs.map(s => pill('rcSubj', s, subj, s)).join('')}</div>` : `<div class="pills"><span class="pill on">${esc(subj)}</span></div>`}
-      <div class="grid2" style="margin-top:8px">${S.user.role === 'master' ? `<label class="field">학교<select data-change="filt" data-k="rcSch">${opts(schoolOpts(), sch)}</select></label>` : ''}<label class="field">학년도<select data-change="filt" data-k="rcY">${opts([0, 1, 2].map(k => schoolYear(Date.now()) - k).map(v => [String(v), v + '학년도']), String(y))}</select></label>
+      ${rcTopHTML(stu)}<div class="grid2" style="margin-top:8px">${S.user.role === 'master' ? `<label class="field">학교<select data-change="filt" data-k="rcSch">${opts(schoolOpts(), sch)}</select></label>` : ''}<label class="field">학년도<select data-change="filt" data-k="rcY">${opts([0, 1, 2].map(k => schoolYear(Date.now()) - k).map(v => [String(v), v + '학년도']), String(y))}</select></label>
       <label class="field">학년<select data-change="filt" data-k="rcG"><option value="">모든 학년</option>${opts(gradeList().map(v => [String(v), v + '학년']), g)}</select></label><label class="field">반<select data-change="filt" data-k="rcC"><option value="">모든 반</option>${opts(classes.map(v => [String(v), v + '반']), c)}</select></label></div></div>
-    <div class="row"><aside class="side" style="order:0"><div class="card"><b>학생 (${stu.length}명)</b><div class="list fscroll rclist">${stu.map(u => `<button class="item${sel && sel.id === u.id ? ' on' : ''}" data-act="rcSel" data-id="${esc(u.id)}"><b>${esc(userName(u.id))}</b><span class="muted">${recOf(u) ? '✔ 저장함' : ''}</span></button>`).join('') || '<div class="empty">학생이 없어요.</div>'}</div></div></aside><div class="main">${right}</div></div>`;
+    <div class="row"><aside class="side" style="order:0"><div class="card"><b>학생 (${stu.length}명)</b>${rcBulkHTML(stu)}<div class="list fscroll rclist">${stu.map(u => `<div class="rcrow"><input type="checkbox" class="rcck" data-change="rcChk" data-id="${esc(u.id)}" aria-label="${esc(userName(u.id))} 고르기"${rcChecked(u.id) ? ' checked' : ''}><button class="item${sel && sel.id === u.id ? ' on' : ''}" data-act="rcSel" data-id="${esc(u.id)}"><b>${esc(userName(u.id))}</b><span class="muted">${recOf(u) ? '✔ 저장함' : ''}</span></button></div>`).join('') || '<div class="empty">학생이 없어요.</div>'}</div></div></aside><div class="main">${right}</div></div>`;
 }
 
 /* ===================================================================
@@ -4257,7 +4257,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape') yrClose(); });
   splitFiles = function (files) { S.rawFiles = files; const y = viewYear(); return _split(files.filter(f => !f.createdAt || acYear(f.createdAt) === y)); };
   const _lm = loadMore;
   loadMore = async function () {
-    await _lm(); const y = viewYear(), inY = x => !x.createdAt || acYear(x.createdAt) === y;
+    await _lm(); S.rawTasks = S.tasks; S.rawExits = S.exits; const y = viewYear(), inY = x => !x.createdAt || acYear(x.createdAt) === y;
     for (const k of ['tasks', 'notices', 'exits']) if (Array.isArray(S[k])) S[k] = S[k].filter(inY);
     await loadChReqs();
   };
@@ -4385,6 +4385,160 @@ body.hassfb .manside,body.hassfb .mside{padding-bottom:110px}
 body.pe-open #sfb,body.lb-open #sfb{display:none}
 @media print{#sfb{display:none!important}}
 </style>`);
+
+/* ---------- 2026-12-21 세특 초안: 학생 자료 + 세특 프롬프트 압축 내려받기 (AI 호출 없음, 선생님이 각자 AI에 넣어 씀) ---------- */
+// 학년도 탭으로 S.files·S.tasks가 고른 학년도만 남아 있어도, 세특·학년말 보관은 모든 학년도 자료로 계산
+let ALL_DEPTH = 0;
+function withAllYears(fn) {
+  return function (...a) {
+    if (ALL_DEPTH || S.user?.role === 'student' || !S.rawFiles) return fn.apply(this, a);
+    const keep = [S.files, S.oldFiles, S.tasks, S.exits];
+    S.files = S.rawFiles.filter(f => !f.superseded); S.oldFiles = S.rawFiles.filter(f => f.superseded);
+    if (S.rawTasks) S.tasks = S.rawTasks; if (S.rawExits) S.exits = S.rawExits;
+    ALL_DEPTH++;
+    try { return fn.apply(this, a); } finally { ALL_DEPTH--; [S.files, S.oldFiles, S.tasks, S.exits] = keep; }
+  };
+}
+rcFacts = withAllYears(rcFacts); arcFiles = withAllYears(arcFiles); archivePage = withAllYears(archivePage); recordPage = withAllYears(recordPage);
+
+const RC_PER = { h1: '1학기', h2: '2학기', all: '학년도 전체' };
+const rcRange = (y, p) => { const a = new Date(y, 2, 1).getTime(), m = new Date(y, 7, 16).getTime(), b = new Date(y + 1, 2, 1).getTime(); return p === 'h1' ? [a, m] : p === 'h2' ? [m, b] : [a, b]; };
+const rcChecked = id => (S.rcChk || new Set()).has(id);
+function rcTopHTML(stu) {
+  const n = stu.filter(u => rcChecked(u.id)).length, per = S.filt.rcPer || 'all';
+  return `<div class="rcdl"><div><b>📦 자료 + 세특 프롬프트 내려받기</b> <span class="muted">압축 파일을 선생님이 쓰는 AI에 넣어 초안을 만들어 보세요. (1학기 3월~8월 15일 · 2학기 8월 16일~2월)</span></div>
+    <div class="pills">${Object.entries(RC_PER).map(([k, l]) => `<button type="button" class="pill${per === k ? ' on' : ''}" data-act="rcPer" data-v="${k}">${l}</button>`).join('')}</div>
+    <div class="actions" style="margin:0"><button type="button" class="btn" data-act="rcZipSel" ${n ? '' : 'disabled'}>☑️ 고른 학생 ${n}명 받기</button><button type="button" class="btn primary" data-act="rcZipAll" ${stu.length ? '' : 'disabled'}>📦 전체 ${stu.length}명 받기</button></div></div>`;
+}
+function rcBulkHTML(stu) {
+  if (!stu.length) return '';
+  const all = stu.every(u => rcChecked(u.id));
+  return `<label class="chk rcall"><input type="checkbox" data-change="rcChkAll"${all ? ' checked' : ''}><span>모두 고르기</span></label>`;
+}
+function rcDlHTML(u) {
+  return `<div class="rcdl1"><b>📥 ${esc(u.name)} 자료 받기</b> <span class="muted">자료 + 활동 기록 + 세특 프롬프트를 압축 파일 하나로</span>
+    <div class="actions" style="margin:6px 0 0">${Object.entries(RC_PER).map(([k, l]) => `<button type="button" class="btn sm${k === 'all' ? ' primary' : ''}" data-act="rcZipOne" data-id="${esc(u.id)}" data-v="${k}">${l}</button>`).join('')}</div></div>`;
+}
+const rcFolder = u => zipSafe(`${u.grade || ''}학년${u.cls || ''}반${String(u.num || '').padStart(2, '0')}번_${u.name || u.id}`);
+const mdCell = s => String(s ?? '').replace(/\|/g, '/').replace(/\s*\n\s*/g, ' ');
+function rcRules(subj) {
+  return `## 작성 규칙 (2026 학교생활기록부 기재요령, 고등학교)
+1. 성취기준에 따른 **성취수준의 특성, 참여도, 변화와 성장**을 중심으로 씁니다. 활동을 단순히 나열하지 않습니다.
+2. 학생이 쓴 글(한 줄 성찰 등)을 그대로 옮기지 않고, 건수(몇 번 냈다)·과제나 작품 제목을 그대로 쓰지 않습니다.
+3. 문장은 '~함', '~임', '~보임'처럼 끝내고, 학생 이름(주어)은 쓰지 않습니다.
+4. 분량은 **500자(1,500바이트) 이내**입니다. (나이스 기준: 한글 3바이트, 영문·숫자·띄어쓰기·엔터 1바이트)${subj === '수학' ? ' 공통수학1·2는 두 과목을 합쳐 500자예요.' : ''}
+5. 쓰면 안 되는 내용: 교내·외 대회 참여와 수상, 공인어학시험·인증시험, 모의고사 성적, 교외상, 장학생·장학금, 논문·소논문·출간·특허, 해외 활동, 부모의 사회·경제적 지위, 대학·기관·회사·강사 이름, 자격증, 학교 이름, MOOC, 방과후학교 활동.
+6. 자료로 확인되지 않는 내용은 지어내지 말고, 선생님 확인이 필요한 곳은 **[확인 필요]**로 표시합니다.
+${subj === '수학' ? `7. 수학 문장 틀(예시안 방식): "'단원명' 활동에서" + 문항별 성취 문장(상: '정확히 ~함' / 중: '~방법을 이해하고 대체로 바르게 ~함' / 하: '~하려고 시도함') + 변화와 성장 문장 + 수준에 맞는 마무리('~을 보완하면 더 큰 성장이 기대됨' 등). 문항 수준은 활동기록의 '선생님 문항 표시'(잘함=상, 계산 실수=중, 개념 다시=하)를 따릅니다.
+` : ''}`;
+}
+function rcPrompt(u, subj, y, per, recBody) {
+  return `# 세특 초안 만들기 프롬프트
+
+이 폴더는 한 학생의 **${y}학년도 ${subj}${per === 'all' ? '' : ' ' + RC_PER[per]}** 활동 자료예요. AI에 이 파일과 '활동기록.md', '자료' 폴더의 사진·파일을 함께 올리고 아래 요청을 보내세요.
+
+> 개인정보: 이름·학번이 AI에 들어가지 않게 하려면 폴더 이름과 활동기록.md 맨 위의 이름을 지우고 올려도 돼요.
+
+---
+
+## 요청
+첨부한 학생의 ${subj} 활동 자료(사진·파일)와 '활동기록.md'를 읽고, 이 학생의 **${subj} 교과 세부능력 및 특기사항** 초안을 써 주세요.
+학생: ${y}학년도 ${u.grade || '?'}학년 (이름은 쓰지 마세요)
+
+${rcRules(subj)}
+## 이렇게 답해 주세요
+1. 세특 초안 (한 문단)
+2. 바이트 수 (한글 3, 영문·숫자·띄어쓰기·엔터 1로 계산)
+3. 근거로 쓴 자료 (날짜·자료 종류)
+4. 선생님이 직접 확인하거나 더 관찰해야 할 점
+
+${recBody ? `## 참고: 사이트에 있는 초안\n${recBody}\n\n` : ''}---
+※ AI가 만든 글은 그대로 학생부에 입력할 수 없어요. 학생의 실제 수행과 선생님의 관찰로 꼭 확인하고 고쳐 쓰세요.
+`;
+}
+function rcLog(u, subj, y, per, x, fs, ts) {
+  const L = [`# 활동 기록 — ${u.grade || ''}학년 ${u.cls || ''}반 ${u.num || ''}번 ${u.name || ''}`, '', `- 교과: ${subj}`, `- 기간: ${y}학년도${per === 'all' ? '' : ' ' + RC_PER[per]}`, `- 올린 자료: ${fs.length}개`, ''];
+  const stds = [...new Set(fs.map(f => lessonOf(f)).filter(Boolean).flatMap(stdList))];
+  if (stds.length) L.push('## 성취기준', ...stds.map(s => `- ${s}`), '');
+  if (ts.length) { L.push('## 선생님이 낸 활동', '| 활동 | 마감 | 제출 |', '|---|---|---|'); for (const t of ts) { const f = taskSubs(t).get(u.id); L.push(`| ${mdCell(t.title)} | ${t.due || '-'} | ${f ? (f.createdAt <= dayEnd(t.due) ? '냄(기한 안)' : '냄(기한 뒤)') : '안 냄'} |`); } L.push(''); }
+  L.push('## 올린 자료', '| 날짜 | 종류 | 차시 | 활동 | 파일(자료 폴더) | 판 | 대표작 | 한 줄 성찰(학생 글, 옮겨 쓰지 않기) | 선생님 피드백 | 선생님 문항 표시 | 평가 기준표 | 점수 |', '|---|---|---|---|---|---|---|---|---|---|---|---|');
+  for (const f of fs) {
+    const l = lessonOf(f), t = f.taskId ? taskOf(f.taskId) : null, r = rubricOf(f.rubric?.rid);
+    const marks = Object.entries(f.qMarks || {}).map(([q, tg]) => `${q}번 ${qtagLabel(tg)}`).join(', ');
+    const rb = r && f.rubric?.m ? r.criteria.map((c, i) => f.rubric.m[i] != null ? `${c.n}: ${(RB_LEVELS[c.l.length] || [])[f.rubric.m[i]] || ''}` : '').filter(Boolean).join(', ') : '';
+    L.push(`| ${new Date(f.createdAt).toLocaleDateString('ko-KR')} | ${TYPES[f.type] || ''} | ${l ? `${l.no}차시 ${mdCell(l.title)}` : ''} | ${mdCell(t?.title)} | ${mdCell(f._zipName || f.name)} | ${f.version || 1} | ${f.starred ? '⭐' : ''} | ${mdCell(f.reflection)} | ${mdCell(f.note)} | ${mdCell(marks)} | ${mdCell(rb)} | ${mdCell(f.score)} |`);
+  }
+  if (!fs.length) L.push('', '(이 기간에 올린 자료가 없어요.)');
+  return L.join('\n') + '\n';
+}
+async function rcZip(users, per, btn) {
+  const { subj, y } = rcState(), [a, b] = rcRange(y, per);
+  if (!users.length) return toast('학생을 골라 주세요.');
+  try { await loadScript(DOC_LIB.jszip); } catch { return toast('압축 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); }
+  const zip = new window.JSZip(), box = document.createElement('div'); box.className = 'progress'; document.body.appendChild(box); if (btn) btn.disabled = true;
+  window.onbeforeunload = () => '압축 파일을 만드는 중이에요.';
+  const csv = [['학년', '반', '번호', '이름', '자료 수', '낸 활동', '받지 못한 파일']]; let fail = 0, total = 0;
+  try {
+    for (const [i, u] of users.entries()) {
+      box.textContent = `📦 ${i + 1} / ${users.length}명 · ${u.name} 자료 모으는 중…`;
+      const x = rcFacts(u, subj, y), fs = x.fs.filter(f => f.createdAt >= a && f.createdAt < b).sort((p, q) => p.createdAt - q.createdAt);
+      const ts = x.ts.filter(t => t.createdAt >= a && t.createdAt < b), dir = rcFolder(u); let uf = 0;
+      for (const f of fs) {
+        const d = new Date(f.createdAt), ds = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+        const ext = (f.name.match(/\.[a-z0-9]{2,5}$/i) || ['.jpg'])[0], nm = `${ds}_${zipSafe(TYPES[f.type])}_${zipSafe(f.name.replace(/\.[^.]+$/, ''))}${f.version > 1 ? `_${f.version}차` : ''}_${f.id.replace(/-/g, '').slice(-4)}${ext}`;
+        f._zipName = nm;
+        try { const bl = await Store.blob(f); if (!bl) throw new Error(); zip.file(`${dir}/자료/${nm}`, bl, { binary: true }); total++; } catch { fail++; uf++; f._zipName = nm + ' (받지 못함)'; }
+      }
+      const rec = (S.records || []).find(r => r.student === keyOf(u) && r.subject === subj && r.year === y);
+      zip.file(`${dir}/활동기록.md`, withAllYears(() => rcLog(u, subj, y, per, x, fs, ts))());
+      zip.file(`${dir}/세특_프롬프트.md`, rcPrompt(u, subj, y, per, rec?.body || S.rcText?.[u.id + subj + y] || ''));
+      fs.forEach(f => delete f._zipName);
+      csv.push([u.grade || '', u.cls || '', u.num || '', u.name || '', fs.length, ts.length, uf]);
+    }
+    zip.file('00_먼저_읽어_주세요.md', `# ${y}학년도 ${subj}${per === 'all' ? '' : ' ' + RC_PER[per]} 세특 자료 (${users.length}명)
+
+학생마다 폴더가 하나씩 있어요.
+- 자료/ : 학생이 올린 사진·파일
+- 활동기록.md : 날짜별 자료, 낸 활동, 한 줄 성찰, 선생님 피드백·문항 표시·평가 기준표
+- 세특_프롬프트.md : AI에 보낼 요청과 2026 기재요령 작성 규칙
+
+## 쓰는 법
+1. 압축을 풉니다.
+2. 선생님이 쓰는 AI(예: Claude)에 한 학생 폴더의 '세특_프롬프트.md', '활동기록.md', 자료 사진을 함께 올리고, 프롬프트 내용을 보냅니다.
+3. 여러 학생은 한 명씩 하는 것이 정확해요. 압축 파일을 통째로 올릴 때는 "폴더마다 따로 초안을 써 줘"라고 덧붙이세요.
+4. 나온 초안은 그대로 쓰지 말고, 학생의 실제 수행과 선생님 관찰로 확인·수정한 뒤 사이트 세특 초안 칸이나 나이스에 넣으세요.
+
+${rcRules(subj)}`);
+    zip.file('학생_목록.csv', '\ufeff' + csv.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n'));
+    box.textContent = '📦 압축 파일 만드는 중…';
+    const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE', streamFiles: true }, m => { box.textContent = `📦 압축 파일 만드는 중… ${Math.round(m.percent)}%`; });
+    const nm = users.length === 1 ? `세특자료_${y}_${subj}_${RC_PER[per]}_${rcFolder(users[0])}.zip` : `세특자료_${y}_${subj}_${RC_PER[per]}_${users.length}명.zip`;
+    const el = document.createElement('a'); el.href = URL.createObjectURL(blob); el.download = nm.replace(/\s+/g, ''); document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(el.href), 60000);
+    toast(fail ? `${users.length}명, 파일 ${total}개를 담았어요. ${fail}개는 받지 못했어요.` : `✅ ${users.length}명, 파일 ${total}개를 압축 파일로 받았어요.`);
+  } catch (e) { console.error(e); toast('압축 파일을 만들지 못했어요. 학생 수를 줄여 다시 해 보세요.'); }
+  finally { box.remove(); window.onbeforeunload = null; if (btn?.isConnected) btn.disabled = false; }
+}
+const rcStudents = withAllYears(() => { // recordPage와 같은 학생 목록
+  const g = S.filt.rcG || '', c = S.filt.rcC || '', sch = S.user.role === 'master' ? (S.filt.rcSch || schoolOpts()[0]?.[0] || '') : S.user.school;
+  return (S.users || []).filter(u => u.role === 'student' && u.status !== 'pending' && u.school === sch && (!g || String(u.grade) === g) && (!c || String(u.cls) === c)).sort((a, b) => (a.grade - b.grade) || (a.cls - b.cls) || (a.num - b.num));
+});
+Object.assign(ACT, {
+  rcPer: el => { S.filt.rcPer = el.dataset.v; render(); },
+  rcZipOne: el => { const u = (S.users || []).find(x => x.id === el.dataset.id); if (u) rcZip([u], el.dataset.v, el); },
+  rcZipSel: el => rcZip(rcStudents().filter(u => rcChecked(u.id)), S.filt.rcPer || 'all', el),
+  rcZipAll: el => rcZip(rcStudents(), S.filt.rcPer || 'all', el),
+});
+Object.assign(CHANGE, {
+  rcChk: el => { S.rcChk = S.rcChk || new Set(); el.checked ? S.rcChk.add(el.dataset.id) : S.rcChk.delete(el.dataset.id); render(); },
+  rcChkAll: el => { S.rcChk = S.rcChk || new Set(); for (const u of rcStudents()) el.checked ? S.rcChk.add(u.id) : S.rcChk.delete(u.id); render(); },
+});
+document.head.insertAdjacentHTML('beforeend', `<style id="rccss">
+.rcdl{display:grid;gap:8px;margin-bottom:10px;padding:12px 14px;border:1px dashed #B9D6FB;border-radius:14px;background:#F7FBFF}
+.rcdl1{margin:10px 0;padding:10px 14px;border:1px solid #B9D6FB;border-radius:14px;background:#F2F8FF}
+.rcrow{display:flex;align-items:center;gap:8px}.rcrow .item{flex:1;min-width:0}.rcck{width:20px;height:20px;flex:none;accent-color:var(--blue)}
+.rcall{margin:8px 0 2px;font-size:14px}
+</style>`);
+{ const m = MANUAL.find(x => x.k === 'record'); m?.s.push({ r: 'staff', h: '자료 + 세특 프롬프트 내려받기', l: ['학생을 누르면 오른쪽 위 **📥 자료 받기**에서 **1학기 / 2학기 / 학년도 전체**를 골라 그 학생 자료를 압축 파일로 받아요.', '여러 학생은 왼쪽 목록의 네모 칸을 체크하고(**모두 고르기**도 돼요), 위쪽에서 기간을 고른 뒤 **☑️ 고른 학생 받기**를 누릅니다. **📦 전체 받기**는 지금 목록의 학생 모두를 받아요.', '압축 파일 안에는 학생마다 자료(사진·파일), 활동기록.md, 세특_프롬프트.md가 있어요. 선생님이 쓰는 AI에 함께 올려 초안을 만들어 보세요.'], tip: ['AI가 쓴 글은 그대로 입력할 수 없어요. 꼭 확인하고 고쳐 쓰세요.', '1학기는 3월~8월 15일, 2학기는 8월 16일~2월에 올린 자료예요.'] }); }
 
 /* ---------- 2026-12-18 휴대폰 '공유'로 바로 올리기: 사진첩·카메라에서 공유 → 학교 활동 모음집 (앱으로 설치한 안드로이드 휴대폰) ---------- */
 // sw.js가 공유받은 파일을 IndexedDB 'hub-share'에 넣고 ./?shared=1 로 넘김 → 여기서 꺼내 학생은 '올리기·내 파일', 선생님·마스터는 자료실 올리기로 보냄

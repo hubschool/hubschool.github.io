@@ -5428,12 +5428,14 @@ async function ssNeisSubjects(code) {
   let grades = [];
   try { const c = await Store.account({ action: 'neis', school_code: code, what: ['classes'], year: nzAY(nzToday()) }); grades = [...new Set((c.classes || []).map(x => x.grade))].filter(Boolean).sort((a, b) => a - b); S.ssCls = S.ssCls || {}; S.ssCls[code] = { list: c.classes || [] }; } catch { }
   if (!grades.length) grades = Array.from({ length: sbMaxG(ssSchoolName(code)) }, (_, i) => i + 1);
-  const found = new Map(); let to = nzToday();
-  for (let k = 0; k < 4 && !found.size; k++) {
-    const from = nzAdd(to, -13);
-    const res = await Promise.all(grades.map(g => Store.account({ action: 'neis', school_code: code, what: ['timeAll'], grade: g, from, to }).catch(() => ({}))));
-    res.forEach((r, i) => (r.timeAll || []).forEach(x => { const n = String(x.subject || '').replace(/^[-*\s]+/, '').trim().slice(0, 20); if (!n) return; const s = found.get(n) || new Set(); s.add(+x.grade || grades[i]); found.set(n, s); }));
-    to = nzAdd(from, -1);
+  // 학년도 전체(3월 1일 ~ 오늘, 1·2학기 모두)를 한 달씩 훑어 모든 과목을 모음 (사용자 요청 12-21: 나이스 교과 다 넣기)
+  const found = new Map(), today = nzToday(), start = nzAY(today) + '0301', wins = [];
+  for (let from = start; from <= today;) { const nx = nzAdd(from, 31), to = nx > today ? today : nzAdd(nx, -1); wins.push([from, to]); from = nx; }
+  if (!wins.length) wins.push([nzAdd(today, -13), today]);
+  const jobs = []; wins.forEach(([from, to]) => grades.forEach(g => jobs.push({ g, from, to })));
+  for (let i = 0; i < jobs.length; i += 6) {
+    const res = await Promise.all(jobs.slice(i, i + 6).map(j => Store.account({ action: 'neis', school_code: code, what: ['timeAll'], grade: j.g, from: j.from, to: j.to }).then(r => [j.g, r]).catch(() => [j.g, {}])));
+    res.forEach(([g0, r]) => (r.timeAll || []).forEach(x => { const n = String(x.subject || '').replace(/^[-*\s]+/, '').trim().slice(0, 20); if (!n) return; const s = found.get(n) || new Set(); s.add(+x.grade || g0); found.set(n, s); }));
   }
   return [...found].map(([n, gs]) => ({ n, g: [...gs].sort((a, b) => a - b) })).sort((a, b) => a.g[0] - b.g[0] || a.n.localeCompare(b.n, 'ko'));
 }

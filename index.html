@@ -149,6 +149,7 @@ label.pill{display:inline-flex;align-items:center;gap:6px}
 .lightbox img{max-width:100%;max-height:calc(100vh - 150px);border-radius:8px;background:#fff}
 .lightbox .lbbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;color:#fff;font-size:15px}
 .lightbox .btn{min-width:56px}
+.login .field .btn,.firstcard .btn{white-space:nowrap;flex:0 0 auto}.login .field input,.firstcard .field input{min-width:0}.acf{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}.acf .field{min-width:110px}.acf .grow{flex:1 1 180px}.mkedit{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.mkedit input,.mkedit select{height:34px;border:1px solid var(--line2);border-radius:6px;padding:0 8px}.mkedit input.n{width:56px}.pager{display:flex;gap:6px;align-items:center;justify-content:center;margin-top:8px}.mkdone{background:#F6FEF9;border-color:#ABEFC6}
 .bigup{min-height:52px;font-size:17px;padding:0 22px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:12px}
 .progress{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:25;background:#fff;border:2px solid var(--blue);border-radius:12px;padding:12px 18px;font-weight:700;color:var(--blue);box-shadow:0 4px 16px rgba(0,0,0,.12)}
 .who .btn{white-space:nowrap}
@@ -774,7 +775,7 @@ const LocalStore = {
   async createUsers(list, school) { // 테스트 모드: 이 브라우저에만 계정을 더함
     const d = this.data(); d.extra = d.extra || []; let created = 0; const failed = [];
     for (const u of list) { if (TEST_USERS.some(x => x.id.toLowerCase() === String(u.username).toLowerCase())) { failed.push({ username: u.username, reason: '이미 있는 아이디' }); continue; }
-      const sc = school?.code || S.user.school || null, sn = school?.name || S.user.schoolName || null;
+      const sc = u.school_code || school?.code || S.user.school || null, sn = u.school_name || school?.name || S.user.schoolName || null;
       const x = { id: u.username, pw: u.password, role: u.role || 'student', name: u.name, grade: u.grade, cls: u.class_no, num: u.number, school: sc, schoolName: sn, first: (u.role || 'student') === 'student' };
       d.extra.push(x); TEST_USERS.push(x); if (sc) { this.msch(); const d2 = this.data(); d2.msch.push({ uid: x.id, code: sc, name: sn, status: 'active' }); Object.assign(d, { msch: d2.msch }); } created++; }
     this.save(d); return { created, failed }; },
@@ -782,7 +783,10 @@ const LocalStore = {
   async sendEmailCode() { return { ok: true, test: true, code: '123456' }; },
   async setEmail(email, code) { if (String(code).trim() !== '123456') throw new Error('인증번호가 맞지 않아요.'); const d = this.data(), x = (d.extra || []).find(u => u.id === S.user.id); if (x) { x.email = email; this.save(d); } },
   async clearFirst() { const d = this.data(), x = (d.extra || []).find(u => u.id === S.user.id); if (x) { x.first = false; this.save(d); } const t = TEST_USERS.find(u => u.id === S.user.id); if (t) t.first = false; SS.set('photo-site.user', JSON.stringify({ ...S.user, first: false })); },
-  async resetPassword() { throw new Error('테스트 모드에서는 비밀번호를 바꿀 수 없어요.'); },
+  async resetPassword(username, pw) { const t = TEST_USERS.find(u => u.id === username); if (!t) throw new Error('그 아이디를 찾지 못했어요.'); if (S.user.role === 'teacher' && (t.role !== 'student' || t.school !== S.user.school)) throw new Error('우리 학교 학생만 바꿀 수 있어요.'); t.pw = pw; t.mustPw = true; const d = this.data(), x = (d.extra || []).find(u => u.id === username); if (x) { x.pw = pw; x.mustPw = true; this.save(d); } return { ok: true }; },
+  async clearFlags(o) { const m = { first: 'first', mustpw: 'mustPw' }, d = this.data(), x = (d.extra || []).find(u => u.id === S.user.id), t = TEST_USERS.find(u => u.id === S.user.id); for (const [k, v] of Object.entries(o)) { if (x) x[m[k]] = v; if (t) t[m[k]] = v; } this.save(d); const cur = JSON.parse(SS.get('photo-site.user') || '{}'); for (const [k, v] of Object.entries(o)) cur[m[k]] = v; SS.set('photo-site.user', JSON.stringify(cur)); },
+  async updateUsers(users) { const d = this.data(); let done = 0; const failed = []; for (const u of users) { const t = TEST_USERS.find(x => x.id === u.username); if (!t) { failed.push({ username: u.username, reason: '없는 아이디' }); continue; } if (S.user.role === 'teacher' && (t.role !== 'student' || t.school !== S.user.school)) { failed.push({ username: u.username, reason: '우리 학교 학생만 고칠 수 있어요' }); continue; } const x = (d.extra || []).find(v => v.id === u.username); const p = {}; if (u.name != null) p.name = u.name; if (t.role === 'student') { if (u.grade != null) p.grade = +u.grade; if (u.class_no != null) p.cls = +u.class_no; if (u.number != null) p.num = +u.number; } if (S.user.role === 'master' && u.school_code !== undefined) { p.school = u.school_code || null; p.schoolName = u.school_name || null; } Object.assign(t, p); if (x) Object.assign(x, p); done++; } this.save(d); return { done, failed }; },
+  async deleteUser(username) { const t = TEST_USERS.find(x => x.id === username); if (!t) throw new Error('그 아이디를 찾지 못했어요.'); if (t.role === 'master') throw new Error('마스터 계정은 지울 수 없어요.'); if (S.user.role === 'teacher' && (t.role !== 'student' || t.school !== S.user.school)) throw new Error('우리 학교 학생만 지울 수 있어요.'); const d = this.data(); if (d.files.some(f => f.owner === username)) throw new Error('올린 파일이 있는 계정은 지울 수 없어요. 학년말 보관에서 파일을 정리한 뒤 지워 주세요.'); d.extra = (d.extra || []).filter(x => x.id !== username); this.save(d); TEST_USERS.splice(TEST_USERS.indexOf(t), 1); return { ok: true }; },
   async account(b) { if (b?.action === 'checkId') return { ok: true, available: !this.data().users?.some?.(u => String(u.id).toLowerCase() === String(b.username).toLowerCase()) && !['20315', '20407', '10302', 'math', 'sci', 'master'].includes(String(b.username).toLowerCase()) }; if (b?.action === 'schools') return { ok: true, schools: [{ code: '8320104', name: '시험중학교', kind: '중학교', region: '전북특별자치도', addr: '시험시 시험로 1' }, { code: '8320105', name: '시험고등학교', kind: '고등학교', region: '전북특별자치도', addr: '시험시 시험로 2' }].filter(x => x.name.includes(b.q.slice(0, 2))) }; throw new Error('회원가입과 찾기는 Supabase에 연결된 사이트에서만 돼요.'); },
   async changeMyPassword(pw) { const d = this.data(), x = (d.extra || []).find(u => u.id === S.user.id); if (!x) throw new Error('테스트 모드에서는 비밀번호를 바꿀 수 없어요.'); x.pw = pw; this.save(d); const t = TEST_USERS.find(u => u.id === S.user.id); if (t) t.pw = pw; },
   async approve() { throw new Error('테스트 모드에서는 쓸 수 없어요.'); },
@@ -854,7 +858,7 @@ const SupaStore = {
   async login(id, pw) {
     const { data, error } = await this.client().auth.signInWithPassword({ email: id.trim() + '@' + CONFIG.ID_DOMAIN, password: pw });
     if (error) throw new Error('아이디 또는 비밀번호가 맞지 않아요.');
-    const m = await this.member(data.user.id); m.first = !!data.user.user_metadata?.first; return this.me = m;
+    const m = await this.member(data.user.id); m.first = !!data.user.user_metadata?.first; m.mustPw = !!data.user.user_metadata?.mustpw; return this.me = m;
   },
   async account(body) { const { data, error } = await this.client().functions.invoke('account', { body }); if (error) throw new Error('지금은 처리할 수 없어요. 잠시 뒤 다시 해 주세요.'); if (data?.error) throw new Error(data.error); return data; },
   async changeMyPassword(pw) { const { error } = await this.client().auth.updateUser({ password: pw }); if (error) throw new Error(/different/i.test(error.message) ? '지금 비밀번호와 다른 비밀번호를 넣어 주세요.' : '비밀번호를 바꾸지 못했어요: ' + error.message); },
@@ -874,7 +878,7 @@ const SupaStore = {
   async schoolReqs() { const { data, error } = await this.client().from('photo_member_schools').select('*').eq('status', 'pending').order('created_at'); if (error) return []; return data.map(r => ({ uid: r.user_id, code: r.school_code, name: r.school_name || r.school_code, createdAt: Date.parse(r.created_at) })); },
   async decideSchool(uid, code, ok) { const q = this.client().from('photo_member_schools'); const { error } = ok ? await q.update({ status: 'active' }).eq('user_id', uid).eq('school_code', code) : await q.delete().eq('user_id', uid).eq('school_code', code); if (error) throw new Error(error.message); },
   async admin(body) { const { data, error } = await this.client().functions.invoke('admin-users', { body }); if (error) throw new Error('계정 관리 기능(admin-users)을 부르지 못했어요: ' + error.message); if (data?.error) throw new Error(data.error); return data; },
-  async currentUser() { const { data } = await this.client().auth.getSession(); if (!data.session) return null; try { const m = await this.member(data.session.user.id); m.first = !!data.session.user.user_metadata?.first; return this.me = m; } catch { return null; } },
+  async currentUser() { const { data } = await this.client().auth.getSession(); if (!data.session) return null; try { const m = await this.member(data.session.user.id); m.first = !!data.session.user.user_metadata?.first; m.mustPw = !!data.session.user.user_metadata?.mustpw; return this.me = m; } catch { return null; } },
   async users() {
     const { data } = await this.client().from('photo_members').select('*');
     const { data: cs } = await this.client().from('photo_contacts').select('*'); // 본인과 마스터만 읽힘
@@ -982,8 +986,11 @@ const SupaStore = {
   async resetAll() { throw new Error('Supabase 모드에서는 지원하지 않아요.'); },
   async createUsers(list, school) { return this.admin({ action: 'create', users: list, school_code: school?.code || null, school_name: school?.name || null }); },
   async sendEmailCode(email) { return this.account({ action: 'code', purpose: 'email', email }); },
-  async setEmail(email, code) { return this.account({ action: 'setEmail', email, code }); },
+  async setEmail(email, code, ex = {}) { return this.account({ action: 'setEmail', email, code, consent: ex.consent === true, age14: ex.age14 === true }); },
   async clearFirst() { await this.client().auth.updateUser({ data: { first: false } }); },
+  async clearFlags(o) { await this.client().auth.updateUser({ data: o }); },
+  async updateUsers(users) { return this.admin({ action: 'update', users }); },
+  async deleteUser(username) { return this.admin({ action: 'delete', username }); },
   async resetPassword(username, password) { return this.admin({ action: 'reset', username, password }); },
 };
 
@@ -1231,7 +1238,7 @@ function render() {
   if (!tabs.some(t => t[0] === S.tab) && S.tab !== 'manual') S.tab = tabs[0][0];
   const who = S.user.role === 'student' ? userName(S.user.id) : S.user.role === 'teacher' ? `${S.user.name} (${S.user.subject})` : '마스터';
   const body = { home: homePage, board: boardPage, library: libraryPage, approve: approvePage, mkstu: mkStuPage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage, after: afterPage, perms: permsPage, tasks: tasksPage, notice: noticePage, wrong: wrongPage, record: recordPage, archive: archivePage, manual: () => manualPage() }[S.tab]();
-  app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로"><span class="logo" aria-hidden="true">📒</span>학교 활동 모음집</button><nav class="tabs" aria-label="메뉴">${backBtnHTML()}${tabs.map(([k, l, ic, ct], i) => `${i > 1 && ct !== tabs[i - 1][3] ? '<span class="tsep" aria-hidden="true"></span>' : ''}<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}"><span class="ti" aria-hidden="true">${ic}</span><span>${l}</span></button>`).join('')}</nav><div class="who"><span>${S.user.role !== 'master' ? `<button type="button" class="linkbtn" data-act="mySch" title="내 학교 보기·바꾸기" style="font-weight:700;padding:0">🏫 ${esc(S.user.schoolName || '학교 없음')}</button> · ` : ''}${esc(who)}</span><button class="btn sm" data-act="myPw">비밀번호 변경</button><button class="btn sm" data-act="logout">로그아웃</button><button class="btn sm manbtn${S.tab === 'manual' ? ' on' : ''}" data-act="tab" data-v="manual">📖 <span class="mbl">사용 </span>설명서</button></div></header>${manWrap(`<div class="wrap">${S.user.first && !S.firstLater ? firstView() : `${S.myPw ? myPwView() : ''}${S.mySch ? mySchView() : ''}${body}`}</div>`)}`;
+  app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로"><span class="logo" aria-hidden="true">📒</span>학교 활동 모음집</button><nav class="tabs" aria-label="메뉴">${backBtnHTML()}${tabs.map(([k, l, ic, ct], i) => `${i > 1 && ct !== tabs[i - 1][3] ? '<span class="tsep" aria-hidden="true"></span>' : ''}<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}"><span class="ti" aria-hidden="true">${ic}</span><span>${l}</span></button>`).join('')}</nav><div class="who"><span>${S.user.role !== 'master' ? `<button type="button" class="linkbtn" data-act="mySch" title="내 학교 보기·바꾸기" style="font-weight:700;padding:0">🏫 ${esc(S.user.schoolName || '학교 없음')}</button> · ` : ''}${esc(who)}</span><button class="btn sm" data-act="myPw">비밀번호 변경</button><button class="btn sm" data-act="logout">로그아웃</button><button class="btn sm manbtn${S.tab === 'manual' ? ' on' : ''}" data-act="tab" data-v="manual">📖 <span class="mbl">사용 </span>설명서</button></div></header>${manWrap(`<div class="wrap">${S.user.first && !S.firstLater ? firstView() : `${S.user.mustPw && !S.mustLater && !S.myPw ? mustPwView() : ''}${S.myPw ? myPwView() : ''}${S.mySch ? mySchView() : ''}${body}`}</div>`)}`;
   manAfter(); hydrate(); boardLive();
 }
 async function hydrate() {
@@ -1758,22 +1765,28 @@ function approvePage() {
 }
 
 function accountsPage() {
-  const role = S.filt.accRole || 'student';
+  const role = ['teacher', 'master'].includes(S.filt.accRole) ? S.filt.accRole : 'teacher';
   const pending = S.users.filter(u => u.status === 'pending').sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
   const people = S.users.filter(u => u.status !== 'pending').sort((a, b) => (a.role > b.role ? 1 : a.role < b.role ? -1 : String(a.id).localeCompare(String(b.id))));
   const R = { student: '학생', teacher: '교과 선생님', master: '마스터' };
-  const fmt = { student: '학번(아이디),이름,학년,반,번호,비밀번호\n예) 20315,홍길동,2,3,15,abc1234', teacher: '아이디,이름,교과,비밀번호\n예) math1,김선생,수학,abc1234', master: '아이디,이름,비밀번호' }[role];
-  const pendBox = pendingBox(pending);
-  return `<div class="row"><div class="main">${schoolReqBox()}${pendBox}<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">계정 (${people.length})</b>${CONFIG.MODE === 'test' ? '<span class="chip">테스트 모드: 고정 계정</span>' : ''}</div>
-   <div class="scroll"><table class="t"><thead><tr><th>역할</th><th>학교</th><th>아이디</th><th>이름</th><th>학년·반·번호 / 교과</th><th>이메일</th><th>비밀번호</th></tr></thead><tbody>
-   ${people.map(u => `<tr><td>${R[u.role] || esc(u.role)}</td><td>${esc(u.schoolName || '')}</td><td>${esc(u.id)}</td><td>${esc(u.name)}</td><td>${u.role === 'student' ? `${u.grade}학년 ${u.cls}반 ${u.num}번` : esc(u.subject || '')}</td><td>${esc(u.email || '')}</td><td>${S.pwFor === u.id ? `<form class="actions" data-submit="resetPw" data-id="${esc(u.id)}"><input name="pw" type="password" placeholder="새 비밀번호 6자 이상" style="height:34px;border:1px solid var(--line2);border-radius:6px;padding:0 8px"><button class="btn sm primary">바꾸기</button></form>` : `<button class="btn sm" data-act="pwFor" data-id="${esc(u.id)}">비밀번호 바꾸기</button>`}</td></tr>`).join('')}
-   </tbody></table></div></div></div>
-   <aside class="side"><form class="card" data-submit="createUsers"><b style="font-size:16px">계정 한꺼번에 만들기</b>
-   <label class="field">역할<select data-change="filt" data-k="accRole">${opts(Object.entries(R), role)}</select></label>
-   <label class="field">한 줄에 한 명 (쉼표로 구분)<textarea name="lines" rows="8" placeholder="${esc(fmt)}"></textarea></label>
+  const fmt = { teacher: '아이디,이름,교과,비밀번호\n예) math1,김선생,수학,abc1234', master: '아이디,이름,비밀번호' }[role];
+  const F = S.filt, q = (F.accQ || '').trim().toLowerCase();
+  const L = people.filter(u => (!F.accR || u.role === F.accR) && (!F.accS || (F.accS === '-' ? !u.school : u.school === F.accS)) && (!q || [u.id, u.name, u.email].some(v => String(v || '').toLowerCase().includes(q))));
+  const per = 50, pages = Math.max(1, Math.ceil(L.length / per)), pg = Math.min(+F.accPg || 0, pages - 1), shown = L.slice(pg * per, pg * per + per);
+  const noSch = people.filter(u => u.role !== 'master' && !u.school).length;
+  return `<div class="row"><div class="main">${schoolReqBox()}${pendingBox(pending)}<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><b style="font-size:17px">계정 (${people.length})</b>${CONFIG.MODE === 'test' ? '<span class="chip">테스트 모드</span>' : ''}</div>
+   ${noSch ? `<p class="bad" style="margin:0">학교가 비어 있는 계정이 ${noSch}개 있어요. 학교가 없으면 선생님 화면에 보이지 않아요. 아래 '학교' 거르기에서 '(학교 없음)'을 고르고 ✏️로 학교를 넣어 주세요.</p>` : ''}
+   <div class="acf"><label class="field">역할<select data-change="mkF" data-k="accR">${opts([['', '모두'], ...Object.entries(R)], F.accR || '')}</select></label><label class="field">학교<select data-change="mkF" data-k="accS">${opts([['', '모두'], ['-', '(학교 없음)'], ...schoolOpts()], F.accS || '')}</select></label><label class="field grow">아이디·이름·이메일 찾기<input data-change="mkF" data-k="accQ" value="${esc(F.accQ || '')}" placeholder="찾을 글자 넣고 Enter"></label></div>
+   <div class="scroll"><table class="t"><thead><tr><th>역할</th><th>학교</th><th>아이디</th><th>이름</th><th>학년·반·번호 / 교과</th><th>이메일</th><th>관리</th></tr></thead><tbody>
+   ${shown.map(u => S.mkEdit === u.id ? acctEditRow(u, 7, true) : `<tr><td>${R[u.role] || esc(u.role)}</td><td>${esc(u.schoolName || '') || '<span class="bad">없음</span>'}</td><td>${esc(u.id)}</td><td>${esc(u.name)}</td><td>${u.role === 'student' ? `${u.grade}학년 ${u.cls}반 ${u.num}번` : esc(u.subject || '')}</td><td>${esc(u.email || '')}</td><td>${S.pwFor === u.id ? `<form class="actions" data-submit="resetPw" data-id="${esc(u.id)}" style="flex-wrap:nowrap"><input name="pw" type="password" placeholder="새 비밀번호 6자 이상" style="height:34px;width:150px;border:1px solid var(--line2);border-radius:6px;padding:0 8px"><button class="btn sm primary">바꾸기</button><button type="button" class="btn sm" data-act="pwFor" data-id="">취소</button></form>` : acctBtns(u)}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">맞는 계정이 없어요.</td></tr>'}
+   </tbody></table></div>${pagerHTML(pg, pages, 'accPg', L.length)}</div>
+   <form class="card" data-submit="createUsers" style="margin-top:12px"><b style="font-size:16px">선생님·마스터 계정 한꺼번에 만들기</b>
+   <p class="muted" style="margin:0">학생 계정은 <button type="button" class="linkbtn" data-act="tab" data-v="mkstu">🆔 학생 계정 만들기</button>에서 엑셀 양식으로 만들어요.</p>
+   <div class="acf"><label class="field">역할<select data-change="filt" data-k="accRole">${opts([['teacher', '교과 선생님'], ['master', '마스터']], role)}</select></label>${role === 'teacher' ? `<label class="field grow">학교<select name="school">${opts([['', '학교를 고르세요'], ...schoolOpts()], F.accSch || '')}</select></label>` : ''}</div>
+   <label class="field">한 줄에 한 명 (쉼표로 구분)<textarea name="lines" rows="6" placeholder="${esc(fmt)}"></textarea></label>
    <p class="muted" style="margin:0;white-space:pre-line">${esc(fmt)}</p>
-   <p class="muted" style="margin:0">엑셀에서 열을 복사해 붙여 넣어도 됩니다(탭 구분도 읽어요). 비밀번호는 6자 이상이어야 해요.</p>
-   <button class="btn primary">계정 만들기</button><p id="accMsg" class="muted" style="margin:0;white-space:pre-line"></p></form></aside></div>`;
+   <p class="muted" style="margin:0">엑셀에서 열을 복사해 붙여 넣어도 됩니다(탭 구분도 읽어요). 처음 비밀번호는 6자 이상이에요.</p>
+   <button class="btn primary">계정 만들기</button><p id="accMsg" class="muted" style="margin:0;white-space:pre-line"></p></form></div></div>`;
 }
 
 /* =====================================================================
@@ -2079,8 +2092,8 @@ const ACT = {
     catch (e) { show(e.message); }
   },
   proofView: async el => { const w = window.open('', '_blank'); try { const u = await Store.proofUrl(el.dataset.id); if (w) w.location = u; else location.href = u; } catch (e) { if (w) w.close(); toast(e.message); } },
-  tab: el => { if (tabLocked(el.dataset.v)) return lockedToast(); if (el.dataset.v === 'after') { S.ab = null; S.abSel = null; S.abEdit = null; S.abSess = null; S.abDraft = null; } S.tab = el.dataset.v; S.sel = null; S.q = 0; S.editing = null; S.boardView = null; render(); window.scrollTo(0, 0); },
-  logout: async () => { await Store.logout(); S.ab = null; S.abSel = null; S.user = null; S.files = []; S.users = []; S.boardView = null; S.mySch = false; S.schFind = null; S.schoolList = null; render(); },
+  tab: el => { if (S.user?.first && !S.firstLater && el.dataset.v !== 'home') return toast('먼저 아래 두 가지를 정하거나 "나중에 할게요"를 눌러 주세요.'); if (tabLocked(el.dataset.v)) return lockedToast(); if (el.dataset.v === 'after') { S.ab = null; S.abSel = null; S.abEdit = null; S.abSess = null; S.abDraft = null; } S.tab = el.dataset.v; S.sel = null; S.q = 0; S.editing = null; S.boardView = null; render(); window.scrollTo(0, 0); },
+  logout: async () => { $('#toast')?.classList.add('hidden'); clearTimeout(toast._t); S.first = null; S.firstLater = false; S.mustLater = false; S.mk = null; S.mkRes = null; S.mkDone = null; S.mkUpd = null; S.mkEdit = null; S.mkPwFor = null; S.pwFor = null; await Store.logout(); S.ab = null; S.abSel = null; S.user = null; S.files = []; S.users = []; S.boardView = null; S.mySch = false; S.schFind = null; S.schoolList = null; render(); },
   pick: el => { S.sel = el.dataset.id; S.editing = null; S.q = 0; render(); },
   clearSearch: () => { ['sGrade', 'sCls', 'sNum', 'sName'].forEach(k => delete S.filt[k]); render(); },
   screen: el => { const keep = S.acc.email && !S.acc.done ? { email: S.acc.email, name: S.acc.name } : {}; S.screen = el.dataset.v; S.acc = keep; render(); window.scrollTo(0, 0); },
@@ -2089,7 +2102,7 @@ const ACT = {
     if (!S.acc.email) { err.textContent = '이메일을 넣어 주세요.'; return; }
     if (purpose !== 'signup' && !S.acc.name) { err.textContent = '이름을 넣어 주세요.'; return; }
     el.disabled = true; el.textContent = '보내는 중…';
-    try { const r = await Store.account({ action: 'code', purpose, email: S.acc.email, name: S.acc.name }); S.acc.sent = purpose; S.acc.testCode = r.test ? r.code : ''; render(); toast(r.test ? '시험 모드: 메일 대신 화면에 인증번호를 보여 줘요.' : '인증번호를 이메일로 보냈어요. 메일함(스팸함도)을 확인해 주세요.'); }
+    try { const r = await Store.account({ action: 'code', purpose, email: S.acc.email, name: S.acc.name }); S.acc.sent = purpose; S.acc.testCode = r.test ? r.code : ''; keepRender(form); toast(r.test ? '시험 모드: 메일 대신 화면에 인증번호를 보여 줘요.' : '인증번호를 이메일로 보냈어요. 메일함(스팸함도)을 확인해 주세요.'); }
     catch (e) { el.disabled = false; el.textContent = '인증번호 받기'; err.textContent = e.message; }
   },
   myPw: () => { S.myPw = !S.myPw; render(); },
@@ -2107,11 +2120,11 @@ const ACT = {
     const form = el.closest('form'); keepAcc(form); const err = $('#loginErr', form); err.textContent = '';
     const q = (S.acc.schoolQ || '').trim(); if (q.length < 2) { err.textContent = '학교 이름을 두 글자 이상 넣어 주세요.'; return; }
     el.disabled = true; el.textContent = '찾는 중…';
-    try { const r = await Store.account({ action: 'schools', q }); S.acc.schools = r.schools || []; render(); }
+    try { const r = await Store.account({ action: 'schools', q }); S.acc.schools = r.schools || []; keepRender(form); }
     catch (e) { el.disabled = false; el.textContent = '검색'; err.textContent = e.message; }
   },
-  schoolPick: el => { const f = el.closest('form'); keepAcc(f); S.acc.school = S.acc.schools[+el.dataset.v]; S.acc.schools = null; render(); },
-  schoolClear: el => { keepAcc(el.closest('form')); S.acc.school = null; render(); },
+  schoolPick: el => { const f = el.closest('form'); keepAcc(f); S.acc.school = S.acc.schools[+el.dataset.v]; S.acc.schools = null; keepRender(f); },
+  schoolClear: el => { const f = el.closest('form'); keepAcc(f); S.acc.school = null; keepRender(f); },
   approve: async el => {
     const ok = el.dataset.ok === '1'; const names = el.dataset.id ? [el.dataset.id] : S.users.filter(u => u.status === 'pending' && (S.user.role === 'master' || u.role === 'student' || can('admin'))).map(u => u.id);
     if (!names.length) return; if (!ok && !armed(el, '한 번 더 누르면 가입 신청을 지워요')) return;
@@ -2190,6 +2203,8 @@ async function shrinkImage(f) {
   try { const bmp = await createImageBitmap(f), k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)); const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height); const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8)); return b && b.size < f.size ? new File([b], f.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : f; } catch { return f; }
 }
 function joinRerender(form, fn) { keepAcc(form); const keep = ['pw', 'pw2', 'code'].map(n => [n, form[n]?.value || '']), chk = ['consent', 'age14'].map(n => [n, !!form[n]?.checked]); fn(); render(); const f = $('form[data-submit=join]'); if (!f) return; keep.forEach(([n, v]) => { if (f[n]) f[n].value = v; }); chk.forEach(([n, v]) => { if (f[n]) f[n].checked = v; }); }
+// 가입·찾기 화면을 다시 그릴 때 이미 적은 비밀번호·확인·동의 체크를 지우지 않음 (2026-12-21)
+function keepRender(form) { const sel = form?.dataset?.submit, vals = form ? ['pw', 'pw2', 'code'].map(n => [n, form[n]?.value || '']) : [], chk = form ? ['consent', 'age14'].map(n => [n, !!form[n]?.checked]) : []; render(); const f = sel && $(`form[data-submit="${sel}"]`); if (!f) return; vals.forEach(([n, v]) => { if (f[n] && v && !f[n].value) f[n].value = v; }); chk.forEach(([n, v]) => { if (f[n] && v) f[n].checked = true; }); }
 function keepAcc(form) { const d = Object.fromEntries(new FormData(form)); for (const k of ['grade', 'class_no', 'number', 'name', 'username', 'email', 'subject', 'schoolQ']) if (k in d) S.acc[k] = String(d[k]).trim(); return d; }
 const SUBMIT = {
   libUp: async form => {
@@ -2232,16 +2247,18 @@ const SUBMIT = {
   myPw: async form => {
     const d = Object.fromEntries(new FormData(form));
     if (d.pw.length < 8) return toast('8자 이상으로 넣어 주세요.'); if (d.pw !== d.pw2) return toast('비밀번호 확인이 맞지 않아요.');
-    try { await Store.changeMyPassword(d.pw); S.myPw = false; render(); toast('비밀번호를 바꿨어요.'); } catch (e) { toast(e.message); }
+    try { await Store.changeMyPassword(d.pw); if (S.user.mustPw) { await Store.clearFlags({ mustpw: false }).catch(() => { }); S.user.mustPw = false; } S.myPw = false; render(); toast('비밀번호를 바꿨어요.'); } catch (e) { toast(e.message); }
   },
   createUsers: async form => {
-    const role = S.filt.accRole || 'student', msg = $('#accMsg');
+    const role = ['teacher', 'master'].includes(S.filt.accRole) ? S.filt.accRole : 'teacher', msg = $('#accMsg');
+    const schCode = form.school?.value || '', schName = (schoolOpts().find(([c]) => c === schCode) || [])[1] || '';
+    if (role === 'teacher' && !schCode) { msg.style.color = 'var(--red)'; msg.textContent = '선생님이 다닐 학교를 골라 주세요.'; return; }
     const rows = form.lines.value.split('\n').map(l => l.split(/[,\t]/).map(s => s.trim())).filter(r => r.join('').length);
     const bad = [], list = [];
     rows.forEach((r, i) => {
       let u;
       if (role === 'student') u = { username: r[0], name: r[1], grade: +r[2], class_no: +r[3], number: +r[4], password: r[5] };
-      else if (role === 'teacher') u = { username: r[0], name: r[1], subject: r[2], password: r[3] };
+      else if (role === 'teacher') u = { username: r[0], name: r[1], subject: r[2], password: r[3], school_code: schCode, school_name: schName };
       else u = { username: r[0], name: r[1], password: r[2] };
       if (!u.username || !u.name || !u.password || u.password.length < 6 || (role === 'student' && !(u.grade && u.class_no && u.number))) bad.push(i + 1); else list.push({ ...u, role });
     });
@@ -3928,6 +3945,7 @@ const MANUAL = [
   ] },
   { k: 'mkstu', icon: '🆔', t: '학생 계정 만들기', s: [
     { r: 'staff', d: '학생 계정을 한 번에 여러 개 만드는 곳이에요. 학교 관리자와 마스터만 보여요.', h: '이렇게 써요', l: ['**📥 엑셀 양식 내려받기**를 눌러 양식을 받고, 한 줄에 한 명씩 **아이디·비밀번호·학년·반·번호·이름**을 적어요.', '**📤 작성한 엑셀 올리기**로 올리면 아래 표에 들어가요. 표에 직접 쓰거나 엑셀에서 복사해 붙여 넣어도 돼요.', '오른쪽 **확인** 칸이 모두 ✔이면 **👥 ○명 만들기**를 눌러요. 학교 관리자는 우리 학교 학생만 만들 수 있어요.', '학생은 처음 들어올 때 비밀번호를 바꿀지 고르고, 비밀번호 찾기에 쓸 이메일을 넣어요.'] },
+    { r: 'staff', h: '만든 뒤 관리 (2026-12-21)', l: ['**아이디 앞에 붙일 학교 머리글**을 넣으면 학번 아이디가 다른 학교와 겹치지 않아요. 예: hub + 20101 → hub20101', '만들고 나면 **🖨️ 안내문 인쇄**로 아이디·처음 비밀번호·사이트 주소를 한 명씩 잘라 나눠 줄 수 있어요. 나눠 준 뒤 **목록 지우기**.', '**3. 우리 학교 학생 계정**에서 학년·반·이름으로 찾고, **🔑 비밀번호**로 잊은 학생의 비밀번호를 새로 정하고, **✏️**로 학년·반·번호·이름을 고치고, **🗑**로 지워요(올린 파일이 있으면 못 지움).', '새 학년에는 **📥 지금 명단 엑셀로 받기** → 학년·반·번호 고치기 → **📤 고친 명단 올리기** → 바뀌는 학생 확인 → **고치기**.'], tip: ['학생이 많아도 40명씩 나눠 만들어서 끊기지 않아요. 중간에 멈추면 남은 줄이 표에 남아요.'] },
   ] },
   { k: 'perms', icon: '🔑', t: '교사 권한', s: [
     { r: 'staff', d: '선생님마다 맡은 일을 정해 주는 곳이에요. 학교 관리자와 마스터만 보여요.', h: '이렇게 써요', l: ['선생님 이름 옆의 권한을 켜고 끕니다: **교과**, **방과후**, **방과후 총괄**, **생활기록부 담당**, **학교 관리자**.', '한 선생님에게 여러 권한을 줄 수 있어요. 바꾸면 바로 저장돼요.'], tip: ['학교 관리자는 마스터만 정할 수 있어요.'] },
@@ -4267,14 +4285,18 @@ document.addEventListener('pointerup', async () => {
    =================================================================== */
 (LocalStore.data().extra || []).forEach(u => { if (!TEST_USERS.some(x => x.id === u.id)) TEST_USERS.push(u); });
 const MK_COLS = [['id', '아이디'], ['pw', '비밀번호'], ['g', '학년'], ['c', '반'], ['n', '번호'], ['name', '이름']];
+function mkPreRaw() { return LS.get('photo-site.mkPre.' + (S.user?.role === 'master' ? (S.filt.mkSch || '') : S.user?.school || '')) || ''; }
+function mkPre() { const p = mkPreRaw().trim(); return /^[A-Za-z0-9_]{0,10}$/.test(p) ? p : ''; }
+function mkLabel(r, c) { return c === null ? '' : c || ('✔' + (mkPre() ? ' ' + mkPre() + String(r.id || '').trim() : '')); }
 function mkCheck(rows) {
-  const seen = new Map(), have = new Set((S.users || []).map(u => String(u.id).toLowerCase()));
-  rows.forEach(r => { const k = String(r.id || '').trim().toLowerCase(); if (k) seen.set(k, (seen.get(k) || 0) + 1); });
+  const seen = new Map(), have = new Set((S.users || []).map(u => String(u.id).toLowerCase())), pre = mkPre();
+  if (mkPreRaw().trim() && !pre) return rows.map(r => MK_COLS.some(([k]) => String(r[k] ?? '').trim()) ? '머리글은 영문·숫자 10자까지' : null);
+  rows.forEach(r => { const k = String(r.id || '').trim().toLowerCase(); if (k) seen.set(pre.toLowerCase() + k, (seen.get(pre.toLowerCase() + k) || 0) + 1); });
   const num = v => /^\d{1,2}$/.test(String(v ?? '').trim()) && +v >= 1;
   return rows.map(r => {
     if (!MK_COLS.some(([k]) => String(r[k] ?? '').trim())) return null;
-    const id = String(r.id || '').trim();
-    if (!/^[A-Za-z0-9_]{4,20}$/.test(id)) return '아이디: 영문·숫자·_ 4~20자';
+    const id = pre + String(r.id || '').trim();
+    if (!/^[A-Za-z0-9_]{4,20}$/.test(id)) return '아이디: 영문·숫자·_ 4~20자' + (pre ? '(머리글 포함)' : '');
     if (seen.get(id.toLowerCase()) > 1) return '아이디가 표 안에서 겹쳐요';
     if (have.has(id.toLowerCase())) return '이미 있는 아이디';
     if (String(r.pw ?? '').length < 6) return '비밀번호 6자 이상';
@@ -4293,18 +4315,21 @@ function mkStuPage() {
      <div class="actions"><button class="btn" data-act="mkTpl">📥 엑셀 양식 내려받기</button><label class="btn primary" style="display:inline-flex;align-items:center">📤 작성한 엑셀 올리기<input type="file" accept=".xlsx,.xls,.csv" class="hidden" data-change="mkFile"></label></div></div>
    <div class="card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center"><b style="font-size:16px">2. 확인하고 만들기</b>
      ${master ? `<label class="field" style="min-width:220px">학교<select data-change="filt" data-k="mkSch">${opts(schoolOpts(), sch)}</select></label>` : `<span class="chip">🏫 ${esc(S.user.schoolName || '')} 학생으로 만들어요</span>`}</div>
-     <p class="muted" style="margin:0">직접 쓰거나 엑셀에서 여러 칸을 복사해 표의 칸에 붙여 넣어도 돼요. 아이디는 영문·숫자·_ 4~20자, 비밀번호는 6자 이상이에요.</p>
+     <p class="muted" style="margin:0">직접 쓰거나 엑셀에서 여러 칸을 복사해 표의 칸에 붙여 넣어도 돼요. 아이디는 영문·숫자·_ 4~20자, 처음 비밀번호는 6자 이상이에요(학생이 처음 들어오면 8자 이상 새 비밀번호로 바꾸도록 안내해요).</p>
+     <div class="mkpre acf"><label class="field">아이디 앞에 붙일 학교 머리글 (선택)<input data-change="mkPre" value="${esc(mkPreRaw())}" placeholder="예: hub" maxlength="10" style="width:140px"></label><span class="muted" style="flex:1 1 260px">아이디는 사이트 전체에서 하나뿐이라 학번(20101)만 쓰면 다른 학교 학생과 겹칠 수 있어요. 머리글을 넣으면 <b>${esc(mkPre() || 'hub')}20101</b>처럼 만들어져요.</span></div>
      <div class="scroll"><table class="t mkt"><thead><tr><th>#</th>${MK_COLS.map(([, l]) => `<th>${l}</th>`).join('')}<th>확인</th><th></th></tr></thead><tbody>
-     ${rows.map((r, i) => `<tr data-mkrow="${i}"><td>${i + 1}</td>${MK_COLS.map(([k]) => `<td><input data-change="mkCell" data-i="${i}" data-k="${k}" value="${esc(r[k] ?? '')}"${['g', 'c', 'n'].includes(k) ? ' inputmode="numeric" style="width:56px"' : k === 'pw' ? ' style="width:120px"' : ' style="width:130px"'} aria-label="${i + 1}번째 줄 ${k}"></td>`).join('')}<td class="mkck ${chk[i] ? 'bad' : ''}">${chk[i] === null ? '' : chk[i] || '✔'}</td><td><button class="linkbtn" data-act="mkDel" data-i="${i}" aria-label="${i + 1}번째 줄 지우기">✕</button></td></tr>`).join('')}
+     ${rows.map((r, i) => `<tr data-mkrow="${i}"><td>${i + 1}</td>${MK_COLS.map(([k]) => `<td><input data-change="mkCell" data-i="${i}" data-k="${k}" value="${esc(r[k] ?? '')}"${['g', 'c', 'n'].includes(k) ? ' inputmode="numeric" style="width:56px"' : k === 'pw' ? ' style="width:120px"' : ' style="width:130px"'} aria-label="${i + 1}번째 줄 ${k}"></td>`).join('')}<td class="mkck ${chk[i] ? 'bad' : ''}">${esc(mkLabel(r, chk[i]))}</td><td><button class="linkbtn" data-act="mkDel" data-i="${i}" aria-label="${i + 1}번째 줄 지우기">✕</button></td></tr>`).join('')}
      </tbody></table></div>
      <div class="actions"><button class="btn sm" data-act="mkAdd">+ 줄 5개 더</button><button class="btn sm" data-act="mkClear">표 비우기</button></div>
      <div class="actions"><button class="btn primary" data-act="mkGo" id="mkGo" ${ok && !bad ? '' : 'disabled'}>👥 ${ok}명 만들기</button><span id="mkBad" class="bad">${bad ? `확인이 필요한 줄이 ${bad}개 있어요.` : ''}</span></div>
-     ${res ? `<div class="card" style="background:#F6FEF9;border-color:#ABEFC6"><b>✅ ${res.created}명을 만들었어요.</b>${res.failed?.length ? `<p class="bad" style="margin:6px 0 0">만들지 못한 ${res.failed.length}명 (표에 남겨 두었어요): ${esc(res.failed.map(f => `${f.username}(${f.reason})`).join(', '))}</p>` : ''}</div>` : ''}
-     <p class="muted" style="margin:0">학생이 처음 들어오면 비밀번호를 바꿀지 고르고, 비밀번호 찾기에 쓸 이메일을 넣게 돼요.</p></div>`;
+     ${res ? `<div class="card mkdone"><b>✅ ${res.created}명을 만들었어요.</b>${res.stop ? `<p class="bad" style="margin:6px 0 0">중간에 멈췄어요: ${esc(res.stop)} 남은 줄은 표에 있어요. 다시 '만들기'를 눌러 주세요.</p>` : ''}${res.failed?.length ? `<p class="bad" style="margin:6px 0 0">만들지 못한 ${res.failed.length}명 (표에 남겨 두었어요): ${esc(res.failed.slice(0, 30).map(f => `${f.username}(${f.reason})`).join(', '))}${res.failed.length > 30 ? ' …' : ''}</p>` : ''}</div>` : ''}
+     ${S.mkDone?.length ? `<div class="card mkdone"><b>🧾 학생에게 나눠 줄 계정 안내문 (${S.mkDone.length}명)</b><p class="muted" style="margin:0">아이디·처음 비밀번호·사이트 주소를 한 명씩 잘라 줄 수 있게 인쇄해요. 비밀번호가 들어 있으니 나눠 준 뒤에는 목록을 지우세요. (이 화면을 닫거나 로그아웃하면 사라져요)</p>
+       <div class="actions"><button class="btn primary" data-act="mkSlip">🖨️ 안내문 인쇄</button><button class="btn" data-act="mkSlipX">📥 엑셀로 저장</button><button class="btn" data-act="mkDoneClear">목록 지우기</button></div></div>` : ''}
+     <p class="muted" style="margin:0">학생이 처음 들어오면 새 비밀번호로 바꾸고, 비밀번호 찾기에 쓸 이메일을 넣게 돼요.</p></div>${mkListHTML(sch)}`;
 }
 function mkRefresh() { // 칸을 옮겨 다닐 때 화면 전체를 다시 그리지 않고 확인 칸만 고침
   const chk = mkCheck(S.mk), ok = chk.filter(c => c === '').length, bad = chk.filter(c => c).length;
-  document.querySelectorAll('tr[data-mkrow]').forEach(tr => { const c = chk[+tr.dataset.mkrow], td = tr.querySelector('.mkck'); if (td) { td.textContent = c === null ? '' : c || '✔'; td.className = 'mkck' + (c ? ' bad' : ''); } });
+  document.querySelectorAll('tr[data-mkrow]').forEach(tr => { const c = chk[+tr.dataset.mkrow], td = tr.querySelector('.mkck'); if (td) { td.textContent = mkLabel(S.mk[+tr.dataset.mkrow] || {}, c); td.className = 'mkck' + (c ? ' bad' : ''); } });
   const b = $('#mkGo'); if (b) { b.disabled = !(ok && !bad); b.textContent = `👥 ${ok}명 만들기`; } const m = $('#mkBad'); if (m) m.textContent = bad ? `확인이 필요한 줄이 ${bad}개 있어요.` : '';
 }
 function mkFill(table, at = 0, col = 0) { // 2차원 배열을 표에 넣기
@@ -4320,7 +4345,7 @@ Object.assign(CHANGE, {
       const h = aoa.findIndex(r => r.some(c => String(c).replace(/\s/g, '') === '아이디')); if (h < 0) return toast('첫 줄에 "아이디" 칸이 있는 양식으로 올려 주세요.');
       const idx = MK_COLS.map(([, l]) => aoa[h].findIndex(c => String(c).replace(/\s|\(.*\)/g, '') === l));
       if (idx.some(i => i < 0)) return toast('아이디·비밀번호·학년·반·번호·이름 칸이 모두 있어야 해요.');
-      const body = aoa.slice(h + 1).map(r => idx.map(i => r[i])).filter(r => r.some(c => String(c).trim()) && !/예시/.test(String(r[5])));
+      const body = aoa.slice(h + 1).map(r => idx.map(i => r[i])).filter(r => r.some(c => String(c).trim()) && !/\(예시\)/.test(String(r[5])));
       if (body.length > 500) return toast('한 번에 500명까지 올릴 수 있어요.');
       const keep = (S.mk || []).filter(r => MK_COLS.some(([k]) => String(r[k] ?? '').trim())); S.mk = keep; mkFill(body, keep.length); S.mkRes = null; render(); toast(`${body.length}명을 표에 넣었어요. 확인 칸을 보고 만들기를 누르세요.`);
     } catch (e) { toast('엑셀을 읽지 못했어요: ' + (e.message || e)); } },
@@ -4333,7 +4358,7 @@ Object.assign(ACT, {
       const aoa = [MK_COLS.map(([, l]) => l), ['20101', 'abc1234', 2, 1, 1, '홍길동(예시)']]; const ws = X.utils.aoa_to_sheet(aoa);
       for (let r = 1; r <= 500; r++) for (const c of ['A', 'B']) { const a = c + (r + 1); ws[a] = ws[a] || { t: 's', v: '' }; ws[a].z = '@'; }
       ws['!ref'] = 'A1:F501'; ws['!cols'] = [{ wch: 14 }, { wch: 14 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 12 }];
-      const info = X.utils.aoa_to_sheet([['학생 계정 일괄 생성 양식 안내'], [''], ['1. "학생명단" 시트에 한 줄에 한 명씩 적어 주세요. 예시 줄(이름에 "예시")은 지우지 않아도 올릴 때 빠져요.'], ['2. 아이디: 영문·숫자·_ 4~20자 (예: 학번 20101). 다른 사람과 겹치면 안 돼요.'], ['3. 비밀번호: 6자 이상. 학생이 처음 들어올 때 바꿀 수 있어요.'], ['4. 학년·반·번호: 숫자만 (예: 2, 1, 1)'], ['5. 다 적었으면 사이트의 "학생 계정 만들기"에서 "작성한 엑셀 올리기"를 눌러 올려요.'], ['6. 이 파일에는 비밀번호가 들어 있으니 계정을 만든 뒤에는 지우거나 안전하게 보관하세요.']]); info['!cols'] = [{ wch: 90 }];
+      const info = X.utils.aoa_to_sheet([['학생 계정 일괄 생성 양식 안내'], [''], ['1. "학생명단" 시트에 한 줄에 한 명씩 적어 주세요. 예시 줄(이름이 "…(예시)")은 지우지 않아도 올릴 때 빠져요.'], ['2. 아이디: 영문·숫자·_ 4~20자 (예: 학번 20101). 다른 사람과 겹치면 안 돼요.'], ['3. 비밀번호: 6자 이상. 학생이 처음 들어올 때 바꿀 수 있어요.'], ['4. 학년·반·번호: 숫자만 (예: 2, 1, 1)'], ['5. 다 적었으면 사이트의 "학생 계정 만들기"에서 "작성한 엑셀 올리기"를 눌러 올려요.'], ['6. 이 파일에는 비밀번호가 들어 있으니 계정을 만든 뒤에는 지우거나 안전하게 보관하세요.']]); info['!cols'] = [{ wch: 90 }];
       const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, '학생명단'); X.utils.book_append_sheet(wb, info, '안내'); X.writeFile(wb, '학생계정_일괄생성_양식.xlsx');
     } catch (e) { toast('양식을 만들지 못했어요: ' + (e.message || e)); } },
   mkGo: async el => {
@@ -4341,17 +4366,21 @@ Object.assign(ACT, {
     const rows = S.mk.filter((r, i) => chk[i] === ''); if (!rows.length) return;
     const master = S.user.role === 'master', code = master ? (S.filt.mkSch || schoolOpts()[0]?.[0] || '') : S.user.school;
     if (master && !code) return toast('학교를 먼저 골라 주세요.');
-    const school = { code, name: (schoolOpts().find(([c]) => c === code) || [])[1] || S.user.schoolName || '' };
-    el.disabled = true; el.textContent = '만드는 중…';
-    try {
-      const list = rows.map(r => ({ username: r.id.trim(), password: String(r.pw), name: r.name.trim(), grade: +r.g, class_no: +r.c, number: +r.n, role: 'student' }));
-      const res = await Store.createUsers(list, school); const fail = new Set((res.failed || []).map(f => String(f.username).toLowerCase()));
-      S.mk = S.mk.filter((r, i) => chk[i] !== '' ? false : fail.has(String(r.id).trim().toLowerCase())); if (!S.mk.length) S.mk = Array.from({ length: 5 }, () => ({}));
-      S.mkRes = res; S.users = await Store.users(); render(); toast(`✅ ${res.created}명을 만들었어요.`);
-    } catch (e) { el.disabled = false; el.textContent = '다시 시도'; toast(e.message); }
+    const school = { code, name: (schoolOpts().find(([c]) => c === code) || [])[1] || S.user.schoolName || '' }, pre = mkPre();
+    const list = rows.map(r => ({ username: pre + r.id.trim(), password: String(r.pw), name: r.name.trim(), grade: +r.g, class_no: +r.c, number: +r.n, role: 'student' }));
+    const res = { created: 0, failed: [], stop: '' }, done = []; el.disabled = true; window.onbeforeunload = () => '계정을 만드는 중이에요.';
+    try { // 서버 시간 제한에 걸리지 않게 40명씩 나눠 보냄
+      for (let i = 0; i < list.length; i += 40) { const part = list.slice(i, i + 40); el.textContent = `만드는 중… ${Math.min(i + 40, list.length)} / ${list.length}명`;
+        try { const r = await Store.createUsers(part, school); const bad = new Set((r.failed || []).map(f => String(f.username).toLowerCase())); res.created += r.created || 0; res.failed.push(...(r.failed || [])); part.forEach(u => { if (!bad.has(u.username.toLowerCase())) done.push(u); }); }
+        catch (e) { res.stop = e.message; list.slice(i).forEach(u => res.failed.push({ username: u.username, reason: '보내지 못함' })); break; } }
+    } finally { window.onbeforeunload = null; }
+    const left = new Set(res.failed.map(f => String(f.username).toLowerCase()));
+    S.mk = rows.filter(r => left.has((pre + r.id.trim()).toLowerCase())); if (!S.mk.length) S.mk = Array.from({ length: 5 }, () => ({}));
+    S.mkRes = res; S.mkDone = (S.mkDone || []).concat(done.map(u => ({ ...u, schoolName: school.name })));
+    S.users = await Store.users().catch(() => S.users); render(); toast(`✅ ${res.created}명을 만들었어요.`);
   },
-  firstPw: el => { S.first.email = $('.firstcard [name=email]')?.value ?? S.first.email; S.first.pw = el.dataset.v; render(); },
-  firstCode: async el => { const email = ($('.firstcard [name=email]')?.value || '').trim(); S.first.email = email;
+  firstPw: el => { firstGrab(); S.first.pw = el.dataset.v; render(); },
+  firstCode: async el => { firstGrab(); const email = ($('.firstcard [name=email]')?.value || '').trim(); S.first.email = email;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast('이메일 주소를 확인해 주세요.');
     el.disabled = true; try { const r = await Store.sendEmailCode(email); S.first.sent = true; S.first.test = r?.test ? r.code : ''; const p1 = $('.firstcard [name=pw]')?.value, p2 = $('.firstcard [name=pw2]')?.value; render(); if (p1 != null && $('.firstcard [name=pw]')) { $('.firstcard [name=pw]').value = p1; $('.firstcard [name=pw2]').value = p2 || ''; } toast('인증번호를 보냈어요. 메일함(스팸함도)을 확인하세요.'); } catch (e) { el.disabled = false; toast(e.message); } },
   firstLater: () => { S.firstLater = true; render(); toast('다음에 들어올 때 다시 물어볼게요. 이메일이 없으면 비밀번호를 찾을 수 없어요.'); },
@@ -4363,21 +4392,27 @@ Object.assign(SUBMIT, {
     if (f.pw === 'change') { if ((d.pw || '').length < 8) return toast('새 비밀번호는 8자 이상으로 넣어 주세요.'); if (d.pw !== d.pw2) return toast('새 비밀번호 확인이 맞지 않아요.');
       try { await Store.changeMyPassword(d.pw); f.pw = 'done'; } catch (e) { return toast(e.message); } }
     if (!f.sent) { render(); return toast('2번에서 이메일 인증번호를 받아 넣어 주세요.'); }
-    if (!/^\d{6}$/.test((d.code || '').trim())) { render(); return toast('인증번호 6자리를 넣어 주세요.'); }
-    try { await Store.setEmail(f.email, d.code.trim()); await Store.clearFirst(); } catch (e) { render(); return toast(e.message); }
+    if (!/^\d{6}$/.test((d.code || '').trim())) { firstGrab(); render(); return toast('인증번호 6자리를 넣어 주세요.'); }
+    if (!d.consent) { firstGrab(); render(); return toast('이메일 수집·이용 동의에 체크해 주세요. 동의하지 않으려면 "나중에 할게요"를 누르세요.'); }
+    if (!d.age14) { firstGrab(); render(); return toast('만 14세 이상인지, 보호자가 동의했는지 골라 주세요.'); }
+    try { await Store.setEmail(f.email, d.code.trim(), { consent: true, age14: d.age14 === '1' }); await Store.clearFirst(); if (f.pw === 'done' && S.user.mustPw) { await Store.clearFlags({ mustpw: false }).catch(() => { }); S.user.mustPw = false; } } catch (e) { firstGrab(); render(); return toast(e.message); }
     S.user.first = false; S.first = null; render(); toast('🎉 준비가 끝났어요! 이제 사이트를 쓸 수 있어요.');
   },
 });
 function firstView() {
-  const f = S.first || (S.first = { pw: '' });
+  const f = S.first || (S.first = { pw: 'change' });
   return `<form class="card firstcard noprint" data-submit="firstSave" style="max-width:600px;margin:10px auto;gap:12px">
    <h2 style="margin:0">👋 처음 오셨네요, ${esc(S.user.name || '')}님!</h2><p class="muted" style="margin:0">학교에서 만들어 준 계정이에요. 두 가지만 정하면 바로 쓸 수 있어요.</p>
    <b style="font-size:16px">1. 비밀번호를 바꿀까요?</b>
-   ${f.pw === 'done' ? '<p style="margin:0">✔ 새 비밀번호로 바꿨어요.</p>' : `<div class="pills"><button type="button" class="pill${f.pw === 'keep' ? ' on' : ''}" data-act="firstPw" data-v="keep">지금 비밀번호 그대로 쓰기</button><button type="button" class="pill${f.pw === 'change' ? ' on' : ''}" data-act="firstPw" data-v="change">새 비밀번호로 바꾸기</button></div>
+   ${f.pw === 'done' ? '<p style="margin:0">✔ 새 비밀번호로 바꿨어요.</p>' : `<div class="pills"><button type="button" class="pill${f.pw === 'change' ? ' on' : ''}" data-act="firstPw" data-v="change">새 비밀번호로 바꾸기 (추천)</button><button type="button" class="pill${f.pw === 'keep' ? ' on' : ''}" data-act="firstPw" data-v="keep">지금 비밀번호 그대로 쓰기</button></div><span class="muted">처음 비밀번호는 선생님도 알고 있어요. 나만 아는 비밀번호로 바꾸는 게 안전해요.</span>
    ${f.pw === 'change' ? `<div class="grid2"><label class="field">새 비밀번호 (8자 이상)<input name="pw" type="password" autocomplete="new-password"></label><label class="field">새 비밀번호 확인<input name="pw2" type="password" autocomplete="new-password"></label></div>` : ''}`}
    <b style="font-size:16px">2. 이메일 (비밀번호를 잊었을 때 찾는 데 써요)</b>
    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="field" style="flex:1 1 240px">이메일<input name="email" type="email" value="${esc(f.email || '')}" autocomplete="email" placeholder="example@gmail.com"></label><button type="button" class="btn" data-act="firstCode">${f.sent ? '인증번호 다시 받기' : '인증번호 받기'}</button></div>
    ${f.sent ? `<label class="field">메일로 받은 인증번호 6자리<input name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>${f.test ? `<span class="muted">테스트 모드 인증번호: ${esc(f.test)}</span>` : ''}` : ''}
+   <div class="consent" style="gap:6px"><b>이메일 수집·이용 동의</b><span class="muted">모으는 것: 이메일 주소 · 쓰는 곳: 아이디·비밀번호 찾기 안내 메일 · 보관: 졸업하거나 탈퇴하면 지워요 · 동의하지 않으면 이메일 없이 쓰고, 비밀번호를 잊으면 선생님께 말씀드려요.</span>
+    <label class="chk"><input type="checkbox" name="consent"${f.consent ? ' checked' : ''}><span><b>[필수]</b> 위 내용에 동의해요.</span></label>
+    <label class="chk"><input type="radio" name="age14" value="1"${f.age14 === '1' ? ' checked' : ''}><span>만 14세 이상이에요.</span></label>
+    <label class="chk"><input type="radio" name="age14" value="0"${f.age14 === '0' ? ' checked' : ''}><span>만 14세 미만이에요. <b>보호자와 함께 읽고 보호자가 동의했어요.</b></span></label></div>
    <div class="actions"><button class="btn primary">완료</button><button type="button" class="btn" data-act="firstLater">나중에 할게요</button></div>
    <p class="muted" style="margin:0">이메일은 본인과 사이트 담당자만 볼 수 있어요.</p></form>`;
 }
@@ -4385,6 +4420,96 @@ document.addEventListener('paste', e => { // 엑셀에서 여러 칸을 복사�
   const t = e.target; if (!t?.matches?.('[data-change=mkCell]')) return; const txt = e.clipboardData?.getData('text') || ''; if (!/[\t\n]/.test(txt.trim())) return;
   e.preventDefault(); const table = txt.replace(/\r/g, '').replace(/\n$/, '').split('\n').map(l => l.split('\t'));
   mkFill(table, +t.dataset.i, MK_COLS.findIndex(([k]) => k === t.dataset.k)); S.mkRes = null; render(); toast(`${table.length}줄을 붙여 넣었어요.`);
+});
+
+/* ---------- 2026-12-21 계정 관리 개선: 학생 목록·비밀번호 초기화·고치기·지우기, 진급 일괄 고치기, 안내문, 임시 비밀번호 안내 ---------- */
+function firstGrab() { const c = $('.firstcard'); if (!c || !S.first) return; S.first.email = c.querySelector('[name=email]')?.value ?? S.first.email; S.first.consent = !!c.querySelector('[name=consent]')?.checked; S.first.age14 = c.querySelector('[name=age14]:checked')?.value || S.first.age14 || ''; }
+function mustPwView() {
+  return `<form class="card noprint" data-submit="mustPw" style="max-width:560px;margin:0 auto 14px;border-color:var(--blue)"><b style="font-size:17px">🔑 새 비밀번호로 바꿔 주세요</b>
+   <p class="muted" style="margin:0">선생님이 비밀번호를 새로 정해 줬거나 임시 비밀번호로 들어왔어요. 나만 아는 비밀번호로 바꿔야 안전해요.</p>
+   <div class="grid2"><label class="field">새 비밀번호 (8자 이상)<input name="pw" type="password" autocomplete="new-password"></label><label class="field">새 비밀번호 확인<input name="pw2" type="password" autocomplete="new-password"></label></div>
+   <div class="actions"><button class="btn primary">바꾸기</button><button type="button" class="btn" data-act="mustLater">나중에</button></div></form>`;
+}
+function pagerHTML(pg, pages, k, n) { if (pages <= 1) return ''; return `<div class="pager"><button class="btn sm" data-act="pg" data-k="${k}" data-v="${pg - 1}"${pg ? '' : ' disabled'}>◀</button><span class="muted">${pg + 1} / ${pages}쪽 · ${n}명</span><button class="btn sm" data-act="pg" data-k="${k}" data-v="${pg + 1}"${pg < pages - 1 ? '' : ' disabled'}>▶</button></div>`; }
+function acctBtns(u) {
+  const me = u.id === S.user.id, canDel = !me && u.role !== 'master';
+  return `<div class="actions" style="flex-wrap:nowrap">${S.user.role === 'master' ? `<button class="btn sm" data-act="pwFor" data-id="${esc(u.id)}" title="비밀번호 새로 정하기">🔑 비밀번호</button>` : `<button class="btn sm" data-act="mkPwFor" data-id="${esc(u.id)}" title="비밀번호 새로 정하기">🔑 비밀번호</button>`}<button class="btn sm" data-act="mkEdit" data-id="${esc(u.id)}" title="정보 고치기">✏️</button>${canDel ? `<button class="btn sm danger" data-act="mkDelAcc" data-id="${esc(u.id)}" title="계정 지우기">🗑</button>` : ''}</div>`;
+}
+function acctEditRow(u, span, withSchool) {
+  const st = u.role === 'student';
+  return `<tr><td colspan="${span}"><div class="mkedit"><b>${esc(u.id)}</b><label>이름 <input id="mkE_name" value="${esc(u.name || '')}" maxlength="20" style="width:120px"></label>${st ? `<label>학년 <input id="mkE_g" class="n" inputmode="numeric" value="${esc(u.grade ?? '')}"></label><label>반 <input id="mkE_c" class="n" inputmode="numeric" value="${esc(u.cls ?? '')}"></label><label>번호 <input id="mkE_n" class="n" inputmode="numeric" value="${esc(u.num ?? '')}"></label>` : ''}${withSchool && u.role !== 'master' ? `<label>학교 <select id="mkE_sch">${opts([['', '(학교 없음)'], ...schoolOpts()], u.school || '')}</select></label>` : ''}<button class="btn sm primary" data-act="mkSaveEdit" data-id="${esc(u.id)}">저장</button><button class="btn sm" data-act="mkEdit" data-id="">취소</button></div></td></tr>`;
+}
+function mkListHTML(sch) {
+  const all = (S.users || []).filter(u => u.role === 'student' && u.status !== 'pending' && u.school === sch), F = S.filt, q = (F.mkQ || '').trim().toLowerCase();
+  const L = all.filter(u => (!F.mkG || String(u.grade) === F.mkG) && (!F.mkC || String(u.cls) === F.mkC) && (!q || [u.id, u.name].some(v => String(v || '').toLowerCase().includes(q)))).sort((a, b) => (a.grade - b.grade) || (a.cls - b.cls) || (a.num - b.num) || String(a.id).localeCompare(String(b.id)));
+  const per = 50, pages = Math.max(1, Math.ceil(L.length / per)), pg = Math.min(+F.mkPg || 0, pages - 1), shown = L.slice(pg * per, pg * per + per);
+  const gs = [...new Set(all.map(u => u.grade))].filter(Boolean).sort((a, b) => a - b), cs = [...new Set(all.filter(u => !F.mkG || String(u.grade) === F.mkG).map(u => u.cls))].filter(Boolean).sort((a, b) => a - b);
+  const up = S.mkUpd;
+  return `<div class="card" style="margin-top:12px"><b style="font-size:16px">3. 우리 학교 학생 계정 (${all.length}명)</b>
+   <p class="muted" style="margin:0">비밀번호를 잊은 학생은 🔑로 새 비밀번호를 정해 주세요. 학생이 다음에 들어오면 나만 아는 비밀번호로 바꾸라고 안내해요. 학년·반·번호가 바뀌면 ✏️로 고치거나, 아래 엑셀로 한꺼번에 고쳐요.</p>
+   <div class="acf"><label class="field">학년<select data-change="mkF" data-k="mkG">${opts([['', '모두'], ...gs.map(g => [String(g), g + '학년'])], F.mkG || '')}</select></label><label class="field">반<select data-change="mkF" data-k="mkC">${opts([['', '모두'], ...cs.map(c => [String(c), c + '반'])], F.mkC || '')}</select></label><label class="field grow">이름·아이디 찾기<input data-change="mkF" data-k="mkQ" value="${esc(F.mkQ || '')}" placeholder="찾을 글자 넣고 Enter"></label></div>
+   <div class="scroll"><table class="t"><thead><tr><th>학년</th><th>반</th><th>번호</th><th>이름</th><th>아이디</th><th>관리</th></tr></thead><tbody>
+   ${shown.map(u => S.mkEdit === u.id ? acctEditRow(u, 6, false) : `<tr><td>${esc(u.grade ?? '')}</td><td>${esc(u.cls ?? '')}</td><td>${esc(u.num ?? '')}</td><td>${esc(u.name)}</td><td>${esc(u.id)}</td><td>${S.mkPwFor === u.id ? `<div class="mkedit"><input id="mkPwIn" type="text" placeholder="새 비밀번호 6자 이상" autocomplete="off" style="width:150px"><button class="btn sm primary" data-act="mkPwSet" data-id="${esc(u.id)}">정하기</button><button class="btn sm" data-act="mkPwFor" data-id="">취소</button></div>` : acctBtns(u)}</td></tr>`).join('') || `<tr><td colspan="6" class="muted">${all.length ? '맞는 학생이 없어요.' : '아직 만든 학생 계정이 없어요.'}</td></tr>`}
+   </tbody></table></div>${pagerHTML(pg, pages, 'mkPg', L.length)}
+   <div class="card" style="background:var(--bg);margin-top:10px"><b>📚 새 학년: 학년·반·번호 엑셀로 한꺼번에 고치기</b><p class="muted" style="margin:0">① 지금 명단을 받아 ② 학년·반·번호(이름도 가능) 칸만 고친 뒤 ③ 올리면, 바뀌는 학생만 보여 주고 확인을 받은 뒤 고쳐요. 아이디는 바꾸지 마세요.</p>
+    <div class="actions"><button class="btn" data-act="mkExport">📥 지금 명단 엑셀로 받기</button><label class="btn" style="display:inline-flex;align-items:center">📤 고친 명단 올리기<input type="file" accept=".xlsx,.xls,.csv" class="hidden" data-change="mkUpdFile"></label></div>
+    ${up ? `<div><b>${up.list.length}명이 바뀌어요.</b>${up.bad.length ? ` <span class="bad">확인 필요 ${up.bad.length}줄: ${esc(up.bad.slice(0, 10).join(', '))}${up.bad.length > 10 ? ' …' : ''}</span>` : ''}
+      ${up.list.length ? `<div class="scroll" style="max-height:260px"><table class="t"><thead><tr><th>아이디</th><th>이름</th><th>지금</th><th>바뀜</th></tr></thead><tbody>${up.list.slice(0, 200).map(x => `<tr><td>${esc(x.username)}</td><td>${esc(x.name ?? x.old.name)}</td><td>${x.old.grade}-${x.old.cls}-${x.old.num}${x.name != null ? ' ' + esc(x.old.name) : ''}</td><td><b>${x.grade}-${x.class_no}-${x.number}</b></td></tr>`).join('')}</tbody></table></div>` : ''}
+      <div class="actions">${up.list.length ? `<button class="btn primary" data-act="mkUpdGo">✔ ${up.list.length}명 고치기</button>` : ''}<button class="btn" data-act="mkUpdCancel">취소</button></div></div>` : ''}</div></div>`;
+}
+Object.assign(CHANGE, {
+  mkPre: el => { const k = 'photo-site.mkPre.' + (S.user.role === 'master' ? (S.filt.mkSch || '') : S.user.school || ''); LS.set(k, el.value.trim()); render(); },
+  mkF: el => { S.filt[el.dataset.k] = el.value; if (el.dataset.k === 'mkG') delete S.filt.mkC; if (/^mk/.test(el.dataset.k)) S.filt.mkPg = 0; else S.filt.accPg = 0; render(); },
+  mkUpdFile: async el => { const f = el.files[0]; el.value = ''; if (!f) return;
+    try { await loadScript(DOC_LIB.xlsx); const wb = window.XLSX.read(await f.arrayBuffer(), { type: 'array' }); const aoa = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' });
+      const nz = c => String(c).replace(/\s|\(.*\)/g, ''), h = aoa.findIndex(r => r.some(c => nz(c) === '아이디')); if (h < 0) return toast('첫 줄에 "아이디" 칸이 있는 명단으로 올려 주세요.');
+      const col = l => aoa[h].findIndex(c => nz(c) === l), ix = { id: col('아이디'), name: col('이름'), g: col('학년'), c: col('반'), n: col('번호') };
+      if ([ix.g, ix.c, ix.n].some(i => i < 0)) return toast('학년·반·번호 칸이 있어야 해요.');
+      const sch = S.user.role === 'master' ? (S.filt.mkSch || schoolOpts()[0]?.[0] || '') : S.user.school, mine = new Map((S.users || []).filter(u => u.role === 'student' && u.school === sch).map(u => [String(u.id).toLowerCase(), u]));
+      const list = [], bad = [], num = v => /^\d{1,2}$/.test(String(v).trim()) && +v >= 1;
+      aoa.slice(h + 1).forEach((r, i) => { const id = String(r[ix.id] ?? '').trim(); if (!id) return; const u = mine.get(id.toLowerCase()); const line = `${h + i + 2}번째 줄 ${id}`;
+        if (!u) return bad.push(line + '(우리 학교에 없는 아이디)'); if (![r[ix.g], r[ix.c], r[ix.n]].every(num)) return bad.push(line + '(학년·반·번호 숫자)');
+        const nm = ix.name >= 0 ? String(r[ix.name] ?? '').trim() : ''; if (nm.length > 20) return bad.push(line + '(이름이 너무 김)');
+        const x = { username: u.id, grade: +r[ix.g], class_no: +r[ix.c], number: +r[ix.n], old: { grade: u.grade, cls: u.cls, num: u.num, name: u.name } }; if (nm && nm !== u.name) x.name = nm;
+        if (x.grade !== +u.grade || x.class_no !== +u.cls || x.number !== +u.num || x.name != null) list.push(x); });
+      S.mkUpd = { list, bad }; render(); toast(list.length ? `${list.length}명이 바뀌어요. 아래에서 확인하고 '고치기'를 누르세요.` : '바뀌는 학생이 없어요.');
+    } catch (e) { toast('엑셀을 읽지 못했어요: ' + (e.message || e)); } },
+});
+Object.assign(ACT, {
+  pg: el => { S.filt[el.dataset.k] = Math.max(0, +el.dataset.v); render(); },
+  mustLater: () => { S.mustLater = true; render(); toast('다음에 들어올 때 다시 알려 줄게요.'); },
+  mkPwFor: el => { S.mkPwFor = el.dataset.id || null; S.mkEdit = null; render(); $('#mkPwIn')?.focus(); },
+  mkPwSet: async el => { const pw = $('#mkPwIn')?.value || ''; if (pw.length < 6) return toast('새 비밀번호는 6자 이상으로 넣어 주세요.'); el.disabled = true;
+    try { await Store.resetPassword(el.dataset.id, pw); S.mkPwFor = null; render(); toast(`${el.dataset.id} 비밀번호를 정했어요. 학생에게 알려 주세요. 들어오면 새 비밀번호로 바꾸라고 안내해요.`); } catch (e) { el.disabled = false; toast(e.message); } },
+  mkEdit: el => { S.mkEdit = el.dataset.id || null; S.mkPwFor = null; S.pwFor = null; render(); },
+  mkSaveEdit: async el => { const v = id => $('#' + id)?.value?.trim(), u = (S.users || []).find(x => x.id === el.dataset.id); if (!u) return;
+    const x = { username: u.id, name: v('mkE_name') }; if (!x.name || x.name.length > 20) return toast('이름을 확인해 주세요.');
+    if (u.role === 'student') { Object.assign(x, { grade: v('mkE_g'), class_no: v('mkE_c'), number: v('mkE_n') }); if (![x.grade, x.class_no, x.number].every(n => /^\d{1,2}$/.test(n || '') && +n >= 1)) return toast('학년·반·번호는 숫자로 넣어 주세요.'); x.grade = +x.grade; x.class_no = +x.class_no; x.number = +x.number; }
+    if ($('#mkE_sch')) { x.school_code = $('#mkE_sch').value || null; x.school_name = (schoolOpts().find(([c]) => c === x.school_code) || [])[1] || null; }
+    el.disabled = true; try { const r = await Store.updateUsers([x]); if (r.failed?.length) throw new Error(r.failed[0].reason); S.mkEdit = null; S.users = await Store.users(); render(); toast('고쳤어요.'); } catch (e) { el.disabled = false; toast(e.message); } },
+  mkDelAcc: async el => { if (!armed(el, '한 번 더 누르면 삭제')) return; try { await Store.deleteUser(el.dataset.id); S.users = await Store.users(); render(); toast(`${el.dataset.id} 계정을 지웠어요.`); } catch (e) { toast(e.message); } },
+  mkExport: async () => { try { await loadScript(DOC_LIB.xlsx); const X = window.XLSX, sch = S.user.role === 'master' ? (S.filt.mkSch || schoolOpts()[0]?.[0] || '') : S.user.school;
+      const L = (S.users || []).filter(u => u.role === 'student' && u.status !== 'pending' && u.school === sch).sort((a, b) => (a.grade - b.grade) || (a.cls - b.cls) || (a.num - b.num));
+      const ws = X.utils.aoa_to_sheet([['아이디', '이름', '학년', '반', '번호'], ...L.map(u => [String(u.id), u.name, u.grade, u.cls, u.num])]); for (let r = 2; r <= L.length + 1; r++) if (ws['A' + r]) { ws['A' + r].t = 's'; ws['A' + r].z = '@'; } ws['!cols'] = [{ wch: 16 }, { wch: 12 }, { wch: 6 }, { wch: 6 }, { wch: 6 }];
+      const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, '학생명단'); X.writeFile(wb, `학생명단_${(schoolOpts().find(([c]) => c === sch) || [])[1] || S.user.schoolName || ''}.xlsx`);
+    } catch (e) { toast('명단을 만들지 못했어요: ' + (e.message || e)); } },
+  mkUpdCancel: () => { S.mkUpd = null; render(); },
+  mkUpdGo: async el => { const L = S.mkUpd?.list || []; if (!L.length) return; el.disabled = true; let done = 0; const failed = [];
+    try { for (let i = 0; i < L.length; i += 100) { el.textContent = `고치는 중… ${Math.min(i + 100, L.length)} / ${L.length}명`; const r = await Store.updateUsers(L.slice(i, i + 100).map(({ old, ...x }) => x)); done += r.done || 0; failed.push(...(r.failed || [])); } }
+    catch (e) { failed.push({ username: '…', reason: e.message }); }
+    S.mkUpd = null; S.users = await Store.users().catch(() => S.users); render(); toast(failed.length ? `${done}명 고침, ${failed.length}명 실패: ${failed.slice(0, 3).map(f => `${f.username}(${f.reason})`).join(', ')}` : `✅ ${done}명의 학년·반·번호를 고쳤어요.`); },
+  mkDoneClear: el => { if (!armed(el, '한 번 더 누르면 지워요')) return; S.mkDone = null; render(); },
+  mkSlipX: async () => { try { await loadScript(DOC_LIB.xlsx); const X = window.XLSX, L = mkDoneSorted();
+      const ws = X.utils.aoa_to_sheet([['학년', '반', '번호', '이름', '아이디', '처음 비밀번호', '사이트'], ...L.map(u => [u.grade, u.class_no, u.number, u.name, u.username, u.password, siteUrl()])]); ws['!cols'] = [{ wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 12 }, { wch: 16 }, { wch: 14 }, { wch: 30 }];
+      const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, '계정 안내'); X.writeFile(wb, '학생계정_안내.xlsx'); } catch (e) { toast('엑셀을 만들지 못했어요: ' + (e.message || e)); } },
+  mkSlip: () => { const L = mkDoneSorted(); if (!L.length) return; const w = window.open('', '_blank'); if (!w) return toast('팝업이 막혀 있어요. 팝업을 허용해 주세요.');
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>학생 계정 안내문</title><style>@page{size:A4;margin:10mm}body{font-family:'Malgun Gothic',sans-serif;margin:0}.g{display:grid;grid-template-columns:1fr 1fr;gap:0}.s{border:1px dashed #999;padding:10px 12px;break-inside:avoid;font-size:13px;line-height:1.6}.s h3{margin:0 0 4px;font-size:14px}.s b{font-size:16px;letter-spacing:.5px}.m{color:#555;font-size:11.5px}</style></head><body><div class="g">${L.map(u => `<div class="s"><h3>📒 학교 활동 모음집 · ${esc(u.schoolName || '')}</h3>${esc(u.grade)}학년 ${esc(u.class_no)}반 ${esc(u.number)}번 <b>${esc(u.name)}</b><br>사이트: ${esc(siteUrl())}<br>아이디: <b>${esc(u.username)}</b><br>처음 비밀번호: <b>${esc(u.password)}</b><div class="m">처음 들어오면 나만 아는 새 비밀번호로 바꾸고, 비밀번호 찾기에 쓸 이메일을 넣어요. 이 종이는 다른 사람에게 보여 주지 마세요.</div></div>`).join('')}</div><script>onload=()=>print()<\/script></body></html>`); w.document.close(); },
+});
+const siteUrl = () => location.origin + (location.pathname.replace(/index\.html$/, '') || '/');
+const mkDoneSorted = () => (S.mkDone || []).slice().sort((a, b) => (a.grade - b.grade) || (a.class_no - b.class_no) || (a.number - b.number));
+Object.assign(SUBMIT, {
+  mustPw: async form => { const d = Object.fromEntries(new FormData(form)); if ((d.pw || '').length < 8) return toast('새 비밀번호는 8자 이상으로 넣어 주세요.'); if (d.pw !== d.pw2) return toast('새 비밀번호 확인이 맞지 않아요.');
+    try { await Store.changeMyPassword(d.pw); await Store.clearFlags({ mustpw: false }).catch(() => { }); S.user.mustPw = false; render(); toast('✅ 새 비밀번호로 바꿨어요.'); } catch (e) { toast(e.message); } },
 });
 
 (async function start() {

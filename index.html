@@ -504,6 +504,40 @@ button.ab-card:hover,button.ab-card:focus-visible{transform:translateY(-2px);box
 .abdist{margin-bottom:12px;display:flex;flex-direction:column;gap:6px}.abdrow{display:flex;gap:10px;align-items:center}.abdrow span:first-child{width:70px;color:#f5a623}.abdrow span:last-child{width:40px;text-align:right}
 /* 2026-12-16 휴대폰 아래 메뉴: 7개까지 한 화면에 (글자는 두 줄까지) */
 @media (max-width:760px){.topbar .tab{flex:1 1 0;min-width:50px;padding:4px 2px;font-size:11px;line-height:1.15;white-space:normal;text-align:center;word-break:keep-all}.topbar .tab .ti{font-size:20px}}
+/* 2026-12-21 오늘의 학교 (나이스) */
+.nz{display:flex;flex-direction:column;gap:10px;border-color:#CDE7FF;background:#F7FBFF}
+.nzhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.nznav{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.nzday{min-width:118px;text-align:center}
+.nzgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.nzbox{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-width:0}
+.nzbox h3{margin:0 0 8px;font-size:16px}
+.nzmenu{margin:0 0 6px;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px 8px;line-height:1.5}.nzmenu li{background:#F4F8FD;border:1px solid var(--line);border-radius:999px;padding:3px 10px}.nzmenu li.nzbad{border-color:#F5B5B5;background:#FFF1F1}.nzal{color:#9AA3AF;font-size:11px}
+.nzbad{color:var(--red);font-weight:700}
+.nzper{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.nzsch{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;font-size:14px}
+.nzsch li.nznow,.nztt .nznow{background:#FFF7D6}
+.homewrap{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}.homemain{min-width:0}
+.nzside{position:sticky;top:120px;display:flex;flex-direction:column;gap:8px;border-color:#CDE7FF;background:#F7FBFF;margin-top:12px}
+.nztt{border-collapse:collapse;font-size:12.5px;width:100%;table-layout:fixed;background:#fff}.nztt th,.nztt td{border:1px solid var(--line);padding:4px 2px;text-align:center;word-break:keep-all;overflow-wrap:anywhere;line-height:1.3}
+.nztt thead th{font-size:12.5px}.nztt thead th span{font-weight:400;color:#888;font-size:11px}.nztt tbody th{width:26px;color:#666;background:#FAFBFC}.nztt th.sat{color:#2F6FDE}
+.nztt td{height:30px}
+.nzwk{margin-bottom:6px}.nzwk b{font-size:13px}
+.nzmore summary{cursor:pointer;color:var(--blue);font-size:13px}
+.nzpick{display:inline-flex;gap:6px;align-items:center}.nzpick select{height:34px}
+@media (max-width:1000px){.nzgrid{grid-template-columns:1fr}}
+@media (max-width:1100px){.homewrap{grid-template-columns:1fr}.nzside{position:static}}
+.nzcalhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:8px}
+.nzym{font:inherit;font-weight:800;font-size:17px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:4px 12px;cursor:pointer}.nzym:hover{border-color:#B9D6FB;background:#F0F7FF}
+.nzcalpick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px;padding:8px 10px;background:#F0F7FF;border-radius:10px}.nzcalpick select,.nzcalpick input{height:34px}
+.nzcalt{width:100%;border-collapse:collapse;table-layout:fixed}.nzcalt th{font-size:13px;padding:4px;color:#555}
+.nzcalt th.sun,.nzc.sun .nzn{color:#E5484D}.nzcalt th.sat,.nzc.sat .nzn{color:#2F6FDE}
+.nzc{border:1px solid var(--line);vertical-align:top;height:74px;padding:3px 4px;cursor:pointer;overflow:hidden}.nzc:hover{background:#F5FAFF}
+.nzc.out{opacity:.4}.nzc.today{background:#FFF7D6}.nzc.sel{outline:2px solid var(--blue);outline-offset:-2px}
+.nzn{display:block;font-weight:700;font-size:13px}
+.nzev{display:block;font-size:11.5px;line-height:1.35;background:#EAF3FF;color:#1E4E8C;border-radius:5px;padding:1px 4px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nzev.off{background:#FFECEC;color:#B42318}.nzev.more{background:none;color:#888}
+.nzcalday{margin-top:8px;font-size:14px}
+@media (max-width:760px){.nzc{height:60px}.nzev{font-size:10.5px}}
+@media print{.nz{display:none}}
 </style>
 </head>
 <body>
@@ -787,7 +821,7 @@ const LocalStore = {
   async clearFlags(o) { const m = { first: 'first', mustpw: 'mustPw' }, d = this.data(), x = (d.extra || []).find(u => u.id === S.user.id), t = TEST_USERS.find(u => u.id === S.user.id); for (const [k, v] of Object.entries(o)) { if (x) x[m[k]] = v; if (t) t[m[k]] = v; } this.save(d); const cur = JSON.parse(SS.get('photo-site.user') || '{}'); for (const [k, v] of Object.entries(o)) cur[m[k]] = v; SS.set('photo-site.user', JSON.stringify(cur)); },
   async updateUsers(users) { const d = this.data(); let done = 0; const failed = []; for (const u of users) { const t = TEST_USERS.find(x => x.id === u.username); if (!t) { failed.push({ username: u.username, reason: '없는 아이디' }); continue; } if (S.user.role === 'teacher' && (t.role !== 'student' || t.school !== S.user.school)) { failed.push({ username: u.username, reason: '우리 학교 학생만 고칠 수 있어요' }); continue; } const x = (d.extra || []).find(v => v.id === u.username); const p = {}; if (u.name != null) p.name = u.name; if (t.role === 'student') { if (u.grade != null) p.grade = +u.grade; if (u.class_no != null) p.cls = +u.class_no; if (u.number != null) p.num = +u.number; } if (S.user.role === 'master' && u.school_code !== undefined) { p.school = u.school_code || null; p.schoolName = u.school_name || null; } Object.assign(t, p); if (x) Object.assign(x, p); done++; } this.save(d); return { done, failed }; },
   async deleteUser(username) { const t = TEST_USERS.find(x => x.id === username); if (!t) throw new Error('그 아이디를 찾지 못했어요.'); if (t.role === 'master') throw new Error('마스터 계정은 지울 수 없어요.'); if (S.user.role === 'teacher' && (t.role !== 'student' || t.school !== S.user.school)) throw new Error('우리 학교 학생만 지울 수 있어요.'); const d = this.data(); if (d.files.some(f => f.owner === username)) throw new Error('올린 파일이 있는 계정은 지울 수 없어요. 학년말 보관에서 파일을 정리한 뒤 지워 주세요.'); d.extra = (d.extra || []).filter(x => x.id !== username); this.save(d); TEST_USERS.splice(TEST_USERS.indexOf(t), 1); return { ok: true }; },
-  async account(b) { if (b?.action === 'checkId') return { ok: true, available: !this.data().users?.some?.(u => String(u.id).toLowerCase() === String(b.username).toLowerCase()) && !['20315', '20407', '10302', 'math', 'sci', 'master'].includes(String(b.username).toLowerCase()) }; if (b?.action === 'schools') return { ok: true, schools: [{ code: '8320104', name: '시험중학교', kind: '중학교', region: '전북특별자치도', addr: '시험시 시험로 1' }, { code: '8320105', name: '시험고등학교', kind: '고등학교', region: '전북특별자치도', addr: '시험시 시험로 2' }].filter(x => x.name.includes(b.q.slice(0, 2))) }; throw new Error('회원가입과 찾기는 Supabase에 연결된 사이트에서만 돼요.'); },
+  async account(b) { if (b?.action === 'checkId') return { ok: true, available: !this.data().users?.some?.(u => String(u.id).toLowerCase() === String(b.username).toLowerCase()) && !['20315', '20407', '10302', 'math', 'sci', 'master'].includes(String(b.username).toLowerCase()) }; if (b?.action === 'neis') return testNeis(b); if (b?.action === 'schools') return { ok: true, schools: [{ code: '8320104', name: '시험중학교', kind: '중학교', region: '전북특별자치도', addr: '시험시 시험로 1' }, { code: '8320105', name: '시험고등학교', kind: '고등학교', region: '전북특별자치도', addr: '시험시 시험로 2' }].filter(x => x.name.includes(b.q.slice(0, 2))) }; throw new Error('회원가입과 찾기는 Supabase에 연결된 사이트에서만 돼요.'); },
   async changeMyPassword(pw) { const d = this.data(), x = (d.extra || []).find(u => u.id === S.user.id); if (!x) throw new Error('테스트 모드에서는 비밀번호를 바꿀 수 없어요.'); x.pw = pw; this.save(d); const t = TEST_USERS.find(u => u.id === S.user.id); if (t) t.pw = pw; },
   async approve() { throw new Error('테스트 모드에서는 쓸 수 없어요.'); },
   async proofUrl() { throw new Error('테스트 모드에서는 쓸 수 없어요.'); },
@@ -1144,11 +1178,13 @@ function homePage() {
   const name = S.user.role === 'student' ? (S.users.find(u => u.id === S.user.id)?.name || S.user.name || '') : S.user.role === 'teacher' ? S.user.name : '마스터';
   const role = { student: '학생', teacher: `${S.user.subject || ''} 선생님`, master: '마스터' }[S.user.role];
   const notes = cards.map(c => c.badge && c.badge() ? `<button class="note" data-act="tab" data-v="${c.tab}">${c.icon} ${esc(c.badge())} →</button>` : '').join('');
-  return `<section class="home">
+  const side = nzWeekHTML();
+  return `<section class="home"><div class="${side ? 'homewrap' : ''}"><div class="homemain">
    <div class="hello"><div><div class="muted" style="font-size:14px">${esc(role)}</div><h1 style="margin:2px 0 0">${esc(name)}${S.user.role === 'master' ? '' : '님'}, 안녕하세요! 👋</h1></div></div>
    ${notes ? `<div class="notes">${notes}</div>` : ''}
    ${newsHTML()}${installHTML()}
    <div class="hgrid">${cards.map((c, i) => `${i && c.cat !== cards[i - 1].cat ? '<div class="hsep" aria-hidden="true"></div>' : ''}<button class="hcard c${i % 6}${c.locked ? ' locked' : ''}" data-act="tab" data-v="${c.tab}"${c.locked ? ' aria-disabled="true" style="opacity:.55;filter:grayscale(.6)"' : ''}><span class="hicon" aria-hidden="true">${c.icon}</span><span class="htxt"><b>${esc(c.title)}</b><span class="muted">${esc(c.desc)}</span>${c.badge && c.badge() ? `<span><span class="chip">${esc(c.badge())}</span></span>` : ''}</span></button>`).join('')}</div>
+   ${nzHTML()}</div>${side ? `<aside class="homeside">${side}</aside>` : ''}</div>
   </section>`;
 }
 
@@ -3884,7 +3920,7 @@ const MANUAL = [
     { r: 'all', h: '화면 둘러보기', l: ['맨 위 줄에 **메뉴 탭**이 있어요. 지금 보고 있는 탭은 진하게 표시돼요.', '왼쪽 위 **📒 학교 활동 모음집**을 누르면 언제든 홈으로 돌아가요.', '오른쪽 위 **📖 사용 설명서**를 누르면 이 설명서가 열려요.', '오른쪽 위 **🏫 학교 이름**을 누르면 내 학교를 보고 바꿀 수 있어요. (여러 학교에 다니는 선생님)', '컴퓨터에서는 화면 왼쪽에 **지금 화면 설명**이 나와요. 가장자리를 끌어 넓이를 바꾸고, **✕**로 끌 수 있어요. 끈 뒤에는 왼쪽 아래 **📖 설명** 버튼으로 다시 켭니다.'], tip: ['휴대폰에서는 메뉴 탭이 아래쪽에 있고, 옆으로 밀면 더 있어요.', '홈의 **앱처럼 설치하기**를 누르면 휴대폰 바탕화면에 아이콘이 생겨요.'] },
   ] },
   { k: 'home', icon: '🏠', t: '홈', s: [
-    { r: 'all', d: '내가 쓸 수 있는 기능이 큰 카드로 모여 있는 첫 화면이에요.', h: '이렇게 써요', l: ['카드를 누르면 그 기능 화면으로 갑니다.', '카드 아래의 노란 표시(예: "안 낸 활동 2개", "승인 대기 3명")는 지금 해야 할 일이에요. 맨 위 알림 줄을 눌러도 바로 가요.', '**🔔 새 소식**에는 새 공지, 새 피드백, 새 자료가 모여요. 다 봤으면 **모두 읽음**을 누르세요.'] },
+    { r: 'all', d: '내가 쓸 수 있는 기능이 큰 카드로 모여 있는 첫 화면이에요.', h: '이렇게 써요', l: ['카드를 누르면 그 기능 화면으로 갑니다.', '카드 아래의 노란 표시(예: "안 낸 활동 2개", "승인 대기 3명")는 지금 해야 할 일이에요. 맨 위 알림 줄을 눌러도 바로 가요.', '**🔔 새 소식**에는 새 공지, 새 피드백, 새 자료가 모여요. 다 봤으면 **모두 읽음**을 누르세요.', '**🏫 오늘의 학교**(카드 아래)에는 나이스에 올라온 급식과 학사일정 달력이 있어요. 급식은 ◀ ▶로 날짜를 옮기고, 달력은 ◀ ▶로 전달·다음 달로 가요. 가운데 **년 월 ▾**을 누르면 년도·달을 고르거나 날짜를 바로 넣을 수 있어요. 달력의 날짜를 누르면 그날 급식과 그 주 시간표로 바뀌어요.', '**⏰ 한 주 시간표**(컴퓨터는 오른쪽, 휴대폰은 맨 아래)는 월~토 우리 반 시간표예요. 선생님은 학년·반을 골라 봐요.', '**⚠️ 내 알레르기**를 고르면 그 재료가 든 급식 메뉴가 빨갛게 보여요.'] },
     { r: 'student', h: '학생에게', l: ['선생님이 활동을 내면 **할 일** 카드에 "안 낸 활동"이 떠요.', '선생님이 틀린 문항을 표시하면 **오답 모음** 카드에 "다시 풀 문항"이 떠요.'] },
     { r: 'staff', h: '선생님·마스터에게', l: ['가입 신청이 오면 **가입 승인**(마스터는 **계정 관리**) 카드에 숫자가 떠요.', '권한에 따라 보이는 카드가 달라요. 권한은 학교 관리자나 마스터가 **교사 권한**에서 줘요.'] },
   ] },
@@ -5007,6 +5043,190 @@ Object.assign(SUBMIT, {
   mustPw: async form => { const d = Object.fromEntries(new FormData(form)); if ((d.pw || '').length < 8) return toast('새 비밀번호는 8자 이상으로 넣어 주세요.'); if (d.pw !== d.pw2) return toast('새 비밀번호 확인이 맞지 않아요.');
     try { await Store.changeMyPassword(d.pw); await Store.clearFlags({ mustpw: false }).catch(() => { }); S.user.mustPw = false; render(); toast('✅ 새 비밀번호로 바꿨어요.'); } catch (e) { toast(e.message); } },
 });
+
+/* ===== 2026-12-21 나이스 학교 정보: 홈 '오늘의 학교' 카드 (급식·시간표·학사일정) =====
+   서버 account 함수의 action 'neis'가 나이스(open.neis.go.kr)를 대신 불러요. 인증키는 Supabase Secrets NEIS_API_KEY에만 둡니다.
+   나이스에 없는 학교(연습 학교 등)는 마스터가 카드의 '🔗 나이스 학교 연결'로 실제 학교를 이어 둡니다(photo_settings 'neis_link'). */
+const NZ_ALLERGY = ['', '난류', '우유', '메밀', '땅콩', '대두', '밀', '고등어', '게', '새우', '돼지고기', '복숭아', '토마토', '아황산류', '호두', '닭고기', '쇠고기', '오징어', '조개류', '잣'];
+const nzToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
+const nzDate = s => new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8)));
+const nzStr = d => d.toISOString().slice(0, 10).replace(/-/g, '');
+const nzAdd = (s, n) => { const d = nzDate(s); d.setUTCDate(d.getUTCDate() + n); return nzStr(d); };
+const nzDow = s => '일월화수목금토'[nzDate(s).getUTCDay()];
+const nzLabel = s => `${+s.slice(4, 6)}월 ${+s.slice(6, 8)}일 (${nzDow(s)})`;
+const nzShort = s => `${+s.slice(4, 6)}/${+s.slice(6, 8)}(${nzDow(s)})`;
+// 한 주 = 월~토 (일요일이면 다음 주)
+const nzWeekStart = s => { const w = nzDate(s).getUTCDay(); return nzAdd(s, w === 0 ? 1 : 1 - w); };
+function nzSchool() { const u = S.user; if (!u) return null; if (u.school) return { code: u.school, name: u.schoolName || '' }; return u.role === 'master' ? defSchool() : null; }
+function nzState() {
+  if (!S.nz) S.nz = { date: nzToday(), wk: nzWeekStart(nzToday()), cache: {}, tt: {}, calCache: {}, open: LS.get('photo-site.nzOpen') !== '0', meal: '', gc: JSON.parse(LS.get('photo-site.nzGC') || 'null'), my: JSON.parse(LS.get('photo-site.nzAllergy') || '[]'), link: null };
+  return S.nz;
+}
+function nzGC() { const z = nzState(), u = S.user; if (u.role === 'student' && u.grade && u.cls && !z.gcPick) return { grade: +u.grade, cls: String(u.cls) }; return z.gc || (u.role === 'student' ? null : { grade: 1, cls: '1' }); }
+const nzAY = d => +d.slice(0, 4) - (+d.slice(4, 6) < 3 ? 1 : 0);
+// 급식(고른 날) + 반 목록
+async function nzLoad(force) {
+  const z = nzState(), sc = nzSchool(); if (!sc) return;
+  const k = sc.code + '|' + z.date; if (!force && (z.cache[k] || z.busy === k)) return;
+  z.busy = k;
+  const what = ['meal']; if (S.user.role !== 'student' || z.gcPick) if (!z.classes) what.push('classes');
+  try { const r = await Store.account({ action: 'neis', school_code: sc.code, what, from: z.date, to: z.date, year: nzAY(z.date) }); if (r.classes) z.classes = r.classes; z.cache[k] = r; z.err = ''; }
+  catch (e) { z.err = e.message || '나이스 정보를 받지 못했어요.'; z.errK = k; }
+  if (z.busy === k) z.busy = '';
+  if (S.tab === 'home') render();
+}
+// 한 주 시간표(월~토)
+const nzTTKey = () => { const z = nzState(), sc = nzSchool(), gc = nzGC(); return gc ? [sc?.code, z.wk, gc.grade, gc.cls].join('|') : ''; };
+async function nzLoadTT(force) {
+  const z = nzState(), sc = nzSchool(), gc = nzGC(), k = nzTTKey(); if (!sc || !gc) return;
+  if (!force && (z.tt[k] || z.ttBusy === k)) return;
+  z.ttBusy = k;
+  const what = ['time']; if (!z.classes && (S.user.role !== 'student' || z.gcPick)) what.push('classes');
+  try { const r = await Store.account({ action: 'neis', school_code: sc.code, what, from: z.wk, to: nzAdd(z.wk, 5), grade: gc.grade, class_no: gc.cls, year: nzAY(z.wk) }); if (r.classes) z.classes = r.classes; z.tt[k] = r; z.ttErr = ''; }
+  catch (e) { z.ttErr = e.message || '시간표를 받지 못했어요.'; z.ttErrK = k; }
+  if (z.ttBusy === k) z.ttBusy = '';
+  if (S.tab === 'home') render();
+}
+// 학사일정 달력: 한 달씩 받음 (2026-12-21 사용자 요청)
+const nzMonth = () => { const z = nzState(); if (!z.month) z.month = z.date.slice(0, 6); return z.month; };
+const nzMonthEnd = m => nzAdd(nzStr(new Date(Date.UTC(+m.slice(0, 4), +m.slice(4, 6), 1))), -1);
+async function nzLoadCal(force) {
+  const z = nzState(), sc = nzSchool(); if (!sc) return;
+  const m = nzMonth(), k = sc.code + '|' + m; z.calCache = z.calCache || {};
+  if (!force && (z.calCache[k] || z.calBusy === k)) return;
+  z.calBusy = k;
+  try { const r = await Store.account({ action: 'neis', school_code: sc.code, what: ['sched'], from: m + '01', to: nzMonthEnd(m) }); z.calCache[k] = { rows: r.sched || [], total: r.schedTotal || 0, ok: !!r.school, hasKey: r.hasKey }; z.calErr = ''; }
+  catch (e) { z.calErr = e.message || '학사일정을 받지 못했어요.'; z.calErrK = k; }
+  if (z.calBusy === k) z.calBusy = '';
+  if (S.tab === 'home') render();
+}
+function nzHTML() {
+  const sc = nzSchool(); if (!sc || !S.user) return '';
+  const z = nzState(), r = z.cache[sc.code + '|' + z.date], role = S.user.role;
+  const err = z.err && z.errK === sc.code + '|' + z.date ? z.err : '';
+  if (z.open && !r && !err) setTimeout(() => nzLoad(), 0);
+  const head = `<div class="nzhead"><b style="font-size:17px">🏫 ${esc(r?.school?.name || sc.name || '우리 학교')} 오늘의 학교</b>
+    <button class="linkbtn" data-act="nzFold" style="margin-left:auto">${z.open ? '접기 ▴' : '펼치기 ▾'}</button></div>`;
+  if (!z.open) return `<div class="card nz">${head}</div>`;
+  let body;
+  if (err) body = `<div class="vbox" style="color:var(--red)">${esc(err)} <button class="btn sm" data-act="nzReload">다시 받기</button></div>`;
+  else if (!r) body = '<div class="muted">나이스에서 급식·학사일정을 받아 오고 있어요…</div>';
+  else if (!r.school) body = `<div class="vbox">나이스에서 <b>${esc(sc.name || sc.code)}</b>을(를) 찾지 못했어요.${role === 'master' ? ' 아래 <b>🔗 나이스 학교 연결</b>에서 실제 학교를 골라 이어 주세요.' : ' 마스터에게 학교 연결을 부탁해 주세요.'}</div>`;
+  else body = `<div class="nzgrid">${nzMealHTML(r)}${nzCalHTML()}</div>
+    ${r.hasKey ? '' : `<div class="muted" style="font-size:13px">ℹ️ 나이스 인증키가 아직 없어서 한 번에 5줄까지만 보여요${role === 'master' ? '. Supabase Edge Functions → Secrets에 <b>NEIS_API_KEY</b>를 넣으면 모두 보여요' : ''}.</div>`}`;
+  const link = role !== 'master' ? '' : nzLinkHTML(sc, r);
+  return `<div class="card nz">${head}${body}${link}<div class="muted" style="font-size:12px">자료: 나이스 교육정보 개방 포털 · 학교가 나이스에 넣은 그대로라 바뀐 내용이 늦게 보일 수 있어요.</div></div>`;
+}
+function nzMealHTML(r) {
+  const z = nzState(), rows = r.meal || [];
+  const kinds = [...new Set(rows.map(x => x.kind))];
+  const kind = kinds.includes(z.meal) ? z.meal : kinds.includes('중식') ? '중식' : kinds[0];
+  const my = new Set(z.my || []);
+  const dish = d => { const bad = d.allergy.filter(n => my.has(n)); return `<li${bad.length ? ' class="nzbad" title="내 알레르기: ' + esc(bad.map(n => NZ_ALLERGY[n]).join(', ')) + '"' : ''}>${bad.length ? '⚠️ ' : ''}${esc(d.name)}${d.allergy.length ? ` <span class="nzal" title="${esc(d.allergy.map(n => NZ_ALLERGY[n] || n).join(', '))}">${d.allergy.join('.')}</span>` : ''}</li>`; };
+  let inner;
+  if (!rows.length) inner = '<div class="muted">이날 급식 정보가 없어요. (주말·방학·급식 없는 날이거나 아직 안 올라왔어요)</div>';
+  else { const x = rows.find(y => y.kind === kind) || rows[0]; inner = `<ul class="nzmenu">${x.dishes.map(dish).join('')}</ul><div class="muted" style="font-size:13px">${x.cal ? esc(x.cal) : ''}${x.count ? ` · ${esc(x.count)}명분` : ''}</div><details class="nzmore"><summary>영양·원산지 보기</summary><div style="font-size:13px">${x.ntr.map(esc).join('<br>')}</div><div style="font-size:12px;margin-top:6px" class="muted">${x.origin.map(esc).join('<br>')}</div></details>`; }
+  return `<section class="nzbox"><div class="nzcalhead"><h3 style="margin:0">🍚 급식</h3><b class="nzday">${nzLabel(z.date)}</b><span class="nznav"><button class="btn sm" data-act="nzMove" data-d="-1" aria-label="어제">◀</button><button class="btn sm${z.date === nzToday() ? ' primary' : ''}" data-act="nzToday">오늘</button><button class="btn sm" data-act="nzMove" data-d="1" aria-label="내일">▶</button></span></div>
+    ${kinds.length > 1 ? `<div class="pills" style="margin:0 0 6px">${kinds.map(k => `<button class="pill${k === kind ? ' on' : ''}" data-act="nzMeal" data-v="${esc(k)}">${esc(k)}</button>`).join('')}</div>` : ''}${inner}
+    <details class="nzmore"><summary>⚠️ 내 알레르기 표시 ${my.size ? `(${[...my].map(n => NZ_ALLERGY[n]).join(', ')})` : ''}</summary><div class="pills" style="margin-top:6px">${NZ_ALLERGY.slice(1).map((a, i) => `<button class="pill${my.has(i + 1) ? ' on' : ''}" data-act="nzAl" data-v="${i + 1}">${i + 1}. ${esc(a)}</button>`).join('')}</div><div class="muted" style="font-size:12px">고른 재료가 든 메뉴는 빨갛게 보여요. 이 기기에만 기억돼요.</div></details></section>`;
+}
+// 홈 오른쪽: 한 주 시간표 (2026-12-21 사용자 요청: 월~토, 학교·학년·반에 맞게)
+function nzWeekHTML() {
+  const sc = nzSchool(); if (!sc || !S.user) return '';
+  const z = nzState(), gc = nzGC(), role = S.user.role, k = nzTTKey(), r = z.tt[k];
+  const err = z.ttErr && z.ttErrK === k ? z.ttErr : '';
+  if (gc && !r && !err) setTimeout(() => nzLoadTT(), 0);
+  const cls = z.classes || [], grades = [...new Set(cls.map(c => c.grade))].sort((a, b) => a - b);
+  const picker = role === 'student' && !z.gcPick ? `<button class="linkbtn" data-act="nzPick">다른 반 보기</button>`
+    : `<span class="nzpick"><select data-change="nzGrade" aria-label="학년">${(grades.length ? grades : [1, 2, 3]).map(g => `<option value="${g}"${gc && +gc.grade === g ? ' selected' : ''}>${g}학년</option>`).join('')}</select><select data-change="nzCls" aria-label="반">${(cls.length ? cls.filter(c => c.grade === +(gc?.grade || 1)).map(c => c.cls) : Array.from({ length: 15 }, (_, i) => String(i + 1))).map(c => `<option value="${esc(c)}"${gc && String(gc.cls) === String(c) ? ' selected' : ''}>${esc(c)}반</option>`).join('')}</select>${role === 'student' ? '<button class="linkbtn" data-act="nzMine">우리 반</button>' : ''}</span>`;
+  const days = Array.from({ length: 6 }, (_, i) => nzAdd(z.wk, i)), today = nzToday();
+  let inner;
+  if (!gc) inner = '<div class="muted">학년과 반을 골라 주세요.</div>';
+  else if (err) inner = `<div class="vbox" style="color:var(--red)">${esc(err)} <button class="btn sm" data-act="nzTTReload">다시 받기</button></div>`;
+  else if (!r) inner = '<div class="muted">시간표를 받아 오고 있어요…</div>';
+  else if (!r.school) inner = '<div class="muted">나이스에서 학교를 찾지 못했어요.</div>';
+  else {
+    const rows = r.time || [], maxP = Math.max(7, ...rows.map(x => x.period));
+    inner = !rows.length ? '<div class="muted">이번 주 시간표가 없어요. (방학이거나 학교가 아직 나이스에 안 넣었어요)</div>'
+      : `<table class="nztt"><thead><tr><th></th>${days.map(d => `<th class="${d === today ? 'nznow' : ''}${nzDate(d).getUTCDay() === 6 ? ' sat' : ''}">${nzDow(d)}<br><span>${+d.slice(4, 6)}/${+d.slice(6, 8)}</span></th>`).join('')}</tr></thead><tbody>${Array.from({ length: maxP }, (_, p) => `<tr><th>${p + 1}</th>${days.map(d => `<td class="${d === today ? 'nznow' : ''}">${rows.filter(x => x.date === d && x.period === p + 1).map(x => esc(x.subject)).join('<br>')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    if (r.timeTotal > rows.length) inner += `<div class="muted" style="font-size:12px">전체 ${r.timeTotal}칸 중 ${rows.length}칸만 보여요 (나이스 인증키를 넣으면 모두 보여요).</div>`;
+  }
+  return `<div class="card nzside"><div class="nzcalhead" style="margin:0"><b style="font-size:16px">⏰ 한 주 시간표</b>${gc ? `<span class="muted">${gc.grade}학년 ${esc(gc.cls)}반</span>` : ''}</div>
+    <div class="nznav"><button class="btn sm" data-act="nzWk" data-d="-7" aria-label="지난주">◀</button><button class="btn sm${z.wk === nzWeekStart(today) ? ' primary' : ''}" data-act="nzWkNow">이번 주</button><b style="font-size:14px">${nzShort(z.wk)} ~ ${nzShort(nzAdd(z.wk, 5))}</b><button class="btn sm" data-act="nzWk" data-d="7" aria-label="다음 주">▶</button></div>
+    <div>${picker}</div>${inner}<div class="muted" style="font-size:12px">나이스 자료 · 선택 과목·이동 수업은 반 시간표와 다를 수 있어요.</div></div>`;
+}
+function nzCalHTML() {
+  const z = nzState(), sc = nzSchool(), m = nzMonth(), k = sc.code + '|' + m, c = (z.calCache || {})[k];
+  const err = z.calErr && z.calErrK === k ? z.calErr : '';
+  if (!c && !err) setTimeout(() => nzLoadCal(), 0);
+  const y = +m.slice(0, 4), mo = +m.slice(4, 6), today = nzToday(), g = S.user.role === 'student' ? +S.user.grade : 0;
+  const rows = (c?.rows || []).filter(x => !g || !x.grades.length || x.grades.includes(g) || x.off);
+  const first = m + '01', start = nzAdd(first, -nzDate(first).getUTCDay()), end = nzMonthEnd(m);
+  const weeks = Math.ceil((nzDate(end) - nzDate(start)) / 864e5 / 7 + 1 / 7);
+  const cell = d => { const ev = rows.filter(x => x.date === d), dw = nzDate(d).getUTCDay(), off = ev.some(x => x.off === '휴업일' || /공휴일|휴업|방학|재량/.test(x.off + x.name));
+    return `<td class="nzc${d.slice(0, 6) !== m ? ' out' : ''}${d === today ? ' today' : ''}${d === z.date ? ' sel' : ''}${dw === 0 || off ? ' sun' : dw === 6 ? ' sat' : ''}" data-act="nzDay" data-v="${d}" title="${esc(ev.map(x => x.name).join(', '))}"><span class="nzn">${+d.slice(6, 8)}</span>${ev.slice(0, 3).map(x => `<span class="nzev${x.off ? ' off' : ''}">${esc(x.name)}</span>`).join('')}${ev.length > 3 ? `<span class="nzev more">+${ev.length - 3}</span>` : ''}</td>`; };
+  const yrs = Array.from({ length: 8 }, (_, i) => +today.slice(0, 4) - 5 + i);
+  const pick = !z.calPick ? '' : `<div class="nzcalpick"><select data-change="nzCalY" aria-label="년도">${(yrs.includes(y) ? yrs : [y, ...yrs]).map(v => `<option value="${v}"${v === y ? ' selected' : ''}>${v}년</option>`).join('')}</select><select data-change="nzCalM" aria-label="달">${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}"${i + 1 === mo ? ' selected' : ''}>${i + 1}월</option>`).join('')}</select><label class="muted" style="font-size:13px">날짜 바로 넣기 <input type="date" data-change="nzCalD" value="${z.date.slice(0, 4)}-${z.date.slice(4, 6)}-${z.date.slice(6, 8)}"></label><button class="btn sm" data-act="nzCalToday">오늘</button><button class="btn sm" data-act="nzCalPick">닫기</button></div>`;
+  const ev = rows.filter(x => x.date === z.date);
+  return `<section class="nzbox nzcal"><div class="nzcalhead"><h3 style="margin:0">📅 학사일정</h3><span class="nznav"><button class="btn sm" data-act="nzCal" data-d="-1" aria-label="전달">◀</button><button class="nzym" data-act="nzCalPick" title="눌러서 년도·달·날짜 고르기">${y}년 ${mo}월 ▾</button><button class="btn sm" data-act="nzCal" data-d="1" aria-label="다음 달">▶</button></span></div>${pick}
+    ${err ? `<div class="vbox" style="color:var(--red)">${esc(err)} <button class="btn sm" data-act="nzCalReload">다시 받기</button></div>` : ''}
+    <div style="overflow-x:auto"><table class="nzcalt"><thead><tr>${'일월화수목금토'.split('').map((d, i) => `<th class="${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${d}</th>`).join('')}</tr></thead><tbody>${Array.from({ length: weeks }, (_, w) => `<tr>${Array.from({ length: 7 }, (_, i) => cell(nzAdd(start, w * 7 + i))).join('')}</tr>`).join('')}</tbody></table></div>
+    ${!c && !err ? '<div class="muted" style="font-size:13px">학사일정을 받아 오고 있어요…</div>' : ''}
+    ${c && c.total > (c.rows || []).length ? `<div class="muted" style="font-size:12px">이달 일정 ${c.total}개 중 ${c.rows.length}개만 보여요 (나이스 인증키를 넣으면 모두 보여요).</div>` : ''}
+    <div class="nzcalday"><b>${nzLabel(z.date)}</b> ${ev.length ? ev.map(x => `${esc(x.name)}${x.off ? ` <span class="chip">${esc(x.off)}</span>` : ''}${x.desc ? ` <span class="muted">${esc(x.desc)}</span>` : ''}`).join(' · ') : '<span class="muted">일정 없음</span>'} <span class="muted" style="font-size:12px">· 날짜를 누르면 그날 급식·시간표로 바뀌어요</span></div></section>`;
+}
+function nzLinkHTML(sc, r) {
+  const z = nzState(), L = z.link;
+  return `<details class="nzmore"${L ? ' open' : ''}><summary>🔗 나이스 학교 연결 (마스터)</summary><div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">
+    <div class="muted" style="font-size:13px">사이트 학교 <b>${esc(sc.name || '')}</b>(${esc(sc.code)}) → 나이스 학교 <b>${esc(r?.school ? r.school.name + ' (' + r.school.code + ')' : '못 찾음')}</b>${r?.school?.linked ? ' · 마스터가 이어 둔 학교' : ''}. 나이스 학교 코드로 가입한 진짜 학교는 저절로 이어져요. 연습 학교처럼 나이스에 없는 학교만 여기서 이어 주세요.</div>
+    <div style="display:flex;gap:6px;max-width:520px"><input id="nzQ" placeholder="나이스에서 찾을 학교 이름 (예: 전주고)" value="${esc(L?.q || '')}" data-enter="nzFind" style="flex:1;min-width:0"><button class="btn primary" data-act="nzFind">찾기</button>${r?.school?.linked ? '<button class="btn" data-act="nzUnlink">연결 끊기</button>' : ''}</div>
+    ${L?.list ? (L.list.length ? `<div class="pills">${L.list.map(s => `<button class="pill" data-act="nzLink" data-code="${esc(s.code)}" data-name="${esc(s.name)}">${esc(s.name)} <span class="muted">${esc(s.region || '')}</span></button>`).join('')}</div>` : '<div class="muted">찾은 학교가 없어요.</div>') : ''}</div></details>`;
+}
+const nzGo = d => { const z = nzState(); z.date = d; z.month = d.slice(0, 6); render(); };
+Object.assign(ACT, {
+  nzCal: el => { const z = nzState(), m = nzMonth(), d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(4, 6) - 1 + +el.dataset.d, 1)); z.month = nzStr(d).slice(0, 6); render(); },
+  nzCalPick: () => { const z = nzState(); z.calPick = !z.calPick; render(); },
+  nzCalToday: () => { nzState().calPick = false; nzGo(nzToday()); },
+  nzCalReload: () => { const z = nzState(); z.calErr = ''; nzLoadCal(true); render(); },
+  nzDay: el => { const z = nzState(), d = el.dataset.v; z.date = d; z.month = d.slice(0, 6); z.wk = nzWeekStart(d); render(); },
+  nzMove: el => nzGo(nzAdd(nzState().date, +el.dataset.d)),
+  nzToday: () => nzGo(nzToday()),
+  nzWk: el => { const z = nzState(); z.wk = nzAdd(z.wk, +el.dataset.d); render(); },
+  nzWkNow: () => { nzState().wk = nzWeekStart(nzToday()); render(); },
+  nzTTReload: () => { const z = nzState(); z.ttErr = ''; nzLoadTT(true); render(); },
+  nzFold: () => { const z = nzState(); z.open = !z.open; LS.set('photo-site.nzOpen', z.open ? '1' : '0'); render(); },
+  nzReload: () => { const z = nzState(); z.err = ''; nzLoad(true); render(); },
+  nzMeal: el => { nzState().meal = el.dataset.v; render(); },
+  nzAl: el => { const z = nzState(), n = +el.dataset.v, s = new Set(z.my); s.has(n) ? s.delete(n) : s.add(n); z.my = [...s].sort((a, b) => a - b); LS.set('photo-site.nzAllergy', JSON.stringify(z.my)); render(); },
+  nzPick: () => { const z = nzState(); z.gcPick = true; z.gc = z.gc || { grade: +S.user.grade || 1, cls: String(S.user.cls || 1) }; render(); if (!z.classes) nzLoadTT(true); },
+  nzMine: () => { const z = nzState(); z.gcPick = false; render(); },
+  nzFind: async () => { const z = nzState(), q = ($('#nzQ')?.value || '').trim(); if (q.length < 2) return toast('학교 이름을 두 글자 이상 넣어 주세요.'); z.link = { q, list: null }; try { const r = await Store.account({ action: 'schools', q }); z.link = { q, list: r.schools || [] }; } catch (e) { toast(e.message); } render(); },
+  nzLink: async el => { const sc = nzSchool(), z = nzState(); try { const cur = (await Store.getSetting('neis_link').catch(() => null)) || {}; cur[sc.code] = { code: el.dataset.code, name: el.dataset.name }; await Store.setSetting('neis_link', cur); z.cache = {}; z.tt = {}; z.calCache = {}; z.classes = null; z.link = null; toast(`${el.dataset.name}에 이었어요.`); render(); } catch (e) { toast('연결을 저장하지 못했어요: ' + e.message); } },
+  nzUnlink: async () => { const sc = nzSchool(), z = nzState(); try { const cur = (await Store.getSetting('neis_link').catch(() => null)) || {}; delete cur[sc.code]; await Store.setSetting('neis_link', cur); z.cache = {}; z.tt = {}; z.calCache = {}; z.classes = null; toast('연결을 끊었어요.'); render(); } catch (e) { toast(e.message); } },
+});
+Object.assign(CHANGE, {
+  nzCalY: el => { const z = nzState(); z.month = el.value + nzMonth().slice(4, 6); render(); },
+  nzCalM: el => { const z = nzState(); z.month = nzMonth().slice(0, 4) + String(el.value).padStart(2, '0'); render(); },
+  nzCalD: el => { const v = String(el.value || '').replace(/-/g, ''); if (/^\d{8}$/.test(v)) { const z = nzState(); z.calPick = false; z.wk = nzWeekStart(v); nzGo(v); } },
+  nzGrade: el => { const z = nzState(); const first = (z.classes || []).find(c => c.grade === +el.value); z.gc = { grade: +el.value, cls: first ? first.cls : '1' }; if (S.user.role === 'student') z.gcPick = true; LS.set('photo-site.nzGC', JSON.stringify(z.gc)); render(); },
+  nzCls: el => { const z = nzState(); z.gc = { grade: +(z.gc?.grade || nzGC()?.grade || 1), cls: el.value }; if (S.user.role === 'student') z.gcPick = true; LS.set('photo-site.nzGC', JSON.stringify(z.gc)); render(); },
+});
+{ const _lo2 = ACT.logout; ACT.logout = async (...a) => { S.nz = null; await _lo2(...a); }; }
+
+// 테스트 모드용 가짜 나이스 자료
+function testNeis(b) {
+  const school = { code: b.school_code, office: 'P10', name: '시험고등학교', kind: '고등학교', linked: false };
+  const days = []; for (let d = b.from; d <= (b.to || b.from); d = nzAdd(d, 1)) days.push(d);
+  const wd = d => { const w = nzDate(d).getUTCDay(); return w > 0 && w < 6; };
+  const out = { ok: true, school, hasKey: false };
+  const what = [].concat(b.what);
+  const SUBJ = ['공통수학2', '공통국어2', '공통영어2', '통합과학2', '한국사', '체육', '음악'];
+  if (what.includes('meal')) out.meal = days.filter(wd).map(d => ({ date: d, kind: '중식', dishes: [{ name: '친환경쌀밥', allergy: [] }, { name: '얼큰아욱국', allergy: [5, 6] }, { name: '매운돼지갈비찜', allergy: [5, 6, 10, 13] }, { name: '배추김치', allergy: [9] }, { name: '우유', allergy: [2] }], cal: '812.5 Kcal', ntr: ['탄수화물(g) : 110.2', '단백질(g) : 35.1'], origin: ['쌀 : 국내산', '돼지고기 : 국내산'], count: 650 }));
+  if (what.includes('time')) out.time = days.filter(wd).flatMap((d, i) => SUBJ.map((s, p) => ({ date: d, period: p + 1, subject: SUBJ[(p + i) % 7], room: '' })));
+  if (what.includes('sched')) out.sched = days.filter(d => ['05', '12', '18', '24', '25'].includes(d.slice(6))).map(d => ({ date: d, name: d.slice(6) === '25' ? '성탄절' : d.slice(6) === '18' ? '2학기 2차고사' : '토요휴업일', desc: '', off: d.slice(6) === '25' ? '공휴일' : '', grades: [] }));
+  if (what.includes('classes')) out.classes = [1, 2, 3].flatMap(g => Array.from({ length: 8 }, (_, i) => ({ grade: g, cls: String(i + 1) })));
+  return out;
+}
 
 (async function start() {
   if (CONFIG.MODE === 'supabase' && !window.supabase) { $('#app').innerHTML = '<div class="login"><div class="card">Supabase 프로그램을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.<button class="btn" data-act="clearSetup">테스트 모드로 돌아가기</button></div></div>'; return; }

@@ -517,7 +517,7 @@ button.ab-card:hover,button.ab-card:focus-visible{transform:translateY(-2px);box
 .nzper{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
 .nzsch{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;font-size:14px}
 .nzsch li.nznow,.nztt .nznow{background:#FFF7D6}
-.homewrap{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}.homemain{min-width:0}
+.homewrap{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;align-items:start}.homemain{min-width:0}
 .nzside{position:sticky;top:120px;display:flex;flex-direction:column;gap:8px;border-color:#CDE7FF;background:#F7FBFF;margin-top:12px}
 .nztt{border-collapse:collapse;font-size:12.5px;width:100%;table-layout:fixed;background:#fff}.nztt th,.nztt td{border:1px solid var(--line);padding:4px 2px;text-align:center;word-break:keep-all;overflow-wrap:anywhere;line-height:1.3}
 .nztt thead th{font-size:12.5px}.nztt thead th span{font-weight:400;color:#888;font-size:11px}.nztt tbody th{width:26px;color:#666;background:#FAFBFC}.nztt th.sat{color:#2F6FDE}
@@ -539,7 +539,17 @@ button.ab-card:hover,button.ab-card:focus-visible{transform:translateY(-2px);box
 .nzcalday{margin-top:8px;font-size:14px}
 @media (max-width:760px){.nzc{height:60px}.nzev{font-size:10.5px}}
 @media print{.nz{display:none}}
-</style>
+
+/* 2026-12-21 사용자 요청: 홈 메뉴 카드를 작게 3줄로 (시간표 옆에서 보기 편하게) */
+@media (min-width:761px){
+.homewrap .hgrid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.homewrap .hcard{flex-direction:row;flex-wrap:nowrap;align-items:center;text-align:left;min-height:84px;padding:12px 14px;gap:12px;border-radius:18px}
+.homewrap .hcard .hicon{width:50px;height:50px;font-size:27px;border-radius:14px}
+.homewrap .hcard b{font-size:16.5px}
+.homewrap .hcard .htxt{flex:1 1 auto}
+.homewrap .hcard .htxt .muted{font-size:12.5px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.homewrap .hsep{margin:0 6px}
+}</style>
 </head>
 <body>
 <div id="banner" class="banner hidden"></div>
@@ -5149,8 +5159,8 @@ function nzWeekHTML() {
   else {
     const rows = r.time || [], maxP = Math.max(7, ...rows.map(x => x.period));
     inner = !rows.length ? '<div class="muted">이번 주 시간표가 없어요. (방학이거나 학교가 아직 나이스에 안 넣었어요)</div>'
-      : `<table class="nztt"><thead><tr><th></th>${days.map(d => `<th class="${d === today ? 'nznow' : ''}${nzDate(d).getUTCDay() === 6 ? ' sat' : ''}">${nzDow(d)}<br><span>${+d.slice(4, 6)}/${+d.slice(6, 8)}</span></th>`).join('')}</tr></thead><tbody>${Array.from({ length: maxP }, (_, p) => `<tr><th>${p + 1}</th>${days.map(d => `<td class="${d === today ? 'nznow' : ''}">${rows.filter(x => x.date === d && x.period === p + 1).map(x => esc(x.subject)).join('<br>')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-    if (r.timeTotal > rows.length) inner += `<div class="muted" style="font-size:12px">전체 ${r.timeTotal}칸 중 ${rows.length}칸만 보여요 (나이스 인증키를 넣으면 모두 보여요).</div>`;
+      : `<table class="nztt"><thead><tr><th></th>${days.map(d => `<th class="${d === today ? 'nznow' : ''}${nzDate(d).getUTCDay() === 6 ? ' sat' : ''}">${nzDow(d)}<br><span>${+d.slice(4, 6)}/${+d.slice(6, 8)}</span></th>`).join('')}</tr></thead><tbody>${Array.from({ length: maxP }, (_, p) => `<tr><th>${p + 1}</th>${days.map(d => `<td class="${d === today ? 'nznow' : ''}">${[...new Set(rows.filter(x => x.date === d && x.period === p + 1).map(x => x.subject.replace(/^[*\s]+/, '')))].map(esc).join('<br>')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    if (!r.hasKey && r.timeTotal > rows.length) inner += `<div class="muted" style="font-size:12px">전체 ${r.timeTotal}칸 중 ${rows.length}칸만 보여요 (나이스 인증키를 넣으면 모두 보여요).</div>`;
   }
   return `<div class="card nzside"><div class="nzcalhead" style="margin:0"><b style="font-size:16px">⏰ 한 주 시간표</b>${gc ? `<span class="muted">${gc.grade}학년 ${esc(gc.cls)}반</span>` : ''}</div>
     <div class="nznav"><button class="btn sm" data-act="nzWk" data-d="-7" aria-label="지난주">◀</button><button class="btn sm${z.wk === nzWeekStart(today) ? ' primary' : ''}" data-act="nzWkNow">이번 주</button><b style="font-size:14px">${nzShort(z.wk)} ~ ${nzShort(nzAdd(z.wk, 5))}</b><button class="btn sm" data-act="nzWk" data-d="7" aria-label="다음 주">▶</button></div>

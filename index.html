@@ -2167,7 +2167,7 @@ const ACT = {
     const form = el.closest('form'); keepAcc(form); const err = $('#loginErr', form); err.textContent = '';
     const q = (S.acc.schoolQ || '').trim(); if (q.length < 2) { err.textContent = '학교 이름을 두 글자 이상 넣어 주세요.'; return; }
     el.disabled = true; el.textContent = '찾는 중…';
-    try { const r = await Store.account({ action: 'schools', q }); S.acc.schools = r.schools || []; keepRender(form); }
+    try { const ql = q.toLowerCase(), own = (await loginSchoolPool().catch(() => [])).filter(x => x.name.toLowerCase().includes(ql)).map(x => ({ ...x, region: '이 사이트에서 쓰는 학교' })); let ne = []; try { ne = (await Store.account({ action: 'schools', q })).schools || []; } catch (e2) { if (!own.length) throw e2; } S.acc.schools = [...own, ...ne.filter(x => !own.some(o => o.code === x.code))]; keepRender(form); }
     catch (e) { el.disabled = false; el.textContent = '검색'; err.textContent = e.message; }
   },
   schoolPick: el => { const f = el.closest('form'); keepAcc(f); S.acc.school = S.acc.schools[+el.dataset.v]; S.acc.schools = null; keepRender(f); },

@@ -1237,8 +1237,8 @@ function render() {
   if (tabLocked(S.tab)) S.tab = 'home';
   if (!tabs.some(t => t[0] === S.tab) && S.tab !== 'manual') S.tab = tabs[0][0];
   const who = S.user.role === 'student' ? userName(S.user.id) : S.user.role === 'teacher' ? `${S.user.name} (${S.user.subject})` : '마스터';
-  const body = { home: homePage, board: boardPage, library: libraryPage, approve: approvePage, mkstu: mkStuPage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage, after: afterPage, perms: permsPage, tasks: tasksPage, notice: noticePage, wrong: wrongPage, record: recordPage, archive: archivePage, manual: () => manualPage() }[S.tab]();
-  app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로"><span class="logo" aria-hidden="true">📒</span>학교 활동 모음집</button><nav class="tabs" aria-label="메뉴">${backBtnHTML()}${tabs.map(([k, l, ic, ct], i) => `${i > 1 && ct !== tabs[i - 1][3] ? '<span class="tsep" aria-hidden="true"></span>' : ''}<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}"><span class="ti" aria-hidden="true">${ic}</span><span>${l}</span></button>`).join('')}</nav><div class="who"><span>${S.user.role !== 'master' ? `<button type="button" class="linkbtn" data-act="mySch" title="내 학교 보기·바꾸기" style="font-weight:700;padding:0">🏫 ${esc(S.user.schoolName || '학교 없음')}</button> · ` : ''}${esc(who)}</span><button class="btn sm" data-act="myPw">비밀번호 변경</button><button class="btn sm" data-act="logout">로그아웃</button><button class="btn sm manbtn${S.tab === 'manual' ? ' on' : ''}" data-act="tab" data-v="manual">📖 <span class="mbl">사용 </span>설명서</button></div></header>${manWrap(`<div class="wrap">${S.user.first && !S.firstLater ? firstView() : `${S.user.mustPw && !S.mustLater && !S.myPw ? mustPwView() : ''}${S.myPw ? myPwView() : ''}${S.mySch ? mySchView() : ''}${body}`}</div>`)}`;
+  const body = { home: homePage, board: boardPage, library: libraryPage, approve: approvePage, mkstu: mkStuPage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage, after: afterPage, perms: permsPage, tasks: tasksPage, notice: noticePage, wrong: wrongPage, record: recordPage, archive: archivePage, chreq: chreqPage, sitefb: siteFbPage, manual: () => manualPage() }[S.tab]();
+  app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로"><span class="logo" aria-hidden="true">📒</span>학교 활동 모음집</button><nav class="tabs" aria-label="메뉴">${backBtnHTML()}${tabs.map(([k, l, ic, ct], i) => `${i === 1 ? yearTabHTML() : ''}${i > 1 && ct !== tabs[i - 1][3] ? '<span class="tsep" aria-hidden="true"></span>' : ''}<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}"><span class="ti" aria-hidden="true">${ic}</span><span>${l}</span></button>`).join('')}</nav><div class="who"><span>${S.user.role !== 'master' ? `<button type="button" class="linkbtn" data-act="mySch" title="내 학교 보기·바꾸기" style="font-weight:700;padding:0">🏫 ${esc(S.user.schoolName || '학교 없음')}</button> · ` : ''}${esc(who)}</span><button class="btn sm${S.myInfo ? ' on' : ''}" data-act="myInfo">👤 내 정보</button><button class="btn sm" data-act="logout">로그아웃</button><button class="btn sm manbtn${S.tab === 'manual' ? ' on' : ''}" data-act="tab" data-v="manual">📖 <span class="mbl">사용 </span>설명서</button></div></header>${manWrap(`<div class="wrap">${yearBanner()}${S.user.first && !S.firstLater ? firstView() : `${S.user.mustPw && !S.mustLater && !S.myPw ? mustPwView() : ''}${S.myPw ? myPwView() : ''}${S.mySch ? mySchView() : ''}${body}`}</div>`)}`;
   manAfter(); hydrate(); boardLive();
 }
 async function hydrate() {
@@ -4043,6 +4043,348 @@ function homeCards() {
   const o = { s: 0, t: 1, a: 2, m: 3 };
   return HOME_CARDS.filter(c => c.roles.includes(S.user.role) && (!c.can || c.can())).map((c, i) => ({ ...c, cat: cardCat(c), i })).sort((a, b) => o[a.cat] - o[b.cat] || a.i - b.i);
 }
+
+/* ---------- 2026-12-21 내 정보: 비밀번호 변경 + 학교·학년·반·번호·이름 변경 신청 → 학교 관리자(또는 마스터) 승인 ---------- */
+// 신청 표 photo_change_reqs (supabase/migration_myinfo_1221.sql), RPC photo_change_request·photo_change_cancel·photo_change_decide
+const CR_KEYS = [['school_name', '학교'], ['grade', '학년'], ['class_no', '반'], ['number', '번호'], ['name', '이름']];
+const crVal = (k, v) => v == null || v === '' ? '없음' : k === 'grade' ? v + '학년' : k === 'class_no' ? v + '반' : k === 'number' ? v + '번' : String(v);
+const crDiff = r => CR_KEYS.filter(([k]) => k in (r.new || {})).map(([k, l]) => `<span class="crd"><b>${l}</b> ${esc(crVal(k, r.old?.[k]))} → <b class="crn">${esc(crVal(k, r.new[k]))}</b></span>`).join('');
+const CR_ST = { pending: ['승인 대기', '#B7791F'], approved: ['승인됨', 'var(--green)'], rejected: ['거절됨', 'var(--red,#D64545)'] };
+const crStatus = s => { const [t, c] = CR_ST[s] || [s, 'inherit']; return `<b style="color:${c}">${t}</b>`; };
+
+Object.assign(LocalStore, {
+  crData() { const d = this.data(); d.chreq = d.chreq || []; d.prof = d.prof || {}; return d; },
+  prof() { return this.data().prof || {}; },
+  async myChangeReqs() { const me = S.user.id; return this.crData().chreq.filter(r => r.uid === me).sort((a, b) => b.createdAt - a.createdAt); },
+  async changeReqs() {
+    const me = S.user, L = this.crData().chreq;
+    return L.filter(r => me.role === 'master' || (permsOf(me).includes('admin') && r.uid !== me.id && me.school && (r.school === me.school || r.new.school_code === me.school))).sort((a, b) => b.createdAt - a.createdAt);
+  },
+  async requestChange(n) {
+    const d = this.crData(), u = (await this.users()).find(x => x.id === S.user.id) || S.user;
+    const cur = { name: u.name, grade: u.grade, class_no: u.cls, number: u.num, school_code: u.school, school_name: u.schoolName };
+    const nw = {}, old = {};
+    for (const k of ['name', 'grade', 'class_no', 'number', 'school_code']) if (n[k] != null && n[k] !== '' && String(n[k]) !== String(cur[k] ?? '')) { nw[k] = n[k]; old[k] = cur[k]; }
+    if (nw.school_code) { nw.school_name = n.school_name; old.school_name = cur.school_name; }
+    if (!Object.keys(nw).length) throw new Error('바뀐 내용이 없어요.');
+    d.chreq = d.chreq.filter(r => !(r.uid === u.id && r.status === 'pending'));
+    d.chreq.push({ id: 'cr' + Date.now(), uid: u.id, username: u.id, role: u.role, name: u.name, school: u.school, schoolName: u.schoolName, old, new: nw, status: 'pending', createdAt: Date.now() });
+    this.save(d);
+  },
+  async cancelChange(id) { const d = this.crData(); d.chreq = d.chreq.filter(r => !(r.id === id && r.uid === S.user.id && r.status === 'pending')); this.save(d); },
+  async decideChange(id, ok) {
+    const d = this.crData(), r = d.chreq.find(x => x.id === id);
+    if (!r || r.status !== 'pending') throw new Error('이미 처리했거나 없는 신청이에요.');
+    if (ok) {
+      const n = r.new, p = d.prof[r.uid] = d.prof[r.uid] || {};
+      if (n.name) p.name = n.name; if (n.grade) p.grade = +n.grade; if (n.class_no) p.cls = +n.class_no; if (n.number) p.num = +n.number;
+      if (n.school_code) { p.school = n.school_code; p.schoolName = n.school_name;
+        const ms = this.msch(); ms.msch = ms.msch.filter(s => !(s.uid === r.uid && s.code === r.school)); if (!ms.msch.some(s => s.uid === r.uid && s.code === n.school_code)) ms.msch.push({ uid: r.uid, code: n.school_code, name: n.school_name, status: 'active' }); Object.assign(d, { msch: ms.msch }); }
+    }
+    Object.assign(r, { status: ok ? 'approved' : 'rejected', decidedAt: Date.now(), decidedName: S.user.name });
+    this.save(d);
+  },
+  async refreshMe(u) { return { ...u, ...(this.prof()[u.id] || {}) }; },
+});
+// 테스트 모드: 승인된 변경을 계정 목록·로그인에 반영
+{ const _users = LocalStore.users, _login = LocalStore.login;
+  LocalStore.users = async function () { const P = this.prof(); return (await _users.call(this)).map(u => P[u.id] ? { ...u, ...P[u.id] } : u); };
+  LocalStore.login = async function (id, pw) { const u = await _login.call(this, id, pw), p = this.prof()[u.id]; if (!p) return u; const v = { ...u, ...p }; SS.set('photo-site.user', JSON.stringify(v)); return v; }; }
+
+Object.assign(SupaStore, {
+  crRow(r) { return { id: r.id, uid: r.user_id, username: r.username, role: r.role, name: r.name, school: r.school_code, schoolName: r.school_name, old: r.old || {}, new: r.new || {}, status: r.status, createdAt: Date.parse(r.created_at), decidedAt: r.decided_at ? Date.parse(r.decided_at) : null, decidedName: r.decided_name }; },
+  crErr(e) { return new Error(/does not exist|schema cache/i.test(e.message) ? '정보 변경 신청 기능을 준비 중이에요. (관리자: migration_myinfo_1221.sql 실행 필요)' : e.message); },
+  async myChangeReqs() { const { data, error } = await this.client().from('photo_change_reqs').select('*').eq('user_id', S.user.uid).order('created_at', { ascending: false }).limit(10); if (error) throw this.crErr(error); return data.map(r => this.crRow(r)); },
+  async changeReqs() { const { data, error } = await this.client().from('photo_change_reqs').select('*').neq('user_id', S.user.uid).order('created_at', { ascending: false }).limit(200); if (error) throw this.crErr(error); return data.map(r => this.crRow(r)); },
+  async requestChange(n) { const { error } = await this.client().rpc('photo_change_request', { p_new: n }); if (error) throw this.crErr(error); },
+  async cancelChange(id) { const { error } = await this.client().rpc('photo_change_cancel', { p_id: id }); if (error) throw this.crErr(error); },
+  async decideChange(id, ok) { const { error } = await this.client().rpc('photo_change_decide', { p_id: id, p_ok: ok }); if (error) throw this.crErr(error); },
+  async refreshMe(u) { const m = await this.member(u.uid); return { ...u, ...m, first: u.first }; },
+});
+
+async function loadChReqs() {
+  if (!S.user) return;
+  if (S.user.role === 'master' || can('admin')) S.chReqs = await Store.changeReqs().catch(e => { console.warn('정보 변경 신청', e); return S.chReqs || []; });
+  if (S.user.role !== 'master') {
+    S.myReqs = await Store.myChangeReqs().catch(() => S.myReqs || []);
+    // 승인된 신청이 있으면 화면의 내 정보(이름·학년·학교)를 새로 읽음
+    const last = (S.myReqs || []).find(r => r.status === 'approved');
+    if (last && last.decidedAt && last.decidedAt > (S.meAt || 0)) { S.meAt = last.decidedAt; try { const u = await Store.refreshMe(S.user); S.user = u; if (CONFIG.MODE === 'test') SS.set('photo-site.user', JSON.stringify(u)); S.users = await Store.users(); } catch (e) { console.warn(e); } }
+  }
+}
+
+function myInfoView() {
+  const u = S.user, st = u.role === 'student', M = u.role === 'master', mode = S.myInfo;
+  const me = S.users.find(x => x.id === u.id) || u;
+  const pend = (S.myReqs || []).find(r => r.status === 'pending'), last = (S.myReqs || [])[0];
+  const info = M ? '마스터' : [u.schoolName || '학교 없음', st ? `${me.grade || '-'}학년 ${me.cls || '-'}반 ${me.num || '-'}번` : `${u.subject || ''} 선생님`, me.name || u.name].filter(Boolean).join(' · ');
+  const menu = `<div class="mimenu">
+    <button type="button" class="btn${mode === 'pw' ? ' primary' : ''}" data-act="myInfoGo" data-v="pw">🔒 비밀번호 변경</button>
+    ${M ? '' : `<button type="button" class="btn${mode === 'info' ? ' primary' : ''}" data-act="myInfoGo" data-v="info">✏️ ${st ? '학교·학년·반·번호·이름' : '학교·이름'} 변경</button>`}
+    ${u.role === 'teacher' ? '<button type="button" class="btn" data-act="mySch">🏫 다니는 학교 목록</button>' : ''}</div>`;
+  const reqBox = pend ? `<div class="mireq"><div>📮 변경 신청 ${crStatus('pending')} <span class="muted">${fmtDate(pend.createdAt)}</span></div><div class="crlist">${crDiff(pend)}</div>
+    <div class="muted">학교 관리자 선생님이 승인하면 바뀌어요.</div><div><button type="button" class="btn sm" data-act="crCancel" data-v="${esc(pend.id)}">신청 취소</button></div></div>`
+    : last && last.decidedAt && Date.now() - last.decidedAt < 14 * 864e5 ? `<div class="mireq"><div>📮 지난 변경 신청 ${crStatus(last.status)} <span class="muted">${fmtDate(last.decidedAt)}${last.decidedName ? ' · ' + esc(last.decidedName) : ''}</span></div><div class="crlist">${crDiff(last)}</div></div>` : '';
+  let body = '';
+  if (mode === 'pw') body = `<form data-submit="myPw" class="miform"><b>🔒 비밀번호 변경</b>
+    <label class="field">새 비밀번호 (8자 이상)<input name="pw" type="password" autocomplete="new-password" minlength="8" required></label>
+    <label class="field">새 비밀번호 확인<input name="pw2" type="password" autocomplete="new-password" required></label>
+    <div class="actions"><button class="btn primary">바꾸기</button></div></form>`;
+  if (mode === 'info' && !M) {
+    const F = S.crForm || {}, sc = F.school || { code: u.school, name: u.schoolName }, sf = S.crFind;
+    const val = (k, d) => esc(F[k] ?? d ?? '');
+    body = `<form data-submit="crReq" class="miform"><b>✏️ 바꿀 내용을 고친 뒤 변경 신청을 누르세요</b>
+    <div class="field">학교<div class="picked"><span><b>${esc(sc.name || '학교 없음')}</b>${sc.code !== u.school ? ' <span class="chip">바꿀 학교</span>' : ''}</span><button type="button" class="btn sm" data-act="crSchOpen">${sf ? '닫기' : '다른 학교로'}</button></div>
+    ${sf ? `<div style="display:flex;gap:6px;margin-top:6px"><input id="crQ" placeholder="학교 이름 (예: 전주중앙)" style="flex:1;min-width:0" value="${esc(sf.q || '')}" data-enter="crSchFind"><button type="button" class="btn" data-act="crSchFind">검색</button></div>
+      ${sf.list ? (sf.list.length ? `<div class="list schoollist">${sf.list.map((x, i) => `<button type="button" class="item" data-act="crSchPick" data-v="${i}"><b>${esc(x.name)}</b><span class="muted">${esc([x.region, x.kind, x.addr].filter(Boolean).join(' · '))}</span></button>`).join('')}</div>` : '<span class="muted">찾는 학교가 없어요. 이름을 다르게 넣어 보세요.</span>') : ''}` : ''}</div>
+    ${st ? `<div class="migrid"><label class="field">학년<select name="grade">${[1, 2, 3, 4, 5, 6].map(v => `<option value="${v}"${String(v) === String(F.grade ?? me.grade) ? ' selected' : ''}>${v}학년</option>`).join('')}</select></label>
+      <label class="field">반<input name="class_no" type="number" min="1" max="30" inputmode="numeric" required value="${val('class_no', me.cls)}"></label>
+      <label class="field">번호<input name="number" type="number" min="1" max="60" inputmode="numeric" required value="${val('number', me.num)}"></label></div>` : ''}
+    <label class="field">이름<input name="name" maxlength="20" required autocomplete="name" value="${val('name', me.name || u.name)}"></label>
+    <p class="muted" style="margin:0">신청하면 학교 관리자 선생님이 확인하고 승인해요. 승인되면 올린 파일의 이름도 함께 바뀌어요.${pend ? ' <b>지금 승인 대기 중인 신청은 새 신청으로 바뀌어요.</b>' : ''}</p>
+    <div class="actions"><button class="btn primary">📮 변경 신청</button></div></form>`;
+  }
+  return `<div class="card noprint myinfo"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:17px">👤 내 정보</b><button type="button" class="btn sm" data-act="myInfo">닫기</button></div>
+   <div class="miwho"><span class="muted">아이디</span> <b>${esc(u.id)}</b><br><span class="muted">지금 정보</span> <b>${esc(info)}</b></div>
+   ${menu}${reqBox}${body}</div>`;
+}
+
+function chreqPage() {
+  const L = S.chReqs || [], P = L.filter(r => r.status === 'pending'), D = L.filter(r => r.status !== 'pending').slice(0, 20);
+  const R = { student: '학생', teacher: '선생님' };
+  const who = r => `${esc(r.name)} <span class="muted">(${esc(r.username)} · ${R[r.role] || esc(r.role)}${r.old?.grade || r.role === 'student' ? '' : ''})</span>`;
+  const card = r => `<div class="crcard"><div class="crhead"><div>${who(r)}<div class="muted" style="font-size:13px">${esc(r.schoolName || '학교 없음')} · 신청 ${fmtDate(r.createdAt)}</div></div>
+    ${r.status === 'pending' ? `<div class="actions" style="margin:0"><button type="button" class="btn sm primary" data-act="crDecide" data-v="${esc(r.id)}" data-ok="1">승인</button><button type="button" class="btn sm" data-act="crDecide" data-v="${esc(r.id)}" data-ok="0">거절</button></div>`
+      : `<div style="font-size:13px">${crStatus(r.status)} <span class="muted">${r.decidedAt ? fmtDate(r.decidedAt) : ''}${r.decidedName ? ' · ' + esc(r.decidedName) : ''}</span></div>`}</div>
+    <div class="crlist">${crDiff(r)}</div>${r.new?.school_code && r.status === 'pending' ? '<div class="muted" style="font-size:13px">🏫 학교가 바뀌면 승인 뒤 그 학교 목록으로 옮겨 가요.</div>' : ''}</div>`;
+  return `<div class="row"><div class="main"><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:17px">✏️ 정보 변경 신청 (${P.length})</b><button type="button" class="btn sm" data-act="crReload">↻ 새로 보기</button></div>
+    ${P.length ? `<div class="crwrap">${P.map(card).join('')}</div>` : '<div class="empty">승인을 기다리는 변경 신청이 없어요.</div>'}</div>
+    ${D.length ? `<div class="card"><b style="font-size:16px">처리한 신청 (최근 ${D.length}개)</b><div class="crwrap">${D.map(card).join('')}</div></div>` : ''}
+    <p class="muted">${S.user.role === 'master' ? '모든 학교의 신청이 보여요.' : `${esc(S.user.schoolName || '우리 학교')} 학생·선생님의 신청과, 우리 학교로 옮기려는 신청이 보여요. 내 신청은 마스터가 승인해요.`} 승인하면 계정 정보와 올린 파일·방과후 명단의 이름이 바로 바뀌어요.</p></div></div>`;
+}
+
+Object.assign(ACT, {
+  myInfo: async () => { S.myInfo = S.myInfo ? null : 'menu'; S.myPw = !!S.myInfo; S.crForm = null; S.crFind = null; render(); if (S.myInfo) { await loadChReqs(); render(); } },
+  myInfoGo: el => { const v = el.dataset.v; S.myInfo = S.myInfo === v ? 'menu' : v; S.crForm = null; S.crFind = null; render(); },
+  crKeep: () => { const f = $('form[data-submit=crReq]'); if (!f) return; const d = Object.fromEntries(new FormData(f)); S.crForm = { ...(S.crForm || {}), ...d }; },
+  crSchOpen: () => { ACT.crKeep(); S.crFind = S.crFind ? null : { q: '' }; render(); $('#crQ')?.focus(); },
+  crSchFind: async el => { ACT.crKeep(); const q = ($('#crQ')?.value || '').trim(); if (q.length < 2) return toast('학교 이름을 두 글자 이상 넣어 주세요.'); el.disabled = true; el.textContent = '찾는 중…';
+    try { const r = await Store.account({ action: 'schools', q }); S.crFind = { q, list: r.schools || [] }; render(); } catch (e) { el.disabled = false; el.textContent = '검색'; toast(e.message); } },
+  crSchPick: el => { ACT.crKeep(); const s = S.crFind?.list?.[+el.dataset.v]; if (!s) return; S.crForm = { ...(S.crForm || {}), school: { code: s.code, name: s.name } }; S.crFind = null; render(); },
+  crCancel: async el => { if (!armed(el, '한 번 더 누르면 취소')) return; try { await Store.cancelChange(el.dataset.v); await loadChReqs(); render(); toast('변경 신청을 취소했어요.'); } catch (e) { toast(e.message); } },
+  crReload: async () => { await loadChReqs(); render(); toast('새로 불러왔어요.'); },
+  crDecide: async el => { const ok = el.dataset.ok === '1'; if (!armed(el, ok ? '한 번 더 누르면 승인' : '한 번 더 누르면 거절')) return; el.disabled = true;
+    try { await Store.decideChange(el.dataset.v, ok); S.users = await Store.users(); await loadChReqs(); render(); toast(ok ? '승인했어요. 계정 정보가 바뀌었어요.' : '거절했어요.'); } catch (e) { el.disabled = false; toast(e.message); } },
+});
+Object.assign(SUBMIT, {
+  crReq: async form => {
+    ACT.crKeep(); const d = S.crForm || {}, u = S.user, st = u.role === 'student';
+    const name = String(d.name || '').trim(); if (!name) return toast('이름을 넣어 주세요.'); if (name.length > 20) return toast('이름은 20자까지 쓸 수 있어요.');
+    const n = { name };
+    if (st) { const g = +d.grade, c = +d.class_no, no = +d.number;
+      if (!(g >= 1 && g <= 6) || !(c >= 1 && c <= 30) || !(no >= 1 && no <= 60) || [g, c, no].some(x => !Number.isInteger(x))) return toast('학년(1~6)·반(1~30)·번호(1~60)를 확인해 주세요.');
+      Object.assign(n, { grade: g, class_no: c, number: no }); }
+    if (d.school && d.school.code && d.school.code !== u.school) Object.assign(n, { school_code: d.school.code, school_name: d.school.name });
+    const btn = form.querySelector('button.primary'); if (btn) btn.disabled = true;
+    try { await Store.requestChange(n); S.crForm = null; S.crFind = null; S.myInfo = 'menu'; await loadChReqs(); render(); toast(n.school_code ? '변경 신청을 보냈어요. 승인되면 다음 로그인 때 새 학교를 골라 들어와요.' : '변경 신청을 보냈어요. 학교 관리자 선생님이 승인하면 바뀌어요.'); }
+    catch (e) { if (btn) btn.disabled = false; toast(e.message); }
+  },
+});
+{ const _pw = SUBMIT.myPw; SUBMIT.myPw = async form => { await _pw(form); if (S.myInfo && !S.myPw) { S.myPw = true; S.myInfo = 'menu'; render(); } }; }
+
+HOME_CARDS.splice(HOME_CARDS.findIndex(c => c.tab === 'perms') + 1, 0,
+  { tab: 'chreq', icon: '✏️', title: '정보 변경 승인', short: '정보 변경', desc: '학생·선생님이 신청한 학교·학년·반·번호·이름 변경을 확인하고 승인해요.', roles: ['teacher', 'master'], can: () => can('admin'), badge: () => { const n = (S.chReqs || []).filter(r => r.status === 'pending').length; return n ? `변경 신청 ${n}건` : ''; } });
+CARD_CAT.chreq = 'a';
+{ const st = MANUAL.find(m => m.k === 'start');
+  for (const s of st?.s || []) for (const k of ['l', 'tip']) if (s[k]) s[k] = s[k].map(t => t.replace('오른쪽 위 **비밀번호 변경**에서 바꿀 수 있어요.', '오른쪽 위 **👤 내 정보 → 🔒 비밀번호 변경**에서 바꿀 수 있어요.'));
+  st?.s.push({ r: 'all', h: '내 정보 (비밀번호·학교·학년·반·번호·이름)', l: ['오른쪽 위 **👤 내 정보**를 누릅니다.', '**🔒 비밀번호 변경**: 새 비밀번호를 두 번 넣고 **바꾸기**를 누르면 바로 바뀌어요.', '**✏️ 학교·학년·반·번호·이름 변경**: 바꿀 칸을 고치고(학교는 **다른 학교로**를 눌러 검색) **📮 변경 신청**을 누릅니다.', '학교 관리자 선생님이 **승인**하면 바뀌어요. 그때까지 내 정보 화면에 "승인 대기"가 보이고, **신청 취소**도 할 수 있어요.'], tip: ['선생님은 이름과 학교를 바꿀 수 있어요. 학교 관리자 선생님의 신청은 마스터가 승인해요.'] });
+  const ai = MANUAL.findIndex(m => m.k === 'approve');
+  MANUAL.splice(ai + 1, 0, { k: 'chreq', icon: '✏️', t: '정보 변경 승인', s: [
+    { r: 'staff', d: '학생·선생님이 신청한 학교·학년·반·번호·이름 변경을 승인하는 곳이에요. 학교 관리자와 마스터만 보여요.', h: '이렇게 써요', l: ['신청마다 **지금 → 바꿀 내용**이 보여요. 바뀌는 칸만 나와요.', '맞으면 **승인**, 아니면 **거절**을 누릅니다. (실수 막기: 한 번 더 눌러야 처리돼요)', '승인하면 계정의 이름·학년·반·번호·학교와 올린 파일·방과후 명단의 이름이 바로 바뀌어요.'], tip: ['우리 학교 사람의 신청과, 다른 학교에서 우리 학교로 옮기려는 신청이 보여요.', '학교 관리자 본인의 신청은 마스터가 승인해요.'] },
+  ] }); }
+
+/* ---------- 2026-12-21 학년도 탭: 홈 옆 '📅 2026학년도' → 누르면 지난 학년도 목록. 3월 1일에 새 학년도로 바뀜 ---------- */
+// 자료는 지우지 않고 올린 날짜(created_at)로 학년도를 나눠 보여 줌(DB 변경 없음). 학생은 입학 학년도부터(지금 학년으로 계산) + 자료가 있는 학년도.
+// 지난 학년도는 볼 수만 있음(학생): 올리기·고치기·지우기는 막고 지금 학년도로 안내.
+const acYear = (t = Date.now()) => { const d = new Date(t); return d.getMonth() >= 2 ? d.getFullYear() : d.getFullYear() - 1; };
+const curYear = () => acYear(window.__today || Date.now());
+const viewYear = () => S.year || curYear();
+const isPastYear = () => viewYear() !== curYear();
+function myYears() {
+  const cur = curYear(), set = new Set([cur]);
+  for (const f of S.rawFiles || []) if (f.createdAt) set.add(acYear(f.createdAt));
+  if (S.user?.role === 'student') {
+    const me = S.users?.find(x => x.id === S.user.id) || S.user, g = +me.grade;
+    if (g >= 1 && g <= 6) for (let y = cur - g + 1; y <= cur; y++) set.add(y);
+  }
+  const L = [...set].filter(y => y <= cur), lo = Math.min(...L);
+  for (let y = lo; y <= cur; y++) set.add(y); // 사이에 빈 학년도도 보이게
+  return [...set].filter(y => y <= cur).sort((a, b) => b - a);
+}
+const yearGrade = y => { if (S.user?.role !== 'student') return ''; const me = S.users?.find(x => x.id === S.user.id) || S.user, g = +me.grade; if (!(g >= 1)) return ''; const yg = g - (curYear() - y); return yg >= 1 ? `${yg}학년` : ''; };
+function yearTabHTML() {
+  return `<button type="button" class="tab yrtab${isPastYear() ? ' past' : ''}" data-act="yrOpen" aria-haspopup="true" title="학년도 고르기"><span class="ti" aria-hidden="true">📅</span><span>${viewYear()}학년도<span class="yrc"> ▾</span></span></button>`;
+}
+function yearBanner() {
+  if (!S.user || !isPastYear()) return '';
+  const y = viewYear(), st = S.user.role === 'student';
+  return `<div class="card noprint yrban"><div>📦 <b>${y}학년도${yearGrade(y) ? ` (${yearGrade(y)})` : ''}</b> 자료를 보고 있어요. ${st ? '지난 학년도 자료는 그대로 보관되고, <b>볼 수만</b> 있어요.' : '지난 학년도 자료는 그대로 보관돼요. 새로 내는 활동·공지는 지금 학년도에 들어가요.'}</div><button type="button" class="btn sm primary" data-act="yrPick" data-v="${curYear()}">${curYear()}학년도로 돌아가기</button></div>`;
+}
+const yrClose = () => document.querySelector('.yrmenu')?.remove();
+Object.assign(ACT, {
+  yrOpen: el => {
+    if (document.querySelector('.yrmenu')) return yrClose();
+    const r = el.getBoundingClientRect(), up = r.top > innerHeight / 2, m = document.createElement('div');
+    m.className = 'yrmenu'; m.setAttribute('role', 'menu');
+    m.innerHTML = `<div class="muted" style="font-size:12px;padding:4px 10px">학년도 고르기</div>` + myYears().map(y => `<button type="button" role="menuitem" class="yritem${y === viewYear() ? ' on' : ''}" data-act="yrPick" data-v="${y}"><b>${y}학년도</b>${yearGrade(y) ? ` <span class="muted">${yearGrade(y)}</span>` : ''}${y === curYear() ? ' <span class="chip">지금</span>' : ''}</button>`).join('');
+    document.body.append(m);
+    const w = m.offsetWidth, h = m.offsetHeight;
+    m.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + 'px';
+    m.style.top = (up ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+  },
+  yrPick: async el => {
+    yrClose(); const y = +el.dataset.v; if (!y || y === viewYear()) return;
+    S.year = y === curYear() ? null : y; S.sel = null; S.boardView = null;
+    await reload(); window.scrollTo(0, 0); toast(`${y}학년도 자료를 보여 줘요.`);
+  },
+});
+document.addEventListener('click', e => { if (!e.target.closest('.yrmenu, [data-act=yrOpen]')) yrClose(); }, true);
+addEventListener('resize', yrClose);
+addEventListener('keydown', e => { if (e.key === 'Escape') yrClose(); });
+
+// 파일·활동·공지·수업 끝 질문을 고른 학년도 것만 보이게 (원본 목록은 S.rawFiles에 보관)
+{ const _split = splitFiles;
+  splitFiles = function (files) { S.rawFiles = files; const y = viewYear(); return _split(files.filter(f => !f.createdAt || acYear(f.createdAt) === y)); };
+  const _lm = loadMore;
+  loadMore = async function () {
+    await _lm(); const y = viewYear(), inY = x => !x.createdAt || acYear(x.createdAt) === y;
+    for (const k of ['tasks', 'notices', 'exits']) if (Array.isArray(S[k])) S[k] = S[k].filter(inY);
+    await loadChReqs();
+  };
+}
+// 학생이 지난 학년도를 볼 때: 올리기·고치기·지우기 막기
+setTimeout(() => {
+  const msg = () => toast(`${viewYear()}학년도 자료는 볼 수만 있어요. 새로 올리거나 고치려면 ${curYear()}학년도로 돌아가세요.`);
+  const guard = (obj, keys) => { for (const k of keys) if (typeof obj[k] === 'function') { const f = obj[k]; obj[k] = function (...a) { if (S.user?.role === 'student' && isPastYear()) { if (a[0]?.type === 'file') a[0].value = ''; return msg(); } return f.apply(this, a); }; } };
+  guard(ACT, ['move', 'edit', 'del', 'delOne', 'draw', 'dsFile', 'star', 'reflEdit', 'upTask', 'wrPick', 'wrDone', 'wrUndo', 'prDel', 'pfEdit', 'pfRevert', 'shareUp', 'upGroup', 'exAns', 'like']);
+  guard(CHANGE, ['upload', 'replace', 'resubmit', 'wrUp', 'boardUpload', 'setShared']);
+  guard(SUBMIT, ['saveEdit', 'savePf', 'saveRefl', 'prSave', 'exText']);
+}, 0);
+
+// '내 정보'는 원래 비밀번호 변경 자리(myPwView)에 보임
+{ const _pwv = myPwView; myPwView = () => S.myInfo ? myInfoView() : _pwv(); }
+
+document.head.insertAdjacentHTML('beforeend', `<style id="feat1221">
+/* 상단: 1줄 = 로고 + 이름·내 정보·로그아웃(오른쪽 고정), 2줄 = 메뉴. 화면 너비와 관계없이 같은 자리 */
+.topbar{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center}
+.topbar .brand{grid-column:1;grid-row:1}
+.topbar .who{grid-column:2;grid-row:1;justify-self:end;min-width:0;flex-wrap:nowrap}
+.topbar .who>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topbar .tabs{grid-column:1/-1;grid-row:2}
+@media (max-width:760px){.topbar .who{grid-column:1/-1;grid-row:2;justify-self:stretch}}
+.who .btn.on{background:var(--blue-bg,#EAF3FF);color:var(--blue);border-color:#B9D6FB}
+.myinfo{max-width:620px;margin-bottom:14px;display:grid;gap:12px}
+.miwho{background:#F6F9FD;border-radius:12px;padding:10px 14px;line-height:1.8}
+.mimenu{display:flex;flex-wrap:wrap;gap:8px}.mimenu .btn{height:44px}
+.miform{display:grid;gap:10px;border-top:1px dashed var(--line2,#D5DCE5);padding-top:12px}
+.migrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mireq{border:1px solid #F3D9A4;background:#FFFBF0;border-radius:12px;padding:10px 14px;display:grid;gap:6px}
+.crlist{display:flex;flex-wrap:wrap;gap:6px}.crd{background:#fff;border:1px solid #E3E8EF;border-radius:10px;padding:4px 10px;font-size:14px}.crn{color:var(--blue)}
+.crwrap{display:grid;gap:10px;margin-top:10px}.crcard{border:1px solid #E3E8EF;border-radius:14px;padding:12px 14px;display:grid;gap:8px;background:#fff}
+.crhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.yrtab.past{background:#FFF4E0;color:#9A5B00;box-shadow:inset 0 0 0 2px #F3C77A}
+.yrmenu{position:fixed;z-index:60;background:#fff;border:1px solid var(--line,#E3E8EF);border-radius:14px;box-shadow:0 10px 30px rgba(20,40,80,.18);padding:6px;display:grid;gap:2px;min-width:190px}
+.yritem{border:0;background:transparent;text-align:left;padding:10px 12px;border-radius:10px;font-size:15px;cursor:pointer;display:flex;gap:6px;align-items:center}
+.yritem:hover{background:#F2F6FB}.yritem.on{background:var(--blue-bg,#EAF3FF);color:var(--blue)}
+.yrban{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;border-color:#F3C77A;background:#FFF9EE}
+@media (max-width:760px){.yrtab .yrc{display:none}.migrid{grid-template-columns:repeat(3,minmax(0,1fr))}.yrban{font-size:14px}}
+</style>`);
+
+/* ---------- 2026-12-21 사이트 피드백 칸(당분간): 화면 오른쪽 아래에 항상 보임 → 마스터 '피드백' 탭에서 보고 반영 체크 ---------- */
+// 표 photo_site_feedback + RPC photo_feedback_send (supabase/migration_myinfo_1221.sql). 없앨 때: 이 블록과 그 표를 지우면 됨
+const SFB_ON = true;
+const sfbMenu = () => { if (S.myInfo) return '내 정보'; if (S.tab === 'manual') return '사용 설명서'; const c = HOME_CARDS.find(x => x.tab === S.tab); return S.tab === 'home' ? '홈' : c ? (c.short || c.title) : S.tab; };
+Object.assign(LocalStore, {
+  async sendSiteFb(menu, body) { const d = this.data(); d.sitefb = d.sitefb || []; d.sitefb.unshift({ id: 'sf' + Date.now(), username: S.user.id, name: S.user.name, role: S.user.role, schoolName: S.user.schoolName || '', menu, body, done: false, createdAt: Date.now() }); this.save(d); },
+  async siteFbList() { return this.data().sitefb || []; },
+  async siteFbDone(id, on) { const d = this.data(), x = (d.sitefb || []).find(f => f.id === id); if (x) { x.done = on; x.doneAt = on ? Date.now() : null; } this.save(d); },
+  async siteFbDel(id) { const d = this.data(); d.sitefb = (d.sitefb || []).filter(f => f.id !== id); this.save(d); },
+});
+Object.assign(SupaStore, {
+  async sendSiteFb(menu, body) { const { error } = await this.client().rpc('photo_feedback_send', { p_menu: menu, p_body: body }); if (error) throw this.crErr(error); },
+  async siteFbList() { const { data, error } = await this.client().from('photo_site_feedback').select('*').order('created_at', { ascending: false }).limit(500); if (error) throw this.crErr(error); return data.map(r => ({ id: r.id, username: r.username, name: r.name, role: r.role, schoolName: r.school_name, menu: r.menu, body: r.body, done: r.done, doneAt: r.done_at ? Date.parse(r.done_at) : null, createdAt: Date.parse(r.created_at) })); },
+  async siteFbDone(id, on) { const { error } = await this.client().from('photo_site_feedback').update({ done: on, done_at: on ? new Date().toISOString() : null }).eq('id', id); if (error) throw this.crErr(error); },
+  async siteFbDel(id) { const { error } = await this.client().from('photo_site_feedback').delete().eq('id', id); if (error) throw this.crErr(error); },
+});
+function sfbBar() {
+  let bar = document.getElementById('sfb');
+  if (!SFB_ON || !S.user || S.pres) { bar?.remove(); document.body.classList.remove('hassfb'); return; }
+  if (!bar) {
+    bar = document.createElement('form'); bar.id = 'sfb'; bar.className = 'noprint'; bar.dataset.submit = 'siteFb'; bar.setAttribute('aria-label', '사이트 피드백');
+    bar.innerHTML = `<div class="sfbwhere"><span class="muted">💬 피드백 · 지금 메뉴</span><b id="sfbMenu"></b></div>
+      <textarea name="body" id="sfbText" maxlength="2000" rows="2" placeholder="불편한 점, 고칠 점, 바라는 점을 적어 주세요."></textarea>
+      <button class="btn primary sfbgo">제출하기</button>`;
+    document.body.append(bar);
+  }
+  document.body.classList.add('hassfb');
+  bar.querySelector('#sfbMenu').textContent = sfbMenu();
+}
+Object.assign(SUBMIT, {
+  siteFb: async form => {
+    const ta = form.querySelector('textarea'), body = ta.value.trim(), btn = form.querySelector('.sfbgo');
+    if (!body) { ta.focus(); return toast('피드백 내용을 적어 주세요.'); }
+    btn.disabled = true;
+    try { await Store.sendSiteFb(sfbMenu(), body); ta.value = ''; toast('피드백을 보냈어요. 고맙습니다! 🙏'); if (S.user.role === 'master') { S.siteFb = await Store.siteFbList().catch(() => S.siteFb); if (S.tab === 'sitefb') render(); } }
+    catch (e) { toast(e.message); } finally { btn.disabled = false; }
+  },
+});
+// 바깥 클릭 처리(document click)가 이 form의 제출 버튼도 SUBMIT으로 보내 줌. 엔터는 줄바꿈, Ctrl+Enter는 제출
+document.addEventListener('keydown', e => { if (e.target?.id === 'sfbText' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); SUBMIT.siteFb(e.target.form); } });
+{ const _ma = manAfter; manAfter = function (...a) { const r = _ma.apply(this, a); try { sfbBar(); } catch (e) { console.warn(e); } return r; }; }
+{ const _lo = ACT.logout; ACT.logout = async (...a) => { await _lo(...a); sfbBar(); }; }
+
+function siteFbPage() {
+  const L = S.siteFb || [], f = S.filt.sfb || 'todo', R = { student: '학생', teacher: '선생님', master: '마스터' };
+  const show = L.filter(x => f === 'all' || (f === 'done' ? x.done : !x.done)), nTodo = L.filter(x => !x.done).length;
+  return `<div class="row"><div class="main"><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:17px">💬 사이트 피드백 (${L.length})</b>
+    <div class="actions" style="margin:0">${[['todo', `반영 전 ${nTodo}`], ['done', `반영함 ${L.length - nTodo}`], ['all', '모두']].map(([k, l]) => `<button type="button" class="btn sm${f === k ? ' primary' : ''}" data-act="sfbFilt" data-v="${k}">${l}</button>`).join('')}<button type="button" class="btn sm" data-act="sfbReload">↻ 새로 보기</button></div></div>
+    ${show.length ? `<div class="scroll"><table class="t sfbt"><thead><tr><th>반영</th><th>보낸 날</th><th>보낸 사람</th><th>메뉴</th><th>내용</th><th></th></tr></thead><tbody>
+    ${show.map(x => `<tr class="${x.done ? 'sfbdone' : ''}"><td><label class="chk" title="반영했으면 체크"><input type="checkbox" data-change="sfbDone" data-v="${esc(x.id)}"${x.done ? ' checked' : ''}><span>${x.done ? '반영함' : ''}</span></label>${x.done && x.doneAt ? `<div class="muted" style="font-size:12px">${fmtDate(x.doneAt)}</div>` : ''}</td>
+      <td style="white-space:nowrap">${fmtDate(x.createdAt)}</td><td>${esc(x.name || x.username || '')}<div class="muted" style="font-size:12px">${esc([R[x.role] || x.role, x.schoolName].filter(Boolean).join(' · '))}</div></td>
+      <td><span class="chip">${esc(x.menu || '-')}</span></td><td style="white-space:pre-wrap;word-break:break-word;min-width:240px">${esc(x.body)}</td>
+      <td><button type="button" class="btn sm" data-act="sfbDel" data-v="${esc(x.id)}">지우기</button></td></tr>`).join('')}</tbody></table></div>`
+      : `<div class="empty">${f === 'done' ? '반영한 피드백이 없어요.' : f === 'todo' ? '반영할 피드백이 없어요.' : '아직 들어온 피드백이 없어요.'}</div>`}</div>
+    <p class="muted">모든 화면 오른쪽 아래 피드백 칸에서 보낸 내용이 여기 모여요. 반영했으면 체크하세요.</p></div></div>`;
+}
+Object.assign(ACT, {
+  sfbFilt: el => { S.filt.sfb = el.dataset.v; render(); },
+  sfbReload: async () => { S.siteFb = await Store.siteFbList().catch(e => { toast(e.message); return S.siteFb; }); render(); },
+  sfbDel: async el => { if (!armed(el, '한 번 더 누르면 지움')) return; try { await Store.siteFbDel(el.dataset.v); S.siteFb = (S.siteFb || []).filter(x => x.id !== el.dataset.v); render(); toast('지웠어요.'); } catch (e) { toast(e.message); } },
+});
+Object.assign(CHANGE, {
+  sfbDone: async el => { const x = (S.siteFb || []).find(f => f.id === el.dataset.v); if (!x) return; try { await Store.siteFbDone(x.id, el.checked); x.done = el.checked; x.doneAt = el.checked ? Date.now() : null; render(); toast(el.checked ? '반영함으로 표시했어요.' : '반영 표시를 지웠어요.'); } catch (e) { el.checked = !el.checked; toast(e.message); } },
+});
+{ const _lm2 = loadMore; loadMore = async function () { await _lm2(); if (S.user?.role === 'master') S.siteFb = await Store.siteFbList().catch(() => S.siteFb || []); }; }
+HOME_CARDS.push({ tab: 'sitefb', icon: '💬', title: '사이트 피드백', short: '피드백', desc: '화면 아래 피드백 칸으로 들어온 의견을 보고 반영했는지 체크해요.', roles: ['master'], badge: () => { const n = (S.siteFb || []).filter(x => !x.done).length; return n ? `반영 전 ${n}건` : ''; } });
+MANUAL.push({ k: 'sitefb', icon: '💬', t: '사이트 피드백', s: [
+  { r: 'master', d: '모든 화면 오른쪽 아래 피드백 칸으로 들어온 의견을 보는 곳이에요.', h: '이렇게 써요', l: ['**반영 전 / 반영함 / 모두**로 골라 봐요.', '보낸 날, 보낸 사람, 그때 보던 메뉴, 내용이 보여요.', '고쳤으면 **반영** 칸을 체크해요. 다 본 것은 **지우기**로 지울 수 있어요.'] },
+] });
+{ const st = MANUAL.find(m => m.k === 'start'); st?.s.push({ r: 'all', h: '피드백 보내기', l: ['화면 오른쪽 아래 **💬 피드백** 칸에 불편한 점이나 바라는 점을 적어요. (왼쪽에 지금 보고 있는 메뉴가 저절로 적혀요)', '**제출하기**를 누르면 사이트 담당자에게 가요.'] }); }
+document.head.insertAdjacentHTML('beforeend', `<style id="sfbcss">
+#sfb{position:fixed;right:16px;bottom:14px;z-index:40;width:min(940px,calc(100vw - 32px));display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:10px;align-items:stretch;background:#fff;border:2px solid #B9D6FB;border-radius:18px;box-shadow:0 8px 28px rgba(36,102,194,.18);padding:12px}
+#sfb .sfbwhere{display:flex;flex-direction:column;justify-content:center;gap:4px;background:#F2F8FF;border-radius:12px;padding:8px 12px;min-width:0}
+#sfb .sfbwhere span{font-size:12px}#sfb .sfbwhere b{font-size:15px;color:var(--blue);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sfb textarea{resize:none;border:1px solid var(--line2,#D5DCE5);border-radius:12px;padding:8px 12px;font:inherit;font-size:15px;min-height:56px}
+#sfb .sfbgo{height:auto;min-width:96px;font-size:15px}
+body.hassfb .wrap{padding-bottom:130px}
+body.hassfb .manside,body.hassfb .mside{padding-bottom:110px}
+.sfbt td{vertical-align:top}.sfbdone td{opacity:.6}
+@media (max-width:760px){#sfb{left:8px;right:8px;width:auto;bottom:calc(80px + env(safe-area-inset-bottom));grid-template-columns:minmax(0,1fr) auto;padding:8px;gap:6px;border-radius:14px}
+ #sfb .sfbwhere{grid-column:1/-1;flex-direction:row;align-items:center;padding:4px 10px}#sfb textarea{min-height:40px;font-size:14px}#sfb .sfbgo{min-width:72px;font-size:14px}
+ body.hassfb .wrap{padding-bottom:210px}}
+body.pe-open #sfb,body.lb-open #sfb{display:none}
+@media print{#sfb{display:none!important}}
+</style>`);
 
 /* ---------- 2026-12-18 휴대폰 '공유'로 바로 올리기: 사진첩·카메라에서 공유 → 학교 활동 모음집 (앱으로 설치한 안드로이드 휴대폰) ---------- */
 // sw.js가 공유받은 파일을 IndexedDB 'hub-share'에 넣고 ./?shared=1 로 넘김 → 여기서 꺼내 학생은 '올리기·내 파일', 선생님·마스터는 자료실 올리기로 보냄

@@ -1288,7 +1288,7 @@ function render() {
   if (tabLocked(S.tab)) S.tab = 'home';
   if (!tabs.some(t => t[0] === S.tab) && S.tab !== 'manual') S.tab = tabs[0][0];
   const who = S.user.role === 'student' ? userName(S.user.id) : S.user.role === 'teacher' ? `${S.user.name} (${S.user.subject})` : '마스터';
-  const body = { home: homePage, board: boardPage, library: libraryPage, approve: approvePage, mkstu: mkStuPage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage, after: afterPage, perms: permsPage, tasks: tasksPage, notice: noticePage, wrong: wrongPage, record: recordPage, archive: archivePage, chreq: chreqPage, sitefb: siteFbPage, manual: () => manualPage() }[S.tab]();
+  const body = { home: homePage, board: boardPage, library: libraryPage, approve: approvePage, mkstu: mkStuPage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage, after: afterPage, perms: permsPage, tasks: tasksPage, notice: noticePage, wrong: wrongPage, record: recordPage, archive: archivePage, chreq: chreqPage, sitefb: siteFbPage, subjects: subjectsPage, manual: () => manualPage() }[S.tab]();
   app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로"><span class="logo" aria-hidden="true">📒</span>학교 활동 모음집</button><nav class="tabs" aria-label="메뉴">${backBtnHTML()}${tabs.map(([k, l, ic, ct], i) => `${i === 1 ? yearTabHTML() : ''}${i > 1 && ct !== tabs[i - 1][3] ? '<span class="tsep" aria-hidden="true"></span>' : ''}<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}"><span class="ti" aria-hidden="true">${ic}</span><span>${l}</span></button>`).join('')}</nav><div class="who"><span>${S.user.role !== 'master' ? `<button type="button" class="linkbtn" data-act="mySch" title="내 학교 보기·바꾸기" style="font-weight:700;padding:0">🏫 ${esc(S.user.schoolName || '학교 없음')}</button> · ` : ''}${esc(who)}</span><button class="btn sm${S.myInfo ? ' on' : ''}" data-act="myInfo">👤 내 정보</button><button class="btn sm" data-act="logout">로그아웃</button><button class="btn sm manbtn${S.tab === 'manual' ? ' on' : ''}" data-act="tab" data-v="manual">📖 <span class="mbl">사용 </span>설명서</button></div></header>${manWrap(`<div class="wrap">${yearBanner()}${S.user.first && !S.firstLater ? firstView() : `${S.user.mustPw && !S.mustLater && !S.myPw ? mustPwView() : ''}${S.myPw ? myPwView() : ''}${S.mySch ? mySchView() : ''}${body}`}</div>`)}`;
   manAfter(); hydrate(); boardLive();
 }
@@ -1379,7 +1379,7 @@ function loginView() {
       : `<div style="display:flex;gap:6px"><input name="schoolQ" placeholder="학교 이름 (예: 전주중앙)" style="flex:1" value="${esc(S.acc.schoolQ || '')}" data-enter="schoolFind"><button type="button" class="btn" data-act="schoolFind">검색</button></div>
       ${S.acc.schools ? (S.acc.schools.length ? `<div class="list schoollist">${S.acc.schools.map((x, i) => `<button type="button" class="item" data-act="schoolPick" data-v="${i}"><b>${esc(x.name)}</b><span class="muted">${esc([x.region, x.kind, x.addr].filter(Boolean).join(' · '))}</span></button>`).join('')}</div>` : '<span class="muted">찾는 학교가 없어요. 이름을 다르게 넣어 보세요.</span>') : ''}`}</div>`;
     const who = T ? `<label class="field">이름<input name="name" autocomplete="name" value="${esc(S.acc.name || '')}"></label>
-   <div class="field">과목<div class="subjpick" role="radiogroup">${CONFIG.SUBJECTS.map(x => `<label class="chk subj"><input type="radio" name="subject" value="${esc(x)}"${S.acc.subject === x ? ' checked' : ''}><span>${esc(x)}</span></label>`).join('')}</div></div>`
+   <div class="field">과목<div class="subjpick" role="radiogroup">${(S.acc.subjList || CONFIG.SUBJECTS).map(x => `<label class="chk subj"><input type="radio" name="subject" value="${esc(x)}"${S.acc.subject === x ? ' checked' : ''}><span>${esc(x)}</span></label>`).join('')}</div></div>`
       : `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px"><label class="field">학년<select name="grade">${['', 1, 2, 3, 4, 5, 6].map(v => `<option value="${v}"${String(v) === String(g) ? ' selected' : ''}>${v ? v + '학년' : '선택'}</option>`).join('')}</select></label>
    <label class="field">반<input name="class_no" type="number" min="1" max="30" inputmode="numeric" value="${esc(S.acc.class_no || '')}"></label><label class="field">번호<input name="number" type="number" min="1" max="60" inputmode="numeric" value="${esc(S.acc.number || '')}"></label></div>
    <label class="field">이름<input name="name" autocomplete="name" value="${esc(S.acc.name || '')}"></label>`;
@@ -1558,11 +1558,11 @@ function studentFiles() {
     ${S.sub === 'photo' ? `<div class="viewer"><img data-file="${f.id}" alt="${esc(f.name)}"></div>` : result}</div>${stuExtras(f)}${moreStu(f)}`;
   }
   const fileRow = (x, i, arr) => `<div><button class="item${x.id === S.sel ? ' on' : ''}" data-act="pick" data-id="${x.id}"><b>${esc(x.name)}${verChip(x)}</b><span class="muted">${x.type === 'worksheet' && lessonOf(x) ? esc(lessonOf(x).no + '차시') + ' · ' : ''}${esc(x.subject)} · ${fmtDate(x.createdAt)} · ${x.status === 'published' ? '결과물 공개됨' : '확인 중'}</span></button>
-    ${x.id === S.sel ? (S.editing === x.id ? editForm(x) : `<div class="actions" style="margin-top:6px">${byName ? '' : `<button class="btn sm" data-act="move" data-d="-1" ${i === 0 ? 'disabled' : ''}>위로</button><button class="btn sm" data-act="move" data-d="1" ${i === arr.length - 1 ? 'disabled' : ''}>아래로</button>`}<label class="btn sm" style="display:inline-flex;align-items:center">다시 올리기<input type="file" accept="${FILE_ACCEPT}" class="hidden" data-change="replace" data-id="${x.id}"></label><button class="btn sm" data-act="edit">수정</button><button class="btn sm danger" data-act="del">삭제</button></div>`) : ''}</div>`;
+    ${x.id === S.sel ? (S.editing === x.id ? editForm(x) : `<div class="actions" style="margin-top:6px">${byName ? '' : `<button class="btn sm" data-act="move" data-d="-1" ${i === 0 ? 'disabled' : ''}>위로</button><button class="btn sm" data-act="move" data-d="1" ${i === arr.length - 1 ? 'disabled' : ''}>아래로</button>`}<label class="btn sm" style="display:inline-flex;align-items:center">다시 올리기<input type="file" accept="${FILE_ACCEPT}" class="hidden" data-change="replace" data-id="${x.id}"></label><button class="btn sm" data-act="edit">수정</button><button class="btn sm" data-act="sbMoveOpen">📚 교과 옮기기</button><button class="btn sm danger" data-act="del">삭제</button></div>`) : ''}</div>`;
   // 한 번에 올린 사진 묶음은 한 줄로 간단히 (고르면 왼쪽에 모든 사진이 나열됨)
   const bunRow = (g, i, arr) => { const x = g[0], on = g.some(y => y.id === S.sel), np = g.filter(y => y.status === 'published').length;
     return `<div><button class="item${on ? ' on' : ''}" data-act="pick" data-id="${on ? S.sel : x.id}"><b>🖼️ ${esc(x.name)} <span class="muted" style="font-weight:600">외 ${g.length - 1}장</span></b><span class="muted">사진 ${g.length}장 묶음 · ${x.type === 'worksheet' && lessonOf(x) ? esc(lessonOf(x).no + '차시') + ' · ' : ''}${esc(x.subject)} · ${fmtDate(x.createdAt)} · ${np === g.length ? '결과물 공개됨' : np ? `${np}장 공개됨` : '확인 중'}</span></button>
-    ${on ? (g.some(y => y.id === S.editing) ? editForm(x, g.length) : `<div class="actions" style="margin-top:6px">${byName ? '' : `<button class="btn sm" data-act="move" data-d="-1" ${i === 0 ? 'disabled' : ''}>위로</button><button class="btn sm" data-act="move" data-d="1" ${i === arr.length - 1 ? 'disabled' : ''}>아래로</button>`}<button class="btn sm" data-act="edit">수정</button><button class="btn sm danger" data-act="del">묶음 삭제</button></div>`) : ''}</div>`; };
+    ${on ? (g.some(y => y.id === S.editing) ? editForm(x, g.length) : `<div class="actions" style="margin-top:6px">${byName ? '' : `<button class="btn sm" data-act="move" data-d="-1" ${i === 0 ? 'disabled' : ''}>위로</button><button class="btn sm" data-act="move" data-d="1" ${i === arr.length - 1 ? 'disabled' : ''}>아래로</button>`}<button class="btn sm" data-act="edit">수정</button><button class="btn sm" data-act="sbMoveOpen">📚 교과 옮기기</button><button class="btn sm danger" data-act="del">묶음 삭제</button></div>`) : ''}</div>`; };
   const entRow = (g, i, arr) => g.length > 1 ? bunRow(g, i, arr) : fileRow(g[0], i, arr);
   // 활동 종류별로 묶고, 화살표를 누르면 그 종류에 올린 파일이 올린 순서대로 펼쳐짐 (5개 정도 보이고 나머지는 스크롤)
   const list = Object.entries(TYPES).map(([k, label]) => {
@@ -5298,6 +5298,115 @@ function testNeis(b) {
   if (what.includes('classes')) out.classes = [1, 2, 3].flatMap(g => Array.from({ length: 8 }, (_, i) => ({ grade: g, cls: String(i + 1) })));
   return out;
 }
+
+
+/* ---------- 2026-12-21 교과 선택: 학교 관리자(자기 학교)·마스터(모든 학교)가 쓰는 교과를 목록에서 고르거나 직접 넣음 ---------- */
+// 저장: photo_settings 'subjects' = { 학교코드: [교과…], '*': 모든 학교 기본(마스터만) }. 쓰기는 RPC photo_set_subjects(학교 관리자·마스터만).
+// 로그인하면 CONFIG.SUBJECTS를 내 학교 목록으로 바꿔서, 사진 올리기·내 파일·자료실·활동 보드·할 일·세특 등 교과가 나오는 모든 곳에 그대로 반영됨.
+// 회원가입(교사 과목)은 고른 학교의 목록을 account 함수 action 'subjects'로 받음. 교과를 빼도 이미 올린 자료는 지우지 않음.
+const BASE_SUBJECTS = [...CONFIG.SUBJECTS];
+const SB_PRESETS = [
+  ['기본 교과', ['국어', '수학', '영어', '사회', '과학', '역사', '한국사', '도덕', '기술·가정', '정보', '음악', '미술', '체육']],
+  ['고등학교 과목', ['통합사회', '통합과학', '물리학', '화학', '생명과학', '지구과학', '지리', '윤리', '경제', '정치', '제2외국어', '한문', '진로와 직업']],
+  ['초등학교', ['바른 생활', '슬기로운 생활', '즐거운 생활', '실과']],
+  ['그 밖에', ['창의적 체험활동', '보건', '환경', '진로', '동아리', '자율 활동']],
+];
+const sbFor = code => { const m = S.subjMap || {}, l = (code && Array.isArray(m[code]) && m[code].length) ? m[code] : m['*']; return Array.isArray(l) && l.length ? [...l] : [...BASE_SUBJECTS]; };
+function sbApply() {
+  if (!S.user) { CONFIG.SUBJECTS = [...BASE_SUBJECTS]; return; }
+  if (S.user.role === 'master') { const all = [...sbFor('*')]; for (const [k, v] of Object.entries(S.subjMap || {})) if (k !== '*' && Array.isArray(v)) v.forEach(x => { if (!all.includes(x)) all.push(x); }); CONFIG.SUBJECTS = all; }
+  else CONFIG.SUBJECTS = sbFor(S.user.school);
+  // 예전에 고른 교과가 목록에서 빠졌으면 첫 교과로
+  const ok = x => !x || CONFIG.SUBJECTS.includes(x);
+  if (!ok(LS.get('photo-site.lastSubject'))) LS.del('photo-site.lastSubject');
+  for (const k of ['upSubject', 'lUpSubj', 'lSubj', 'bSubj', 'tkSubj', 'mSubject', 'arSubj', 'rcSubj']) if (S.filt && !ok(S.filt[k])) delete S.filt[k];
+}
+async function sbLoad() { try { S.subjMap = (await Store.getSetting('subjects')) || {}; } catch (e) { console.warn('교과 목록', e); S.subjMap = S.subjMap || {}; } sbApply(); }
+async function sbSave(code, list) {
+  if (CONFIG.MODE === 'supabase') { const { data, error } = await Store.client().rpc('photo_set_subjects', { p_school: code, p_list: list }); if (error) throw new Error(error.message); S.subjMap = data || {}; }
+  else { const m = { ...((await Store.getSetting('subjects')) || {}) }; if (list) m[code] = list; else delete m[code]; await Store.setSetting('subjects', m); S.subjMap = m; }
+  sbApply();
+}
+{ const _le = loadExtras; loadExtras = async function () { await _le(); await sbLoad(); }; }
+{ const _lo = ACT.logout; ACT.logout = async (...a) => { await _lo(...a); S.subjMap = {}; S.sb = null; CONFIG.SUBJECTS = [...BASE_SUBJECTS]; }; }
+// 테스트 모드의 account(회원가입 화면)도 학교별 목록을 줌
+if (CONFIG.MODE !== 'supabase') { const _ac = Store.account.bind(Store); Store.account = async b => { if (b?.action === 'subjects') { const m = (await Store.getSetting('subjects')) || {}, l = m[b.school] || m['*']; return { ok: true, subjects: Array.isArray(l) && l.length ? l : BASE_SUBJECTS }; } return _ac(b); }; }
+// 회원가입: 학교를 고르면 그 학교 교과로 과목 버튼을 바꿈
+{ const _pick = ACT.schoolPick, _clr = ACT.schoolClear;
+  ACT.schoolPick = async el => { _pick(el); const sc = S.acc?.school; if (S.screen !== 'join' || S.acc?.role !== 'teacher' || !sc?.code) return;
+    try { const r = await Store.account({ action: 'subjects', school: sc.code }); if (S.acc.school !== sc || !Array.isArray(r?.subjects)) return; const f = $('form[data-submit="join"]'); if (f) keepAcc(f); S.acc.subjList = r.subjects; if (S.acc.subject && !r.subjects.includes(S.acc.subject)) S.acc.subject = ''; f ? keepRender(f) : render(); } catch (e) { console.warn('학교 교과', e); } };
+  ACT.schoolClear = el => { if (S.acc) S.acc.subjList = null; _clr(el); }; }
+
+HOME_CARDS.splice(HOME_CARDS.findIndex(c => c.tab === 'perms') + 1, 0,
+  { tab: 'subjects', icon: '📚', title: '교과 선택', short: '교과 선택', desc: '우리 학교에서 쓰는 교과를 목록에서 고르거나 직접 넣어요. 사진 올리기·자료실·활동 보드 등 모든 곳에 보여요.', roles: ['teacher', 'master'], can: () => can('admin') });
+CARD_CAT.subjects = 'a';
+{ const pi = MANUAL.findIndex(m => m.k === 'perms');
+  MANUAL.splice(pi + 1, 0, { k: 'subjects', icon: '📚', t: '교과 선택', s: [
+    { r: 'staff', d: '우리 학교에서 쓰는 교과를 정하는 곳이에요. 학교 관리자와 마스터만 보여요.', h: '이렇게 써요', l: ['**목록에서 고르기**: 교과 버튼을 누르면 넣어지고, 한 번 더 누르면 빠져요.', '**직접 넣기**: 목록에 없는 교과(예: 수학Ⅰ, 공학 일반)는 이름을 쓰고 **추가**를 누릅니다.', '**지금 쓰는 교과**에서 ▲ ▼로 순서를 바꾸고 ✕로 뺄 수 있어요. 이 순서대로 버튼이 보여요.', '다 고쳤으면 **💾 저장하기**를 누릅니다. 저장하면 우리 학교 학생·선생님 화면(사진 올리기, 내 파일, 자료실, 활동 보드, 할 일, 회원가입 과목 등)에 바로 반영돼요.'], tip: ['교과를 빼도 이미 올린 자료는 지워지지 않아요.', '**기본으로 되돌리기**를 누르면 사이트 기본 교과를 써요.', '마스터는 학교를 고를 수 있고, **모든 학교 기본**을 바꾸면 따로 정하지 않은 학교에 모두 적용돼요.'] },
+  ] }); }
+
+function sbTarget() { return S.user.role === 'master' ? (S.sbSch || '*') : (S.user.school || ''); }
+function sbState() { const t = sbTarget(); if (!S.sb || S.sb.t !== t) S.sb = { t, list: sbFor(t), dirty: false }; return S.sb; }
+function subjectsPage() {
+  if (!(S.user.role === 'master' || can('admin'))) return '';
+  const st = sbState(), t = st.t, own = !!(S.subjMap || {})[t];
+  if (!t) return pageHead('📚', '교과 선택', '우리 학교에서 쓰는 교과를 정해요') + '<div class="card">학교가 정해지지 않은 계정이에요. 마스터에게 학교를 넣어 달라고 해 주세요.</div>';
+  const tc = x => (S.users || []).filter(u => u.role === 'teacher' && u.status !== 'pending' && (t === '*' || u.school === t) && u.subject === x).length;
+  const schName = t === '*' ? '모든 학교 기본' : (S.user.role === 'master' ? (schoolOpts().find(([c]) => c === t)?.[1] || t) : (S.user.schoolName || '우리 학교'));
+  const picker = S.user.role === 'master' ? `<div class="card" style="margin-bottom:12px"><label class="field">어느 학교 교과를 정할까요?<select data-change="sbSch">${opts([['*', '🌐 모든 학교 기본 (따로 정하지 않은 학교)'], ...schoolOpts()], t)}</select></label></div>` : '';
+  const chips = st.list.map((x, i) => `<span class="sbchip"><b>${esc(x)}</b>${tc(x) ? `<span class="muted" style="font-size:12px">선생님 ${tc(x)}</span>` : ''}<button type="button" class="btn sm" data-act="sbMove" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="${esc(x)} 앞으로">▲</button><button type="button" class="btn sm" data-act="sbMove" data-i="${i}" data-d="1" ${i < st.list.length - 1 ? '' : 'disabled'} aria-label="${esc(x)} 뒤로">▼</button><button type="button" class="btn sm" data-act="sbDel" data-i="${i}" aria-label="${esc(x)} 빼기">✕</button></span>`).join('');
+  const preset = SB_PRESETS.map(([g, xs]) => `<div style="margin-top:8px"><div class="muted" style="font-size:13px;margin-bottom:4px">${esc(g)}</div><div class="pills">${xs.map(x => `<button type="button" class="pill${st.list.includes(x) ? ' on' : ''}" data-act="sbToggle" data-v="${esc(x)}" aria-pressed="${st.list.includes(x)}">${st.list.includes(x) ? '✓ ' : ''}${esc(x)}</button>`).join('')}</div></div>`).join('');
+  return pageHead('📚', '교과 선택', '목록에서 고르거나 직접 넣어요. 저장하면 학생·선생님 화면에 바로 보여요') + picker + `
+   <div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>1. 지금 쓰는 교과 · ${esc(schName)} (${st.list.length}개)</b><span class="muted" style="font-size:13px">${own ? '이 학교에 맞게 정한 목록' : t === '*' ? '사이트 기본 목록' : '기본 목록을 쓰는 중'}</span></div>
+    <div class="sbchips">${chips || '<span class="muted">교과가 없어요. 아래에서 골라 넣어 주세요.</span>'}</div>
+    <div class="actions" style="margin-top:10px"><button type="button" class="btn primary" data-act="sbSave" ${st.dirty && st.list.length ? '' : 'disabled'}>💾 저장하기</button>${st.dirty ? '<button type="button" class="btn" data-act="sbUndo">고친 것 취소</button><span class="muted" style="align-self:center">저장하지 않았어요</span>' : ''}${own ? '<button type="button" class="btn" data-act="sbReset">기본으로 되돌리기</button>' : ''}</div></div>
+   <div class="card" style="margin-bottom:12px"><b>2. 목록에서 고르기</b> <span class="muted" style="font-size:13px">누르면 넣고, 한 번 더 누르면 빼요</span>${preset}</div>
+   <div class="card"><b>3. 직접 넣기</b><div style="display:flex;gap:6px;max-width:480px;margin-top:8px"><input id="sbNew" maxlength="20" placeholder="교과 이름 (예: 수학Ⅰ, 공학 일반)" style="flex:1" data-enter="sbAdd" aria-label="새 교과 이름"><button type="button" class="btn" data-act="sbAdd">추가</button></div>
+    <p class="muted" style="font-size:13px;margin:8px 0 0">교과를 빼도 이미 올린 자료는 지워지지 않아요. 20자까지, 40개까지 넣을 수 있어요.</p></div>`;
+}
+const sbSet = list => { const st = sbState(); st.list = list; st.dirty = JSON.stringify(list) !== JSON.stringify(sbFor(st.t)); render(); };
+Object.assign(ACT, {
+  sbToggle: el => { const l = [...sbState().list], v = el.dataset.v, i = l.indexOf(v); if (i >= 0) l.splice(i, 1); else { if (l.length >= 40) return toast('교과는 40개까지 넣을 수 있어요.'); l.push(v); } sbSet(l); },
+  sbDel: el => { const l = [...sbState().list]; l.splice(+el.dataset.i, 1); sbSet(l); },
+  sbMove: el => { const l = [...sbState().list], i = +el.dataset.i, j = i + +el.dataset.d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; sbSet(l); },
+  sbAdd: () => { const inp = $('#sbNew'), v = (inp?.value || '').replace(/\s+/g, ' ').trim(); if (!v) return toast('교과 이름을 써 주세요.'); if (v.length > 20) return toast('교과 이름은 20자까지예요.'); const l = [...sbState().list]; if (l.includes(v)) return toast(`'${v}'은(는) 이미 있어요.`); if (l.length >= 40) return toast('교과는 40개까지 넣을 수 있어요.'); l.push(v); sbSet(l); setTimeout(() => $('#sbNew')?.focus(), 0); },
+  sbUndo: () => { S.sb = null; render(); },
+  sbSave: async el => { const st = sbState(); if (!st.list.length) return toast('교과를 하나 이상 넣어 주세요.'); el.disabled = true; try { await sbSave(st.t, st.list); S.sb = null; render(); toast('저장했어요. 이제 이 교과들이 화면에 보여요.'); } catch (e) { el.disabled = false; toast('저장하지 못했어요: ' + e.message); } },
+  sbReset: async el => { if (!armed(el, '한 번 더 누르면 기본 교과로')) return; try { await sbSave(sbState().t, null); S.sb = null; render(); toast('기본 교과로 되돌렸어요.'); } catch (e) { toast('되돌리지 못했어요: ' + e.message); } },
+});
+Object.assign(CHANGE, { sbSch: el => { if (S.sb?.dirty && !confirm('저장하지 않은 교과가 있어요. 그래도 다른 학교로 옮길까요?')) { el.value = S.sb.t; return; } S.sbSch = el.value; S.sb = null; render(); } });
+
+/* ---------- 2026-12-21 학생 '내 파일' 📚 교과 옮기기: 다른 교과에 잘못 올린 파일(묶음이면 묶음 전체)을 눌러 교과만 바꿈 ---------- */
+const sbPastMsg = () => toast(`${viewYear()}학년도 자료는 볼 수만 있어요. 새로 올리거나 고치려면 ${curYear()}학년도로 돌아가세요.`);
+{ const _ef = editForm; editForm = function (x, n = 1) {
+  if (S.editMode !== 'subj') return _ef(x, n);
+  const others = CONFIG.SUBJECTS.filter(s => s !== x.subject);
+  return `<div class="card sbmove" style="margin-top:6px;padding:12px"><b>📚 교과 옮기기</b><div class="muted" style="font-size:13px;margin:2px 0 8px">지금 <b>${esc(x.subject || '교과 없음')}</b>${n > 1 ? ` · 묶음 사진 ${n}장이 함께 옮겨져요` : ''}. 옮길 교과를 누르세요.</div>
+   <div class="pills">${others.length ? others.map(s => `<button type="button" class="pill" data-act="sbMoveTo" data-v="${esc(s)}">${esc(s)}</button>`).join('') : '<span class="muted">옮길 다른 교과가 없어요.</span>'}</div>
+   <div class="actions" style="margin-top:8px"><button type="button" class="btn sm" data-act="cancelEdit">취소</button></div></div>`;
+}; }
+{ const _ed = ACT.edit, _ce = ACT.cancelEdit;
+  ACT.edit = (...a) => { S.editMode = null; return _ed(...a); };
+  ACT.cancelEdit = (...a) => { S.editMode = null; return _ce ? _ce(...a) : (S.editing = null, render()); }; }
+Object.assign(ACT, {
+  sbMoveOpen: () => { if (S.user?.role === 'student' && isPastYear()) return sbPastMsg(); S.editing = S.sel; S.editMode = 'subj'; render(); },
+  sbMoveTo: async el => {
+    if (S.user?.role === 'student' && isPastYear()) return sbPastMsg();
+    const x = byId(S.editing || S.sel); if (!x) return; const to = el.dataset.v, from = x.subject;
+    const fs = x.bundle ? S.files.filter(y => y.bundle === x.bundle) : [x];
+    el.disabled = true;
+    try {
+      for (const y of fs) { const lesson = y.lessonId && S.lessons.find(l => l.id === y.lessonId); await Store.updateFile(y.id, { subject: to, ...(lesson && lesson.subject !== to ? { lessonId: null } : {}) }); }
+      S.editing = null; S.editMode = null; S.filt.upSubject = to; LS.set('photo-site.lastSubject', to); S.sel = x.id;
+      await reload(); toast(`${from || '교과 없음'} → ${to}(으)로 옮겼어요${fs.length > 1 ? ` (${fs.length}장)` : ''}.`);
+    } catch (e) { el.disabled = false; toast('옮기지 못했어요: ' + e.message); }
+  },
+});
+{ const m = MANUAL.find(x => x.k === 'files'); const s = m?.s.find(y => y.r === 'student') || m?.s[0]; if (s) (s.tip = s.tip || []).push('다른 교과에 잘못 올렸으면 파일을 누르고 **📚 교과 옮기기**에서 옮길 교과를 누르세요. 묶음 사진은 묶음 전체가 옮겨져요.'); }
+document.head.insertAdjacentHTML('beforeend', `<style id="sb-css">/* 2026-12-21 교과 선택 */
+.sbchips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.sbchip{display:inline-flex;align-items:center;gap:4px;padding:4px 6px 4px 12px;border:1px solid var(--line,#dde3ee);border-radius:999px;background:#f7f9fd}
+.sbchip .btn.sm{min-height:0;padding:2px 8px;font-size:12px}</style>`);
 
 (async function start() {
   if (CONFIG.MODE === 'supabase' && !window.supabase) { $('#app').innerHTML = '<div class="login"><div class="card">Supabase 프로그램을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.<button class="btn" data-act="clearSetup">테스트 모드로 돌아가기</button></div></div>'; return; }

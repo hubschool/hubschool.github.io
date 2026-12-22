@@ -1197,14 +1197,17 @@ function homePage() {
   const notes = cards.map(c => c.badge && c.badge() ? `<button class="note" data-act="tab" data-v="${c.tab}">${c.icon} ${esc(c.badge())} →</button>` : '').join('');
   const side = mzHomeSide();
   const top = `
-   <div class="hello"><div><div class="muted" style="font-size:14px">${esc(role)}</div><h1 style="margin:2px 0 0">${esc(name)}${S.user.role === 'master' ? '' : '님'}, 안녕하세요! 👋</h1></div></div>
+   <div class="hello"><div><div class="muted" style="font-size:14px">${esc(role)}</div><h1 style="margin:2px 0 0">${esc(name)}${S.user.role === 'master' ? '' : '님'}, 안녕하세요! 👋</h1></div>${hlBtn()}</div>
    ${notes ? `<div class="notes">${notes}</div>` : ''}
 `; // 인사말은 위에 넓게, 메신저 맨 위 = 새 소식 줄 (2026-12-22)
+  const grid = `<div class="hgrid">${cards.map((c, i) => `${i && c.cat !== cards[i - 1].cat ? '<div class="hsep" aria-hidden="true"></div>' : ''}<button class="hcard c${i % 6}${c.locked ? ' locked' : ''}" data-act="tab" data-v="${c.tab}"${c.locked ? ' aria-disabled="true" style="opacity:.55;filter:grayscale(.6)"' : ''}><span class="hicon" aria-hidden="true">${c.icon}</span><span class="htxt"><b>${esc(c.title)}</b><span class="muted">${esc(c.desc)}</span>${c.badge && c.badge() ? `<span><span class="chip">${esc(c.badge())}</span></span>` : ''}</span></button>`).join('')}</div>`;
+  const hl = hlCur(); if (hl) return hlHTML(hl, { hello: top, news: newsHTML() + installHTML(), cards: grid, school: nzHTML(), mz: side, wk: homeWeek() });
   return `<section class="home">${top}<div class="homewrap"><div class="homemain">
    ${newsHTML()}${installHTML()}
-   <div class="hgrid">${cards.map((c, i) => `${i && c.cat !== cards[i - 1].cat ? '<div class="hsep" aria-hidden="true"></div>' : ''}<button class="hcard c${i % 6}${c.locked ? ' locked' : ''}" data-act="tab" data-v="${c.tab}"${c.locked ? ' aria-disabled="true" style="opacity:.55;filter:grayscale(.6)"' : ''}><span class="hicon" aria-hidden="true">${c.icon}</span><span class="htxt"><b>${esc(c.title)}</b><span class="muted">${esc(c.desc)}</span>${c.badge && c.badge() ? `<span><span class="chip">${esc(c.badge())}</span></span>` : ''}</span></button>`).join('')}</div>
+   ${grid}
    ${nzHTML()}</div><aside class="homeside">${side}${homeWeek()}</aside></div>
   </section>`;
+
 }
 
 /* ---------- 자료실: 선생님이 교과별 자료를 올리고 학생이 내려받음 ---------- */
@@ -3878,7 +3881,7 @@ const MANUAL = [
   { k: 'home', icon: '🏠', t: '홈', s: [
     { r: 'all', d: '내가 쓸 수 있는 기능이 큰 카드로 모여 있는 첫 화면이에요.', h: '이렇게 써요', l: ['카드를 누르면 그 기능 화면으로 갑니다.', '카드 아래의 노란 표시(예: "안 낸 활동 2개", "승인 대기 3명")는 지금 해야 할 일이에요. 맨 위 알림 줄을 눌러도 바로 가요.', '**🔔 새 소식**에는 새 공지, 새 피드백, 새 자료가 모여요. 다 봤으면 **모두 읽음**을 누르세요.', '**🏫 오늘의 학교**(카드 아래)에는 나이스에 올라온 급식과 학사일정 달력이 있어요. 급식은 ◀ ▶로 날짜를 옮기고, 달력은 ◀ ▶로 전달·다음 달로 가요. 가운데 **년 월 ▾**을 누르면 년도·달을 고르거나 날짜를 바로 넣을 수 있어요. 달력의 날짜를 누르면 그날 급식과 그 주 시간표로 바뀌어요.', '**⏰ 한 주 시간표**(메신저 바로 밑)는 월~토 우리 반 시간표예요. 선생님은 학년·반을 골라 봐요.', '**⚠️ 내 알레르기**를 고르면 그 재료가 든 급식 메뉴가 빨갛게 보여요.'] },
     { r: 'student', h: '학생에게', l: ['선생님이 활동을 내면 **할 일** 카드에 "안 낸 활동"이 떠요.', '선생님이 틀린 문항을 표시하면 **오답 모음** 카드에 "다시 풀 문항"이 떠요.'] },
-    { r: 'staff', h: '선생님·마스터에게', l: ['가입 신청이 오면 **가입 승인**(마스터는 **계정 관리**) 카드에 숫자가 떠요.', '권한에 따라 보이는 카드가 달라요. 권한은 학교 관리자나 마스터가 **교사 권한**에서 줘요.'] },
+    { r: 'staff', h: '선생님·마스터에게', l: ['마스터는 홈 오른쪽 위 **🧩 배치 바꾸기**로 칸을 옮기고 크기를 바꿀 수 있어요. 저장하면 모든 사람 홈에 반영돼요(휴대폰은 그대로).', '가입 신청이 오면 **가입 승인**(마스터는 **계정 관리**) 카드에 숫자가 떠요.', '권한에 따라 보이는 카드가 달라요. 권한은 학교 관리자나 마스터가 **교사 권한**에서 줘요.'] },
   ] },
   { k: 'manual', icon: '📖', t: '사용 설명서', s: [
     { r: 'all', d: '모든 화면의 사용법을 한곳에 모은 곳이에요. 오른쪽 위 로그아웃 옆의 📖 사용 설명서 버튼으로 열어요.', h: '이렇게 써요', l: ['위의 **학생용 / 선생님용 / 마스터용**을 눌러 보고 싶은 설명서를 고릅니다.', '**목차**에서 화면 이름을 누르면 그 설명으로 바로 내려가요.', '**📄 PDF로 내려받기**를 누르고, 인쇄 창의 대상에서 **PDF로 저장**을 고르면 PDF 파일로 받아져요.'], tip: ['로그인하지 않아도 로그인 화면의 **📖 사용 설명서**에서 볼 수 있어요.'] },
@@ -6767,6 +6770,107 @@ addEventListener('resize', homeSidePlace);
 document.head.insertAdjacentHTML('beforeend', `<style>
 .home>.hello,.home>.notes{margin-bottom:12px}.homeside{display:flex;flex-direction:column;gap:12px;min-width:0}.homeside .mzhome{flex:1 1 0;height:auto;max-height:none;min-height:250px;margin:0}.homeside .nzside{position:static;flex:0 1 auto;max-height:43%;overflow:auto;margin:0;padding:10px 14px;gap:6px}.homeside .mzhome{gap:7px;padding:10px 12px}.homeside .mzhint{display:none}.homeside .nztt td{height:24px;padding:2px}.wkfold{margin-left:auto;font-size:12.5px}.homeside .mzlist{overscroll-behavior:contain;scrollbar-width:thin}
 @media (max-width:1100px){.homewrap{display:flex;flex-direction:column;align-items:stretch}.homeside{display:contents}.homeside .mzhome{order:-1;flex:none;max-height:420px}.homeside .nzside{order:2;max-height:none}.homewrap .homemain{order:1}}
+</style>`);
+
+/* ===================================================================
+   🧩 홈 배치 바꾸기 (2026-12-22): 마스터가 끌어서 옮기고 크기를 바꿔 저장 → 모든 사람 홈(넓은 화면)에 같은 배치
+   저장: photo_settings 'home_layout' = { v:1, W:편집할 때 폭, b:{ 칸이름:{x,w(60칸 중),y,h(없으면 내용만큼),z(확대),p(스크롤해도 고정)} } }
+   좁은 화면(1100px 이하)·행정실은 예전 배치 그대로
+   =================================================================== */
+const HL_N = 60, HL_GAP = 16, HL_MIN = 11, HL_WIDE = 1100;
+const HL_B = { hello: '👋 인사말·알림', news: '🔔 새 소식', cards: '🗂️ 메뉴 카드', school: '🏫 오늘의 학교', mz: '💬 메신저', wk: '⏰ 한 주 시간표' }, HL_H = ['mz', 'wk', 'school', 'news']; // 높이도 바꿀 수 있는 칸
+let hlDrag = null, hlLate = false, hlRO = null;
+const hlOk = L => L && L.b && Object.keys(HL_B).some(k => L.b[k]) ? L : null;
+const hlEditing = () => !!S.hlEdit && S.user?.role === 'master';
+const hlCur = () => innerWidth <= HL_WIDE || !S.user || S.user.role === 'office' ? null : hlEditing() ? S.hlEdit : hlOk(S.homeLay);
+function hlBtn() { return S.user.role === 'master' && !hlEditing() && innerWidth > HL_WIDE ? '<button type="button" class="btn sm hlopen noprint" data-act="hlEdit">🧩 배치 바꾸기</button>' : ''; }
+function hlHTML(L, P) {
+  const ed = hlEditing();
+  const one = k => { const c = P[k]; if (!c) return ''; const b = L.b[k] || (L.b[k] = { x: 0, w: HL_N, y: 99999 });
+    const chrome = ed ? `<div class="hlcov" data-hl="move" title="끌어서 옮기기"></div><div class="hlbar"><b data-hl="move">✥ ${HL_B[k]}</b><button type="button" data-act="hlZoom" data-k="${k}" data-d="-0.1" aria-label="글자 작게" title="작게">－</button><span>${Math.round((b.z || 1) * 100)}%</span><button type="button" data-act="hlZoom" data-k="${k}" data-d="0.1" aria-label="글자 크게" title="크게">＋</button><button type="button" class="${b.p ? 'on' : ''}" data-act="hlPin" data-k="${k}" aria-pressed="${!!b.p}" title="스크롤해도 제자리에 고정">📌</button></div><i class="hlh l" data-hl="l"></i><i class="hlh r" data-hl="r"></i>${HL_H.includes(k) ? '<i class="hlh b" data-hl="b"></i><i class="hlh lb" data-hl="lb"></i>' : ''}<i class="hlh rb" data-hl="${HL_H.includes(k) ? 'rb' : 'r'}"></i>` : '';
+    return `<div class="hlb" data-b="${k}"><div class="hli"><div class="hlc"${ed ? ' inert' : ''}>${c}</div>${chrome}</div></div>`; };
+  return `<section class="home hlay${ed ? ' hled' : ''}">${ed ? `<div class="hltool noprint"><b>🧩 홈 배치 바꾸기</b><span class="muted">칸을 끌어 옮기고, 가장자리를 끌어 크기를 바꿔요. －＋는 글자 크기, 📌는 스크롤해도 고정(화면보다 길면 화면에 맞게 줄어요).</span><span class="hltb"><button type="button" class="btn sm" data-act="hlReset">처음 배치로</button><button type="button" class="btn sm" data-act="hlCancel">취소</button><button type="button" class="btn sm primary" data-act="hlSave">💾 저장하기</button></span></div>` : ''}<div id="hl">${Object.keys(HL_B).map(one).join('')}</div></section>`;
+}
+const hlHit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w;
+// 위에서부터 차례로, 겹치는 칸 바로 아래에 붙임. I: [{k,x,w,s(차례),h}] → y를 채움
+function hlStack(I) { I.sort((a, b) => a.s - b.s || a.x - b.x); I.forEach((a, i) => { a.y = 0; for (let j = 0; j < i; j++) if (hlHit(a, I[j])) a.y = Math.max(a.y, I[j].y + I[j].h + HL_GAP); }); return I; }
+function hlPlace() {
+  const box = document.getElementById('hl'), L = hlCur(); document.body.classList.toggle('hledb', !!box && hlEditing()); if (!box || !L) return;
+  const ed = hlEditing(), cw = box.clientWidth, col = cw / HL_N, sc = ed ? 1 : Math.min(1, Math.max(.8, cw / (L.W || cw)));
+  const I = [...box.children].map(el => { const k = el.dataset.b, b = L.b[k], i = el.firstElementChild, c = i.firstElementChild, fold = k === 'wk' && !!LS.get('photo-site.wkFold');
+    el.style.left = b.x * col + 'px'; el.style.width = b.w * col - (b.x + b.w < HL_N ? HL_GAP : 0) + 'px'; const z = +((b.z || 1) * sc).toFixed(3); c.style.zoom = z === 1 ? '' : z;
+    const fh = b.h && !fold ? b.h : 0; i.classList.toggle('fix', !!fh); i.style.height = fh ? fh + 'px' : ''; return { k, el, i, x: b.x, w: b.w, s: hlDrag?.k === k ? hlDrag.s : b.y, fh, h: fh || i.offsetHeight, p: !!b.p && !ed }; });
+  hlStack(I);
+  const y0 = box.getBoundingClientRect().top + scrollY, tb = document.querySelector('.topbar')?.offsetHeight || 0, fb = document.getElementById('sfb'), foot = (fb && fb.offsetHeight ? innerHeight - fb.getBoundingClientRect().top : 0) + 12, room = innerHeight - foot - tb - 10;
+  // 고정한 칸: 이어진 것끼리 화면에 들어가게 줄이고, 필요한 만큼만 위로 올려 고정
+  const seen = new Set(), up = new Map(); for (const a of I) { if (!a.p || seen.has(a)) continue; const g = [a]; seen.add(a); for (let n = 0; n < g.length; n++) for (const b of I) if (b.p && !seen.has(b) && hlHit(g[n], b)) { seen.add(b); g.push(b); }
+    const top = Math.min(...g.map(b => b.y)), all = Math.max(...g.map(b => b.y + b.h)) - top, free = g.filter(b => b.fh), fs = free.reduce((s, b) => s + b.h, 0), over = all - Math.max(room, 320);
+    if (over > 0) { if (fs - over >= free.length * 120) for (const b of free) { b.h = Math.floor(b.h * (fs - over) / fs); b.i.style.height = b.h + 'px'; } else { g.forEach(b => { b.p = false; }); continue; } }
+    up.set(g, 0); }
+  hlStack(I);
+  for (const g of up.keys()) { const top = Math.min(...g.map(b => b.y)), bot = Math.max(...g.map(b => b.y + b.h)), d = Math.max(0, Math.min(y0 + bot - (innerHeight - foot), y0 + top - tb - 10)); g.forEach(b => { b.st = y0 + b.y - d; }); }
+  const H = Math.max(0, ...I.map(a => a.y + a.h));
+  for (const a of [...I].sort((p, q) => q.y - p.y)) { a.end = H; if (a.p) for (const b of I) if (b !== a && b.y > a.y && hlHit(a, b)) a.end = Math.min(a.end, b.p ? b.end - b.h - HL_GAP : b.y - HL_GAP);
+    a.el.style.top = a.y + 'px'; a.el.style.height = (a.p ? Math.max(a.h, a.end - a.y) : a.h) + 'px'; a.i.style.position = a.p ? 'sticky' : 'relative'; a.i.style.top = a.p ? a.st + 'px' : ''; }
+  box.style.height = H + 'px'; if (ed) { hlPlace.y = Object.fromEntries(I.map(a => [a.k, a.y])); hlPlace.h = Object.fromEntries(I.map(a => [a.k, a.h])); }
+  document.querySelector('.hltool')?.style.setProperty('--hltb', tb + 6 + 'px');
+  if (window.ResizeObserver) { hlRO ||= new ResizeObserver(() => { cancelAnimationFrame(hlRO.f); hlRO.f = requestAnimationFrame(hlPlace); }); if (hlRO.box !== box) { hlRO.disconnect(); hlRO.box = box; box.querySelectorAll('.hlc').forEach(e => hlRO.observe(e)); } }
+}
+// 지금 보이는 배치를 재서 편집 시작점으로
+function hlMeasure() {
+  const w = document.querySelector('.home').parentElement, cs = getComputedStyle(w), full = Math.min(document.querySelector('.manlay')?.clientWidth || innerWidth, innerWidth) - (document.querySelector('.manside')?.offsetWidth || 0) - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const r0 = w.getBoundingClientRect(), mid = r0.left + r0.width / 2, x0 = mid - full / 2, col = full / HL_N, b = {};
+  const put = (k, q, o = {}) => { const e = document.querySelector(q); if (!e) return; const r = e.getBoundingClientRect(), x = Math.max(0, Math.round((r.left - x0) / col)), x2 = Math.min(HL_N, Math.round((r.right + HL_GAP - x0) / col)); b[k] = { x, w: Math.max(HL_MIN, x2 - x), y: Math.round(r.top + scrollY), ...(o.h ? { h: Math.round(r.height) } : {}), ...(o.p ? { p: 1 } : {}) }; };
+  put('cards', '.homemain>.hgrid'); put('hello', '.home>.hello'); put('news', '.homemain>.news'); put('school', '.homemain>.nz'); put('mz', '.homeside .mzhome', { h: 1, p: 1 }); put('wk', '.homeside .nzside', { h: !LS.get('photo-site.wkFold'), p: 1 });
+  const c = b.cards; if (b.hello && c && b.mz) { b.hello.x = c.x; b.hello.w = b.mz.x + b.mz.w - c.x; } if (!b.news && c) b.news = { x: c.x, w: c.w, y: c.y - 1 }; if (!b.school && c) b.school = { x: c.x, w: c.w, y: c.y + 9000 };
+  if (b.wk && !b.wk.h) b.wk.h = 320; return { v: 1, W: Math.round(full), b };
+}
+Object.assign(ACT, {
+  hlEdit: () => { S.hlEdit = hlOk(S.homeLay) ? structuredClone(S.homeLay) : hlMeasure(); scrollTo(0, 0); render(); },
+  hlCancel: () => { S.hlEdit = null; render(); },
+  hlZoom: el => { const b = S.hlEdit.b[el.dataset.k]; b.z = +Math.min(1.6, Math.max(.7, (b.z || 1) + +el.dataset.d)).toFixed(1); render(); hlKeep(); },
+  hlPin: el => { const b = S.hlEdit.b[el.dataset.k]; b.p = b.p ? 0 : 1; render(); toast(b.p ? '📌 스크롤해도 제자리에 있어요.' : '이제 화면과 함께 움직여요.'); },
+  hlSave: async el => { el.disabled = true; hlKeep(); const L = { ...S.hlEdit, W: document.getElementById('hl').clientWidth }; try { await Store.setSetting('home_layout', L); S.homeLay = L; LS.set('photo-site.homeLay', L); S.hlEdit = null; render(); toast('💾 저장했어요. 모든 사람 홈에 이 배치가 보여요.'); } catch (e) { el.disabled = false; toast('저장하지 못했어요: ' + e.message); } },
+  hlReset: async el => { if (!armed(el, '저장한 배치를 지울까요? 한 번 더')) return; try { await Store.setSetting('home_layout', {}); S.homeLay = null; LS.set('photo-site.homeLay', null); S.hlEdit = null; render(); toast('처음 배치로 돌렸어요.'); } catch (e) { toast('돌리지 못했어요: ' + e.message); } },
+});
+function hlKeep() { for (const k in hlPlace.y || {}) if (S.hlEdit?.b[k]) S.hlEdit.b[k].y = hlPlace.y[k]; }
+document.addEventListener('pointerdown', e => {
+  const h = e.target.closest?.('[data-hl]'); if (!h || !hlEditing() || e.button) return; const el = h.closest('.hlb'), k = el.dataset.b; e.preventDefault(); hlPlace(); hlKeep();
+  hlDrag = { k, el, m: h.dataset.hl, px: e.clientX, py: e.clientY + scrollY, cx: e.clientX, cy: e.clientY, o: structuredClone(S.hlEdit.b), h0: hlPlace.h[k], hs: { ...hlPlace.h }, s: S.hlEdit.b[k].y }; el.classList.add('drag'); document.body.classList.add('hlmoving');
+});
+function hlMove() {
+  const D = hlDrag; if (!D) return; const box = document.getElementById('hl'), col = box.clientWidth / HL_N, dx = Math.round((D.cx - D.px) / col), dy = D.cy + scrollY - D.py, B = S.hlEdit.b, o = D.o[D.k], b = B[D.k];
+  for (const k in B) Object.assign(B[k], D.o[k]);
+  if (D.m === 'move') { b.x = Math.min(HL_N - o.w, Math.max(0, o.x + dx)); const up = dy <= 0; D.s = o.y + dy;
+    // 옆 칸보다 위로 갈지 아래로 갈지: 내려갈 때는 아래쪽 끝, 올라갈 때는 위쪽 끝이 상대 칸을 조금 넘으면 바뀜
+    const others = Object.keys(B).filter(k => k !== D.k && D.hs[k] !== undefined).sort((p, q) => D.o[p].y - D.o[q].y), edge = up || !hlHit(b, o) ? o.y + dy : o.y + dy + D.hs[D.k]; let s = -1;
+    for (const k of others) if (hlHit(b, B[k]) && edge > D.o[k].y + Math.min(D.hs[k] / 2, 60)) s = Math.max(s, D.o[k].y + .5); D.s = s;
+  } else {
+    if (D.m.includes('l')) { const x = Math.min(o.x + o.w - HL_MIN, Math.max(0, o.x + dx)); b.x = x; b.w = o.x + o.w - x; }
+    if (D.m.includes('r')) b.w = Math.min(HL_N - o.x, Math.max(HL_MIN, o.w + dx));
+    if (D.m.includes('b')) b.h = Math.max(D.k === 'mz' ? 300 : 120, Math.round(D.h0 + dy));
+    // 나란한 옆 칸은 밀어내지 않고 폭을 줄임
+    for (const k in B) { const q = D.o[k]; if (k === D.k || D.hs[k] === undefined || q.y >= o.y + D.h0 || o.y >= q.y + D.hs[k]) continue;
+      if (q.x + q.w <= o.x && b.x < q.x + q.w && b.x - q.x >= HL_MIN) B[k].w = b.x - q.x;
+      if (q.x >= o.x + o.w && b.x + b.w > q.x && q.x + q.w - b.x - b.w >= HL_MIN) { B[k].x = b.x + b.w; B[k].w = q.x + q.w - b.x - b.w; } }
+  }
+  hlPlace(); D.el.firstElementChild.style.transform = D.m === 'move' ? `translate(${Math.round(D.cx - D.px - (b.x - o.x) * col)}px,${Math.round(o.y + dy - hlPlace.y[D.k])}px)` : '';
+}
+document.addEventListener('pointermove', e => { if (!hlDrag) return; hlDrag.cx = e.clientX; hlDrag.cy = e.clientY; const v = e.clientY < 110 ? -14 : e.clientY > innerHeight - 60 ? 14 : 0; hlDrag.v = v; if (v && !hlDrag.t) hlDrag.t = setInterval(() => { if (hlDrag?.v) { scrollBy(0, hlDrag.v); hlMove(); } }, 16); hlMove(); });
+function hlDrop(cancel) { const D = hlDrag; if (!D) return; clearInterval(D.t); D.el.classList.remove('drag'); D.el.firstElementChild.style.transform = ''; document.body.classList.remove('hlmoving'); if (cancel) { S.hlEdit.b = D.o; hlDrag = null; } else { hlPlace(); hlKeep(); hlDrag = null; } hlPlace(); if (hlLate) { hlLate = false; render(); } }
+document.addEventListener('pointerup', () => hlDrop()); document.addEventListener('pointercancel', () => hlDrop(true)); addEventListener('keydown', e => { if (e.key === 'Escape') hlDrop(true); });
+{ const _r = render; render = function (...a) { if (hlDrag) { hlLate = true; return; } const t = document.querySelector('#hl .nzside')?.scrollTop, r = _r.apply(this, a); hlPlace(); const e = t && document.querySelector('#hl .nzside'); if (e) e.scrollTop = t; return r; }; }
+{ const _l = reload; let at = 0; reload = async function (...a) { S.homeLay ??= hlOk(LS.get('photo-site.homeLay')); const r = await _l.apply(this, a); if (S.user && !MZ_POP && Date.now() - at > 30e3) { at = Date.now(); Store.getSetting('home_layout').then(v => { v = hlOk(v); if (JSON.stringify(v) !== JSON.stringify(S.homeLay || null)) { S.homeLay = v; LS.set('photo-site.homeLay', v); if (S.tab === 'home' && !hlEditing()) render(); } }).catch(() => { at = 0; }); } return r; }; }
+{ let wide = innerWidth > HL_WIDE; addEventListener('resize', () => { const n = innerWidth > HL_WIDE; if (n !== wide) { wide = n; if (S.user && S.tab === 'home') return render(); } hlPlace(); }); }
+document.head.insertAdjacentHTML('beforeend', `<style>
+.home .hello{position:relative}.hlopen{position:absolute;right:0;bottom:2px}.wrap:has(>.hlay),.hlwide{max-width:none}.hlay{max-width:none}
+#hl{position:relative}.hlb{position:absolute;pointer-events:none}.hli{pointer-events:auto}.hlc>*{margin:0!important}.hlc>.notes{margin-top:10px!important}
+.hli.fix>.hlc{height:100%}.hli.fix>.hlc>.card{height:100%;max-height:none;min-height:0;overflow:auto;box-sizing:border-box}.hlc>.mzhome{min-height:0;padding:10px 12px;gap:7px}.hli.fix>.hlc>.mzhome{overflow:hidden}.hlc .mzhint{display:none}.hlc .mzlist{overscroll-behavior:contain;scrollbar-width:thin}.hlc>.nzside{position:static;padding:10px 14px;gap:6px}.hlc .nztt td{height:24px;padding:2px}
+#hl .hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px 12px}#hl .hcard{flex-direction:row;flex-wrap:nowrap;align-items:center;text-align:left;min-height:84px;padding:12px 14px;gap:12px;border-radius:18px}#hl .hicon{width:50px;height:50px;font-size:27px;border-radius:14px}#hl .hcard b{font-size:16.5px}#hl .htxt{flex:1 1 auto}#hl .htxt .muted{font-size:12.5px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#hl .hsep{margin:6px}
+.hltool{position:sticky;top:var(--hltb,84px);z-index:30;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#FFFBE8;border:2px solid #F0D36B;border-radius:16px;padding:10px 14px}.hltool .muted{flex:1 1 320px;font-size:13px}.hltb{display:flex;gap:6px}
+.hled .hlb{transition:top .15s,left .15s}.hled .hli{outline:2px dashed #9CC2F5;outline-offset:3px;border-radius:16px;min-height:44px}.hlcov{position:absolute;inset:0;z-index:2;cursor:move;touch-action:none}.hlbar{position:absolute;z-index:4;left:50%;top:-14px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;background:#2466C2;color:#fff;border-radius:999px;padding:3px 6px 3px 12px;font-size:12.5px;white-space:nowrap;box-shadow:0 3px 10px rgba(20,40,80,.25)}.hlbar b{cursor:move;touch-action:none;margin-right:4px}.hlbar button{border:0;background:rgba(255,255,255,.2);color:#fff;width:24px;height:24px;border-radius:50%;cursor:pointer;font-size:13px;line-height:1;padding:0}.hlbar button.on{background:#FFD75E}
+.hlh{position:absolute;z-index:3;touch-action:none}.hlh.l,.hlh.r{top:0;bottom:0;width:14px;cursor:ew-resize}.hlh.l{left:-8px}.hlh.r{right:-8px}.hlh.b{left:0;right:0;bottom:-8px;height:14px;cursor:ns-resize}.hlh.rb,.hlh.lb{bottom:-9px;width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid #2466C2}.hlh.rb{right:-9px;cursor:nwse-resize}.hlh.lb{left:-9px;cursor:nesw-resize}.hlh.l::after,.hlh.r::after{content:"";position:absolute;top:calc(50% - 18px);left:4px;width:6px;height:36px;border-radius:4px;background:#2466C2}
+.hlb.drag{z-index:20;transition:none!important}.hlb.drag .hli{opacity:.88;box-shadow:0 14px 40px rgba(20,40,80,.3)}.hlmoving{user-select:none}.hledb #sfb{display:none!important}
 </style>`);
 
 (async function start() {

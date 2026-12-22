@@ -6715,7 +6715,11 @@ function biListHTML() {
   const b = biState(), u = S.user, st = u.role === 'student', q = b.q.trim().toLowerCase(), items = sbItems(u.school), inG = x => !x.g || !u.grade || x.g.includes(+u.grade);
   let L = items; if (st && !b.all && !q) { L = items.filter(inG); if (!L.length) L = items; }
   L = L.filter(x => !q || x.n.toLowerCase().includes(q));
-  return L.map(x => { const on = b.sel.includes(x.n); return `<button type="button" class="pill${on ? ' on' : ''}" data-act="biTog" data-v="${esc(x.n)}" aria-pressed="${on}">${on ? '✓ ' : ''}${esc(x.n)}${x.g && (!st || b.all || q) ? ` <small>${x.g.join('·')}학년</small>` : ''}</button>`; }).join('') || '<span class="muted">찾는 과목이 없어요.</span>';
+  // 학년마다 제목을 달고 줄로 나눔. 여러 학년 과목은 그 학년마다 나오고 함께 켜짐
+  const pill = x => { const on = b.sel.includes(x.n); return `<button type="button" class="pill${on ? ' on' : ''}" data-act="biTog" data-v="${esc(x.n)}" aria-pressed="${on}">${on ? '✓ ' : ''}${esc(x.n)}</button>`; };
+  const any = x => !x.g?.length, own = st && !b.all && !q && L.some(x => !any(x) && inG(x)), gs = own ? [+u.grade] : [...new Set(L.flatMap(x => x.g || []).map(Number))].sort((a, c) => a - c);
+  return [['모든 학년', L.filter(any)], ...gs.map(g => [g + '학년', L.filter(x => !any(x) && x.g.some(y => +y === g))])].filter(([, l]) => l.length)
+    .map(([t, l]) => `<section class="bigrp" aria-label="${t} 과목"><h3>${t} <small>${l.length}개</small></h3><div class="pills">${l.map(pill).join('')}</div></section>`).join('') || '<span class="muted">찾는 과목이 없어요.</span>';
 }
 const biPickHTML = () => { const b = biState(); return b.sel.length ? b.sel.map(x => `<span class="bichip">${esc(x)}<button type="button" class="linkbtn" data-act="biTog" data-v="${esc(x)}" aria-label="${esc(x)} 빼기">✕</button></span>`).join('') : '<span class="muted">아직 고른 과목이 없어요.</span>'; };
 function biView() {
@@ -6726,7 +6730,7 @@ function biView() {
    ${gone.length ? `<div class="muted" style="font-size:13px">지난번에 고른 과목: ${gone.map(esc).join(', ')}</div>` : ''}
    <div class="field"><span>고른 과목 <span id="biN">${b.sel.length}개</span></span><div class="bipick" id="biPick">${biPickHTML()}</div></div>
    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="biQ" value="${esc(b.q)}" placeholder="🔍 과목 이름 찾기" aria-label="과목 이름 찾기" autocomplete="off">${st && u.grade ? `<button type="button" class="btn sm" data-act="biAll">${b.all ? `${esc(u.grade)}학년 과목만 보기` : '다른 학년 과목도 보기'}</button>` : ''}</div>
-   <div class="pills bilist" id="biList">${biListHTML()}</div>
+   <div class="bilist" id="biList">${biListHTML()}</div>
    <div class="actions"><button type="button" class="btn primary big" data-act="biSave" id="biGo"${b.sel.length ? '' : ' disabled'}>✅ 저장하고 시작하기</button>${!st && can('admin') ? '<button type="button" class="btn" data-act="biNone">맡은 과목이 없어요</button>' : ''}</div>
    <p class="muted" style="margin:0;font-size:13px">${st ? '고른 과목이 자료실, 사진 올리기, 내 파일, 활동 보드, 할 일에 나와요. 나중에 <b>⚙️ 설정</b>에서 바꿀 수 있어요.' : '고른 과목이 자료실, 활동 보드, 활동 내기, 세특 등에 나와요. 저장한 뒤에는 학교 관리자가 <b>⚙️ 학교 설정</b>에서 바꿔 줄 수 있어요.'} 매년 3월 1일이 지나면 다시 물어봐요.</p></section>`;
 }
@@ -6768,7 +6772,7 @@ MANUAL.push({ k: 'basicinfo', icon: '📝', t: '기초정보 입력', s: [
   { r: 'all', d: '처음 로그인할 때와 매년 3월 1일이 지나 처음 로그인할 때 나오는 화면이에요.', h: '이렇게 써요', l: ['학생은 **듣는 과목**, 선생님은 **가르치는 과목**을 눌러 고르고 **저장하고 시작하기**를 눌러요.', '고른 과목이 자료실, 사진 올리기, 활동 보드, 할 일에 나와요.', '학생은 **⚙️ 설정**에서 언제든 바꿔요. 선생님은 학교 관리자가 **⚙️ 학교 설정**에서 바꿔 줘요.'], ex: { t: '이렇게 골라요', h: ['누구', '고르는 과목'], r: [['수학을 가르치는 선생님', '✓ 수학 ✓ 미적분'], ['2학년 학생', '✓ 국어 ✓ 수학 ✓ 영어 …']] } } ] });
 document.head.insertAdjacentHTML('beforeend', `<style>
 .bicard{max-width:860px;margin:10px auto;display:flex;flex-direction:column;gap:14px}.biwho{background:#F6F9FD;border-radius:12px;padding:10px 14px;line-height:1.7}.bipick{display:flex;flex-wrap:wrap;gap:6px;border:1px solid var(--line2);border-radius:14px;padding:8px 10px;min-height:46px;align-items:center;font-weight:400;max-height:150px;overflow:auto}
-.bichip{background:var(--blue-bg);color:var(--blue);border-radius:99px;padding:4px 8px 4px 13px;font-size:14px;font-weight:700}.bichip .linkbtn{color:inherit;font-size:13px;padding:0 4px}.bilist{max-height:46vh;overflow:auto;padding:4px 2px}.bilist .pill{min-height:40px;padding:0 15px;font-size:15px}.bilist .pill small{font-weight:500;opacity:.7}#biQ{height:40px;border:1px solid var(--line2);border-radius:12px;padding:0 14px;font:inherit;font-size:15px;flex:1 1 220px;max-width:340px}
+.bichip{background:var(--blue-bg);color:var(--blue);border-radius:99px;padding:4px 8px 4px 13px;font-size:14px;font-weight:700}.bichip .linkbtn{color:inherit;font-size:13px;padding:0 4px}.bilist{max-height:46vh;overflow:auto;padding:0 2px 4px}.bigrp{padding-bottom:16px}.bigrp+.bigrp{border-top:2px solid var(--line2)}.bigrp h3{position:sticky;top:0;z-index:1;margin:0;padding:12px 2px 8px;background:#fff;font-size:18px;color:var(--blue)}.bigrp h3 small{font-size:13px;font-weight:500;color:#5B6472}.bilist .pill{min-height:40px;padding:0 15px;font-size:15px}.bilist .pill small{font-weight:500;opacity:.7}#biQ{height:40px;border:1px solid var(--line2);border-radius:12px;padding:0 14px;font:inherit;font-size:15px;flex:1 1 220px;max-width:340px}
 </style>`);
 
 /* ===================================================================

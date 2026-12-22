@@ -614,7 +614,7 @@ const DOC_TYPES = {
 };
 const DOC_EXTS = Object.values(DOC_TYPES).flatMap(t => t.ext);
 const FILE_ACCEPT = 'image/*,' + DOC_EXTS.map(e => '.' + e).join(',');
-const FILE_COLS = 'id,owner,owner_username,owner_name,subject,type,lesson_id,name,sort_order,storage_path,status,regions,student_edit,created_at,bundle_id,reflection,starred,shared,task_id,prev_id,version,superseded,self_check,q_fixed,group_id,archived_at'; // 학생도 읽을 수 있는 칸
+const FILE_COLS = 'id,owner,owner_username,owner_name,subject,type,lesson_id,name,sort_order,storage_path,status,regions,student_edit,created_at,bundle_id,reflection,starred,shared,task_id,prev_id,version,superseded,self_check,q_fixed,group_id,archived_at,first_at,replaced_at'; // 학생도 읽을 수 있는 칸
 const MAX_UPLOAD = 50 * 1024 * 1024; // Supabase 무료 요금제 한 파일 최대 50MB
 const extOfName = n => ((/\.([a-z0-9]{1,5})$/i.exec(n || '') || [])[1] || '').toLowerCase();
 // 사진이면 '' , 문서면 확장자
@@ -904,7 +904,7 @@ const SupaStore = {
     const { data, error } = await this.client().from('photo_members').select('*').eq('user_id', userId).single();
     if (error || !data) throw new Error('이 사이트를 쓸 권한이 아직 없어요. 선생님께 등록을 요청하세요.');
     if (data.status && data.status !== 'active') { await this.client().auth.signOut(); throw new Error('가입 승인을 기다리고 있어요. 담당 선생님이 승인하면 들어올 수 있어요.'); }
-    return { id: data.username, uid: userId, role: data.role, name: data.name, grade: data.grade, cls: data.class_no, num: data.number, subject: data.subject, school: data.school_code, schoolName: data.school_name, perms: data.perms || null, scope: data.scope || null, mySubjects: data.my_subjects || null, infoYear: data.info_year, infoSchool: data.info_school };
+    return { id: data.username, uid: userId, role: data.role, name: data.name, grade: data.grade, cls: data.class_no, num: data.number, subject: data.subject, school: data.school_code, schoolName: data.school_name, perms: data.perms || null, scope: data.scope || null, mySubjects: data.my_subjects || null, want: data.info_want || null, infoYear: data.info_year, infoSchool: data.info_school };
   },
   async login(id, pw) {
     const { data, error } = await this.client().auth.signInWithPassword({ email: id.trim() + '@' + CONFIG.ID_DOMAIN, password: pw });
@@ -933,9 +933,9 @@ const SupaStore = {
   async users() {
     const [{ data }, { data: cs }] = await Promise.all(['photo_members', 'photo_contacts'].map(t => sbAll((a, b) => this.client().from(t).select('*').order('user_id').range(a, b)))); // 본인과 마스터만 읽힘
     const c = Object.fromEntries((cs || []).map(x => [x.user_id, x]));
-    return (data || []).map(m => ({ id: m.username, uid: m.user_id, role: m.role, name: m.name, grade: m.grade, cls: m.class_no, num: m.number, subject: m.subject, school: m.school_code, schoolName: m.school_name, perms: m.perms || null, scope: m.scope || null, mySubjects: m.my_subjects || null, verify: m.verify_method || '', status: m.status || 'active', email: c[m.user_id]?.email || '', consentAt: c[m.user_id]?.consent_at || null, createdAt: m.created_at }));
+    return (data || []).map(m => ({ id: m.username, uid: m.user_id, role: m.role, name: m.name, grade: m.grade, cls: m.class_no, num: m.number, subject: m.subject, school: m.school_code, schoolName: m.school_name, perms: m.perms || null, scope: m.scope || null, want: m.info_want || null, mySubjects: m.my_subjects || null, verify: m.verify_method || '', status: m.status || 'active', email: c[m.user_id]?.email || '', consentAt: c[m.user_id]?.consent_at || null, createdAt: m.created_at }));
   },
-  row(r) { return { archived: !!r.archived_at, id: r.id, owner: r.owner_username, ownerUid: r.owner, ownerName: r.owner_name, subject: r.subject, type: r.type, lessonId: r.lesson_id, name: r.name, order: r.sort_order, createdAt: Date.parse(r.created_at), path: r.storage_path, status: r.status, report: r.report, feedback: r.feedback, regions: r.regions, studentEdit: r.student_edit, bundle: r.bundle_id || null, score: r.score ?? null, scoredAt: r.scored_at ? Date.parse(r.scored_at) : null, scoredBy: r.scored_by || null, reflection: r.reflection || '', starred: !!r.starred, shared: !!r.shared, note: r.t_note || '', noteBy: r.t_note_by || null, noteAt: r.t_note_at ? Date.parse(r.t_note_at) : null, qMarks: r.q_marks || {}, hasVoice: !!r.has_voice, taskId: r.task_id || null, prevId: r.prev_id || null, version: r.version || 1, superseded: !!r.superseded, selfCheck: r.self_check || null, rubric: r.rubric || null, qFixed: r.q_fixed || {}, groupId: r.group_id || null }; },
+  row(r) { return { archived: !!r.archived_at, id: r.id, owner: r.owner_username, ownerUid: r.owner, ownerName: r.owner_name, subject: r.subject, type: r.type, lessonId: r.lesson_id, name: r.name, order: r.sort_order, createdAt: Date.parse(r.created_at), path: r.storage_path, status: r.status, report: r.report, feedback: r.feedback, regions: r.regions, studentEdit: r.student_edit, bundle: r.bundle_id || null, score: r.score ?? null, scoredAt: r.scored_at ? Date.parse(r.scored_at) : null, scoredBy: r.scored_by || null, reflection: r.reflection || '', starred: !!r.starred, shared: !!r.shared, note: r.t_note || '', noteBy: r.t_note_by || null, noteAt: r.t_note_at ? Date.parse(r.t_note_at) : null, qMarks: r.q_marks || {}, hasVoice: !!r.has_voice, taskId: r.task_id || null, prevId: r.prev_id || null, version: r.version || 1, superseded: !!r.superseded, selfCheck: r.self_check || null, rubric: r.rubric || null, qFixed: r.q_fixed || {}, groupId: r.group_id || null, locked: r.locked ?? (r.status !== 'none'), firstAt: r.first_at ? Date.parse(r.first_at) : null, replacedAt: r.replaced_at ? Date.parse(r.replaced_at) : null }; },
   // 방과후 (supabase/migration_afterschool.sql). 볼 수 있는 범위는 RLS가 정함
   abErr(e) { const m = e?.message || String(e); if (/ab_|relation|function/i.test(m) && /does not exist|find|schema cache/i.test(m)) return new Error('방과후 표가 아직 없어요. 관리자가 Supabase에서 migration_afterschool.sql을 실행해야 해요.'); return new Error(m); },
   abCourseRow(r) { return { id: r.id, school: r.school_code, schoolName: r.school_name, term: r.term, title: r.title, teacherUid: r.teacher_uid, teacherName: r.teacher_name, room: r.room, capacity: r.capacity, waitlist: !!r.waitlist, planHours: r.plan_hours, applyFrom: r.apply_from, applyTo: r.apply_to, startDate: r.start_date, endDate: r.end_date, grades: r.grades || [], desc: r.descr, status: r.status, createdAt: Date.parse(r.created_at) }; },
@@ -1002,10 +1002,10 @@ const SupaStore = {
     const row = {}; for (const k in p) if (m[k]) row[m[k]] = p[k];
     const { error } = await this.client().from('photo_files').update(row).eq('id', id); if (error) throw error;
   },
-  async replaceBlob(id, blob, ext = '') { // 사진↔문서처럼 종류가 바뀌면 새 경로에 올리고 옛 파일은 지움
-    const { data } = await this.client().from('photo_files').select('storage_path').eq('id', id).single(); const old = data.storage_path, path = old.replace(/\.[a-z0-9]+$/i, '') + (ext ? '.' + ext : ''), ct = ext ? docMime(ext, blob) : blob.type;
-    if (path === old) { const r = await this.client().storage.from(CONFIG.BUCKET).update(old, blob, { contentType: ct }); if (r.error) throw r.error; }
-    else { const up = await this.client().storage.from(CONFIG.BUCKET).upload(path, blob, { contentType: ct, upsert: true }); if (up.error) throw up.error; const { error } = await this.client().from('photo_files').update({ storage_path: path }).eq('id', id); if (error) { await this.client().storage.from(CONFIG.BUCKET).remove([path]); throw error; } await this.client().storage.from(CONFIG.BUCKET).remove([old]); }
+  async replaceBlob(id, blob, ext = '') { // 늘 새 경로에 올리고 옛 파일은 지움(채점한 파일은 DB가 막음)
+    const st = this.client().storage.from(CONFIG.BUCKET), { data } = await this.client().from('photo_files').select('storage_path').eq('id', id).single(); const old = data.storage_path, e = ext || (isDocFile({ path: old }) ? '' : extOfName(old)), path = `${old.split('/')[0]}/${id}-${Date.now().toString(36)}${e ? '.' + e : ''}`;
+    const up = await st.upload(path, blob, { contentType: ext ? docMime(ext, blob) : blob.type }); if (up.error) throw up.error;
+    const { error } = await this.client().from('photo_files').update({ storage_path: path }).eq('id', id); if (error) { await st.remove([path]); throw new Error(error.message); } await st.remove([old]);
     delete this.urls[id]; },
   async dlUrl(f) { const n = isDocFile(f) && !extOfName(f.name) ? f.name + '.' + fileExt(f) : f.name; const { data } = await this.client().storage.from(CONFIG.BUCKET).createSignedUrl(f.path, 600, { download: n }); return data?.signedUrl || ''; },
   async deleteFile(id) { const { data } = await this.client().from('photo_files').select('storage_path').eq('id', id).single(); await this.client().storage.from(CONFIG.BUCKET).remove([data.storage_path]); const { error } = await this.client().from('photo_files').delete().eq('id', id); if (error) throw error; delete this.urls[id]; },
@@ -1555,7 +1555,7 @@ function studentFiles() {
     left = `<div class="card"><div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center"><div><b style="font-size:17px;word-break:break-all">🖼️ 사진 ${bun.length}장 묶음</b><div class="muted">${esc(f.subject)} · ${esc(typeLabel(f))} · ${fmtDate(bun[0].createdAt)} · 한 번에 올린 사진</div></div>
     <div class="actions"><button class="btn primary" data-act="bunDownload" data-id="${f.id}">${bun.length}장 모두 다운로드</button></div></div>
     <div class="tabs" role="tablist"><button class="tab${S.sub === 'photo' ? ' on' : ''}" data-act="sub" data-v="photo">사진 ${bun.length}장</button><button class="tab${S.sub === 'result' ? ' on' : ''}" data-act="sub" data-v="result">결과물</button></div>
-    ${S.sub === 'photo' ? `<div class="bunview">${bun.map((x, i) => `<figure class="bunitem"><div class="bunhead"><span style="word-break:break-all"><span class="bunno">${i + 1}</span><b>${esc(x.name)}</b></span><span class="actions"><button class="btn sm" data-act="draw" data-id="${x.id}" title="사진 위에 펜으로 쓰거나 그려요">✏️ 그리기</button><button class="btn sm" data-act="print" data-id="${x.id}">인쇄</button><button class="btn sm" data-act="download" data-id="${x.id}">다운로드</button><button class="btn sm danger" data-act="delOne" data-id="${x.id}" title="이 사진만 묶음에서 지워요">이 사진 삭제</button></span></div><div class="viewer"><img data-file="${x.id}" alt="${esc(x.name)}" loading="lazy"></div></figure>`).join('')}</div>`
+    ${S.sub === 'photo' ? `<div class="bunview">${bun.map((x, i) => `<figure class="bunitem"><div class="bunhead"><span style="word-break:break-all"><span class="bunno">${i + 1}</span><b>${esc(x.name)}</b></span><span class="actions"><button class="btn sm" data-act="draw" data-id="${x.id}" title="사진 위에 펜으로 쓰거나 그려요">✏️ 그리기</button><button class="btn sm" data-act="print" data-id="${x.id}">인쇄</button><button class="btn sm" data-act="download" data-id="${x.id}">다운로드</button>${lockedForMe(x) ? reBtn(x) : `<button class="btn sm danger" data-act="delOne" data-id="${x.id}" title="이 사진만 묶음에서 지워요">이 사진 삭제</button>`}</span></div><div class="viewer"><img data-file="${x.id}" alt="${esc(x.name)}" loading="lazy"></div></figure>`).join('')}</div>`
       : `<div class="bunview">${bun.map((x, i) => `<div><div class="bunhead"><span><span class="bunno">${i + 1}</span><b>${esc(x.name)}</b></span></div>${resOne(x)}</div>`).join('')}</div>`}</div>${stuExtras(f, bun)}${moreStu(f, bun)}`;
   } else if (f) {
     const result = f.status === 'published'
@@ -1567,11 +1567,11 @@ function studentFiles() {
     ${S.sub === 'photo' ? `<div class="viewer"><img data-file="${f.id}" alt="${esc(f.name)}"></div>` : result}</div>${stuExtras(f)}${moreStu(f)}`;
   }
   const fileRow = (x, i, arr) => `<div><button class="item${x.id === S.sel ? ' on' : ''}" data-act="pick" data-id="${x.id}"><b>${esc(x.name)}${verChip(x)}</b><span class="muted">${x.type === 'worksheet' && lessonOf(x) ? esc(lessonOf(x).no + '차시') + ' · ' : ''}${esc(x.subject)} · ${fmtDate(x.createdAt)} · ${x.status === 'published' ? '결과물 공개됨' : '확인 중'}</span></button>
-    ${x.id === S.sel ? (S.editing === x.id ? editForm(x) : `<div class="actions" style="margin-top:6px">${byName ? '' : `<button class="btn sm" data-act="move" data-d="-1" ${i === 0 ? 'disabled' : ''}>위로</button><button class="btn sm" data-act="move" data-d="1" ${i === arr.length - 1 ? 'disabled' : ''}>아래로</button>`}<label class="btn sm" style="display:inline-flex;align-items:center">다시 올리기<input type="file" accept="${FILE_ACCEPT}" class="hidden" data-change="replace" data-id="${x.id}"></label><button class="btn sm" data-act="edit">수정</button><button class="btn sm" data-act="sbMoveOpen">📚 교과 옮기기</button><button class="btn sm danger" data-act="del">삭제</button></div>`) : ''}</div>`;
+    ${x.id === S.sel ? (S.editing === x.id ? editForm(x) : `<div class="actions" style="margin-top:6px">${byName ? '' : `<button class="btn sm" data-act="move" data-d="-1" ${i === 0 ? 'disabled' : ''}>위로</button><button class="btn sm" data-act="move" data-d="1" ${i === arr.length - 1 ? 'disabled' : ''}>아래로</button>`}${lockedForMe(x) ? `${reBtn(x)}<button class="btn sm" data-act="edit">이름 바꾸기</button></div><div class="muted" style="font-size:13px">🔒 선생님이 채점하거나 피드백을 준 파일이라 바꾸거나 지울 수 없어요.</div>` : `<label class="btn sm" style="display:inline-flex;align-items:center">다시 올리기<input type="file" accept="${FILE_ACCEPT}" class="hidden" data-change="replace" data-id="${x.id}"></label><button class="btn sm" data-act="edit">수정</button>${x.taskId ? '' : '<button class="btn sm" data-act="sbMoveOpen">📚 교과 옮기기</button>'}<button class="btn sm danger" data-act="del">삭제</button></div>`}`) : ''}</div>`;
   // 한 번에 올린 사진 묶음은 한 줄로 간단히 (고르면 왼쪽에 모든 사진이 나열됨)
   const bunRow = (g, i, arr) => { const x = g[0], on = g.some(y => y.id === S.sel), np = g.filter(y => y.status === 'published').length;
     return `<div><button class="item${on ? ' on' : ''}" data-act="pick" data-id="${on ? S.sel : x.id}"><b>🖼️ ${esc(x.name)} <span class="muted" style="font-weight:600">외 ${g.length - 1}장</span></b><span class="muted">사진 ${g.length}장 묶음 · ${x.type === 'worksheet' && lessonOf(x) ? esc(lessonOf(x).no + '차시') + ' · ' : ''}${esc(x.subject)} · ${fmtDate(x.createdAt)} · ${np === g.length ? '결과물 공개됨' : np ? `${np}장 공개됨` : '확인 중'}</span></button>
-    ${on ? (g.some(y => y.id === S.editing) ? editForm(x, g.length) : `<div class="actions" style="margin-top:6px">${byName ? '' : `<button class="btn sm" data-act="move" data-d="-1" ${i === 0 ? 'disabled' : ''}>위로</button><button class="btn sm" data-act="move" data-d="1" ${i === arr.length - 1 ? 'disabled' : ''}>아래로</button>`}<button class="btn sm" data-act="edit">수정</button><button class="btn sm" data-act="sbMoveOpen">📚 교과 옮기기</button><button class="btn sm danger" data-act="del">묶음 삭제</button></div>`) : ''}</div>`; };
+    ${on ? (g.some(y => y.id === S.editing) ? editForm(x, g.length) : `<div class="actions" style="margin-top:6px">${byName ? '' : `<button class="btn sm" data-act="move" data-d="-1" ${i === 0 ? 'disabled' : ''}>위로</button><button class="btn sm" data-act="move" data-d="1" ${i === arr.length - 1 ? 'disabled' : ''}>아래로</button>`}${g.some(lockedForMe) ? '</div><div class="muted" style="font-size:13px">🔒 채점한 사진이 들어 있어서 묶음을 바꾸거나 지울 수 없어요.</div>' : `${g.some(y => y.taskId) ? '' : '<button class="btn sm" data-act="edit">수정</button><button class="btn sm" data-act="sbMoveOpen">📚 교과 옮기기</button>'}<button class="btn sm danger" data-act="del">묶음 삭제</button></div>`}`) : ''}</div>`; };
   const entRow = (g, i, arr) => g.length > 1 ? bunRow(g, i, arr) : fileRow(g[0], i, arr);
   // 활동 종류별로 묶고, 화살표를 누르면 그 종류에 올린 파일이 올린 순서대로 펼쳐짐 (5개 정도 보이고 나머지는 스크롤)
   const list = Object.entries(TYPES).map(([k, label]) => {
@@ -2048,6 +2048,7 @@ const PE = {
     else if (a === 'save') {
       if (!this.drawn()) return toast('아직 그린 것이 없어요.');
       if (this.doc) { const n = this.pages.length; return this.ask('새 그림 파일로 저장해요', `${n > 1 ? `모든 쪽(${n}쪽)이 그린 내용과 함께 새 그림 파일(PNG) ${n}개로` : '새 그림 파일(PNG)로'} 저장돼요. 원래 문서 파일은 그대로 남아요.`, [['저장', 'primary', () => this.save(true)], ['취소', '', null]]); }
+      if (lockedForMe(this.f)) return this.ask('새 파일로 저장해요', '선생님이 채점하거나 피드백을 준 사진이라 원래 사진은 그대로 두고 새 파일로 저장돼요.', [['새 파일로 저장', 'primary', () => this.save(true)], ['취소', '', null]]);
       this.ask('⚠️ 원본 파일이 변경됩니다', '지금 그린 내용이 원래 사진에 합쳐져서 저장돼요. 저장한 뒤에는 원래 사진으로 되돌릴 수 없어요. 원래 사진을 남기고 싶으면 "새 파일로 저장"을 고르세요.',
         [['원본에 덮어쓰기', 'primary', () => this.save(false)], ['새 파일로 저장', '', () => this.save(true)], ['취소', '', null]]);
     }
@@ -2345,7 +2346,7 @@ const CHANGE = {
   pickSel: el => { S.sel = el.value; S.q = 0; render(); },
   upload: el => { doUpload(el.files); el.value = ''; },
   boardUpload: el => { const ty = S.filt.bType || 'inquiry'; doUpload(el.files, { subject: boardSubject(), type: ty, board: true }); el.value = ''; },
-  replace: async el => { const file = el.files[0]; if (!file) return; el.value = ''; const ext = uploadExt(file); if (ext === null) return toast('사진, 한글, PDF, 워드, 엑셀, 파워포인트, 메모 파일만 올릴 수 있어요.'); if (file.size > MAX_UPLOAD) return toast('50MB가 넘는 파일은 올릴 수 없어요.'); if (!file.size) return toast('빈 파일(0바이트)은 올릴 수 없어요.'); toast('새 파일로 바꾸는 중…'); let small; try { small = ext ? file : await shrinkImage(file); } catch (e) { return toast(e.message); } await Store.replaceBlob(el.dataset.id, small, ext); await Store.updateFile(el.dataset.id, { name: file.name, status: 'none', report: null, feedback: null, regions: null, studentEdit: null }); await reload(); toast('새 파일로 바꿨어요. 결과물은 다시 만들어집니다.'); },
+  replace: async el => { const file = el.files[0]; if (!file) return; el.value = ''; const ext = uploadExt(file); if (ext === null) return toast('사진, 한글, PDF, 워드, 엑셀, 파워포인트, 메모 파일만 올릴 수 있어요.'); if (file.size > MAX_UPLOAD) return toast('50MB가 넘는 파일은 올릴 수 없어요.'); if (!file.size) return toast('빈 파일(0바이트)은 올릴 수 없어요.'); toast('새 파일로 바꾸는 중…'); let small; try { small = ext ? file : await shrinkImage(file); } catch (e) { return toast(e.message); } await Store.replaceBlob(el.dataset.id, small, ext); await Store.updateFile(el.dataset.id, { name: file.name, regions: null, studentEdit: null }); await reload(); toast('새 파일로 바꿨어요. 활동에 낸 파일이면 바꾼 날이 낸 날이 돼요.'); },
   check: el => { el.checked ? S.checked.add(el.dataset.id) : S.checked.delete(el.dataset.id); render(); },
   checkAll: el => { document.querySelectorAll('input[data-change="check"]').forEach(c => el.checked ? S.checked.add(c.dataset.id) : S.checked.delete(c.dataset.id)); render(); },
   vizForm: el => { const form = el.form, f = byId(form.dataset.id); const r = readReportForm(form, f.report); if (el.name === 'mode') { f.report = r; render(); return; } const box = form.querySelector('.viz'); live3d.splice(0).forEach(s => s()); box.dataset.viz = JSON.stringify(r.viz); drawViz(form); },
@@ -2956,7 +2957,7 @@ function tasksStudent() {
      <b class="tktitle">${esc(t.title)}</b>${t.desc ? `<p class="tkdesc">${esc(t.desc)}</p>` : ''}
      ${t.checklist?.length ? `<div class="muted" style="font-size:13px">✅ 스스로 확인할 것: ${t.checklist.map(esc).join(' · ')}</div>` : ''}
      ${rb ? `<div class="muted" style="font-size:13px">📏 평가 기준: ${rb.criteria.map(c => esc(c.n)).join(' · ')}</div>` : ''}
-     <div class="tkfoot">${done ? `<span class="chip pub">✅ 냈어요 · ${fmtDate(done.createdAt)}${done.createdAt > dayEnd(t.due) ? ' (늦게 냄)' : ''}</span><button class="btn sm" data-act="tkMine" data-id="${done.id}">내 파일 보기</button>` : `<span class="chip warn">⏳ 아직 안 냈어요</span>`}<button class="btn ${done ? 'sm' : 'primary'}" data-act="tkGo" data-id="${t.id}">📷 ${done ? '하나 더 올리기' : '올리러 가기'}</button></div></article>`; }).join('')}</div>`;
+     <div class="tkfoot">${done ? `<span class="chip pub">✅ 냈어요 · ${fmtDate(tkAt(t, done))}${tkLate(t, done) ? ' (늦게 냄)' : ''}</span><button class="btn sm" data-act="tkMine" data-id="${done.id}">내 파일 보기</button>` : `<span class="chip warn">⏳ 아직 안 냈어요</span>`}<button class="btn ${done ? 'sm' : 'primary'}" data-act="tkGo" data-id="${t.id}">📷 ${done ? '하나 더 올리기' : '올리러 가기'}</button></div></article>`; }).join('')}</div>`;
 }
 function tasksStaff() {
   const v = S.tkView || 'list';
@@ -2997,10 +2998,10 @@ function taskForm(t) {
 }
 function taskStatus(t) {
   const st = taskStudents(t), sub = taskSubs(t), only = S.filt.tkMissing, rb = rubricOf(t.rubricId);
-  const missing = st.filter(u => !sub.has(u.id)), late = st.filter(u => sub.has(u.id) && sub.get(u.id).createdAt > dayEnd(t.due));
+  const missing = st.filter(u => !sub.has(u.id)), late = st.filter(u => sub.has(u.id) && tkLate(t, sub.get(u.id)));
   const rows = (only ? missing : st).map(u => { const f = sub.get(u.id), sc = f?.selfCheck, nChk = sc?.checked?.filter(Boolean).length || 0;
     const rbS = f && rb && f.rubric?.m ? rb.criteria.map((c, i) => f.rubric.m[i] != null ? (RB_LEVELS[c.l.length] || [])[f.rubric.m[i]] || '' : '-').join(' / ') : '';
-    return `<tr${S.tkOpen && f && S.tkOpen === f.id ? ' class="on"' : ''}><td>${esc(userName(u.id))}</td><td>${f ? (f.createdAt > dayEnd(t.due) ? '<span class="chip warn">⏰ 늦게 냄</span>' : '<span class="chip pub">✅ 냄</span>') : '<span class="chip bad">❌ 안 냄</span>'}</td><td>${f ? fmtDate(f.createdAt) : ''}</td><td>${f ? (f.version > 1 ? f.version + '차' : '1차') : ''}</td><td>${sc ? `${nChk}/${sc.items?.length || 0}` : ''}</td><td>${esc(rbS)}${f?.note ? ' 💬' : ''}</td><td>${f ? `<button class="btn sm" data-act="tkOpen" data-id="${f.id}">보기</button>` : ''}</td></tr>`; }).join('');
+    return `<tr${S.tkOpen && f && S.tkOpen === f.id ? ' class="on"' : ''}><td>${esc(userName(u.id))}</td><td>${f ? (tkLate(t, f) ? '<span class="chip warn">⏰ 늦게 냄</span>' : '<span class="chip pub">✅ 냄</span>') : '<span class="chip bad">❌ 안 냄</span>'}</td><td>${f ? tkDay(t, f) : ''}</td><td>${f ? (f.version > 1 ? f.version + '차' : '1차') : ''}</td><td>${sc ? `${nChk}/${sc.items?.length || 0}` : ''}</td><td>${esc(rbS)}${f?.note ? ' 💬' : ''}</td><td>${f ? `<button class="btn sm" data-act="tkOpen" data-id="${f.id}">보기</button>` : ''}</td></tr>`; }).join('');
   const f = S.tkOpen ? byId(S.tkOpen) : null;
   return `<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><button class="linkbtn" style="color:var(--blue)" data-act="tkBack">← 활동 목록</button><h2 style="margin:4px 0">${esc(t.title)}</h2><div class="muted">${esc(t.subject)} · ${esc(TYPES[t.type] || '')} · ${esc(targetLabel(t))} · <span class="due ${dueCls(t.due)}">${esc(dueLabel(t.due))}</span></div></div>
    <button class="btn" data-act="presTask" data-id="${t.id}" title="낸 작품을 전자칠판에 크게 띄워요">📽️ 발표 화면</button></div><div class="tkkpis"><div class="kpi c1"><span class="muted">대상</span><b>${st.length}명</b></div><div class="kpi c2"><span class="muted">냄</span><b>${st.length - missing.length}명</b></div><div class="kpi c3"><span class="muted">늦게 냄</span><b>${late.length}명</b></div><div class="kpi c4"><span class="muted">안 냄</span><b>${missing.length}명</b></div></div>
@@ -3106,7 +3107,7 @@ function peerSummary(id, staff) {
   const cnt = PEER_CHIPS.map((c, i) => [c, ps.filter(p => p.chips?.includes(i)).length]).filter(x => x[1]);
   return `<div class="peerv"><b>💌 친구 칭찬 ${ps.length}개</b><div class="pchips">${cnt.map(([c, n]) => `<span class="pchip">${esc(c)} <b>${n}</b></span>`).join('')}</div>${ps.filter(p => p.comment).map(p => `<div class="pcmt">“${esc(p.comment)}” <span class="muted">${esc(p.userName || '친구')}</span>${staff ? ` <button type="button" class="linkbtn" style="color:var(--red)" data-act="prDel" data-id="${id}" data-u="${esc(p.user)}">지우기</button>` : ''}</div>`).join('')}</div>`;
 }
-function taskLine(f) { const t = taskOf(f.taskId); return t ? `<div class="muted" style="font-size:13px">📌 활동: <b>${esc(t.title)}</b> · ${esc(dueLabel(t.due))}${f.createdAt > dayEnd(t.due) ? ' · 늦게 냄' : ''}</div>` : ''; }
+function taskLine(f) { const t = taskOf(f.taskId); return t ? `<div class="muted" style="font-size:13px">📌 활동: <b>${esc(t.title)}</b> · ${esc(dueLabel(t.due))}${tkLate(t, f) ? ' · 늦게 냄' : ''}</div>` : ''; }
 function moreStu(f, bun) {
   if (!f) return ''; const g = bun && bun.length > 1 ? bun : [f];
   const body = [taskLine(f), selfView(f), ...g.map(rubricView), ...g.map(x => peerSummary(x.id, false)), versionBox(f, false)].filter(Boolean).join('');
@@ -3449,7 +3450,7 @@ const DS = {
         <div class="dsmain"><div class="dsstage"><canvas class="dscan"></canvas></div><div class="dsprev"><b>미리보기</b><canvas class="dsout"></canvas></div></div>
         <div class="dshint muted">${det.found ? '종이 모서리를 찾았어요.' : '모서리를 찾지 못해 사진 전체를 골랐어요.'} 동그라미 4개를 끌어 종이 네 모서리에 맞춰 주세요.</div>
         <div class="dsbar dsend">${mode === 'upload' ? '<button type="button" class="btn" data-ds="skip">그대로 올리기</button><button type="button" class="btn primary" data-ds="ok">펴서 올리기</button>'
-          : '<button type="button" class="btn" data-ds="cancel">취소</button><button type="button" class="btn" data-ds="new">새 파일로 저장</button><button type="button" class="btn primary" data-ds="over">원본 바꾸기</button>'}</div>`;
+          : '<button type="button" class="btn" data-ds="cancel">취소</button><button type="button" class="btn" data-ds="new">새 파일로 저장</button>' + (mode === 'locked' ? '' : '<button type="button" class="btn primary" data-ds="over">원본 바꾸기</button>')}</div>`;
       document.body.appendChild(el); document.body.classList.add('pe-open');
       const cv = el.querySelector('.dscan'), g = cv.getContext('2d'), outC = el.querySelector('.dsout');
       const fit = () => { const st = el.querySelector('.dsstage'), k = Math.min((st.clientWidth - 8) / bmp.width, (st.clientHeight - 8) / bmp.height, 1); cv.width = Math.max(50, Math.round(bmp.width * k)); cv.height = Math.max(50, Math.round(bmp.height * k)); cv._k = k; draw(); };
@@ -3483,7 +3484,7 @@ const DS = {
   async forFile(f) {
     const b = await Store.blob(f).catch(() => null); if (!b) return toast('사진을 열지 못했어요.');
     let bmp; try { bmp = await createImageBitmap(b, { imageOrientation: 'from-image' }); } catch { return toast('이 기기에서 열 수 없는 사진이에요.'); }
-    const r = await this.open(bmp, 'file'); if (!r) return;
+    const r = await this.open(bmp, lockedForMe(f) ? 'locked' : 'file'); if (!r) return;
     try { const stem = f.name.replace(/\.[^.]+$/, '');
       if (r.asNew) { const nf = await Store.addFile(S.user, { subject: f.subject, type: f.type, lessonId: f.lessonId || null, name: stem + ' (반듯).jpg', ...(f.bundle ? { bundle: f.bundle } : {}) }, r.blob); S.sel = nf.id; }
       else { await Store.replaceBlob(f.id, r.blob); if (!/\.jpe?g$/i.test(f.name)) await Store.updateFile(f.id, { name: stem + '.jpg' }); }
@@ -3553,8 +3554,8 @@ function rcState() { const subjs = rcSubjects(); const subj = subjs.includes(S.f
 function rcFacts(u, subj, y) {
   const mineGroups = new Set((S.groups || []).filter(g => g.members.includes(keyOf(u))).map(g => g.id));
   const fs = allFiles().filter(f => f.subject === subj && schoolYear(f.createdAt) === y && (f.owner === u.id || (f.groupId && mineGroups.has(f.groupId))));
-  const cur = fs.filter(f => !f.superseded), ts = (S.tasks || []).filter(t => t.subject === subj && schoolYear(t.createdAt) === y && taskStudents(t).some(x => x.id === u.id));
-  const subs = ts.map(t => [t, taskSubs(t).get(u.id)]).filter(([, f]) => f), onTime = subs.filter(([t, f]) => f.createdAt <= dayEnd(t.due)).length;
+  const cur = fs.filter(f => !f.superseded), ts = (S.tasks || []).filter(t => t.subject === subj && schoolYear(t.createdAt) === y && taskStudents(t, true).some(x => x.id === u.id));
+  const subs = ts.map(t => [t, taskSubs(t).get(u.id)]).filter(([, f]) => f), onTime = subs.filter(([t, f]) => !tkLate(t, f)).length;
   const marks = {}; cur.forEach(f => Object.values(f.qMarks || {}).forEach(t => marks[t] = (marks[t] || 0) + 1));
   const rb = []; cur.forEach(f => { const r = rubricOf(f.rubric?.rid); if (!r || !f.rubric?.m) return; r.criteria.forEach((c, i) => { const m = f.rubric.m[i]; if (m != null) rb.push({ n: c.n, lv: (RB_LEVELS[c.l.length] || [])[m] || '', top: m === 0 }); }); });
   const stds = [...new Set(cur.map(f => lessonOf(f)).filter(Boolean).flatMap(stdList))];
@@ -3622,7 +3623,7 @@ function rcDraft(x, subj) { // 2026 기재요령: 성취수준 특성·참여도
 function recordPage() {
   const { subj, y } = rcState(), subjs = rcSubjects(), g = S.filt.rcG || '', c = S.filt.rcC || '';
   const sch = S.user.role === 'master' ? (S.filt.rcSch || schoolOpts()[0]?.[0] || '') : S.user.school;
-  const stu = (S.users || []).filter(u => u.role === 'student' && u.status !== 'pending' && u.school === sch && (!g || String(u.grade) === g) && (!c || String(u.cls) === c)).sort((a, b) => (a.grade - b.grade) || (a.cls - b.cls) || (a.num - b.num));
+  const stu = rcMine(S.users || [], subj).filter(u => u.role === 'student' && u.status !== 'pending' && u.school === sch && (!g || String(u.grade) === g) && (!c || String(u.cls) === c)).sort((a, b) => (a.grade - b.grade) || (a.cls - b.cls) || (a.num - b.num));
   const recOf = u => (S.records || []).find(r => r.student === keyOf(u) && r.subject === subj && r.year === y);
   const sel = stu.find(u => u.id === S.rcSel) || null;
   const classes = [...new Set((S.users || []).filter(u => u.role === 'student' && u.school === sch && (!g || String(u.grade) === g)).map(u => +u.cls).filter(Boolean))].sort((a, b) => a - b);
@@ -3893,7 +3894,7 @@ const MANUAL = [
   { k: 'files', icon: '📷', t: '사진 또는 파일 올리기 (내 파일)', s: [
     { r: 'student', d: '활동지, 프린트 풀이, 만든 교구를 사진이나 파일로 올리고 내 파일을 정리하는 곳이에요.', h: '올리기', l: ['**1. 교과 고르기**에서 교과를 누릅니다.', '**2. 활동 종류 고르기**에서 탐구 활동지 / 차시 프린트 / 만든 교구 중 하나를 고릅니다. 차시 프린트면 **차시**도 고르세요.', '선생님이 낸 활동이 있으면 **📌 선생님이 낸 활동에 올리기**에서 그 활동을 고릅니다. (교과·종류가 저절로 맞춰져요)', '모둠 작품이면 **👥 누구 작품인가요?**에서 모둠을 고릅니다. 모둠 친구들의 내 파일에도 함께 보여요.', '**3. 사진·파일 고르기**(또는 휴대폰의 **바로 촬영**)를 누르면 올라가요.'], tip: ['종이를 비스듬히 찍었다면 **📐 올리기 전에 사진 반듯하게 펴기**를 켜고 올리세요. 스캔한 것처럼 펴져요.', '**한 줄 성찰**과 **✅ 스스로 확인** 체크는 안 해도 올릴 수 있어요.', '인터넷이 끊겨도 올리기를 누르면 기다렸다가 다시 연결될 때 저절로 올라가요.', '휴대폰 사진첩이나 카메라에서 찍은 사진을 고르고 **공유 → 학교 활동 모음집**을 누르면 여기로 바로 와요. 교과·종류를 고르고 **📤 공유한 파일 올리기**를 누르세요. (홈에서 **앱처럼 설치하기**를 한 안드로이드 휴대폰)', '아이폰은 공유 목록에 안 나와요. 이 화면의 **바로 촬영**을 눌러 찍으면 바로 올라가요.', '한 번에 2장 이상 올린 사진은 한 묶음으로 보여요.'] },
     { r: 'student', h: '내 파일 정리', l: ['**위로 / 아래로**로 순서를 바꾸고, **정렬**에서 이름순으로도 볼 수 있어요.', '**수정**으로 이름·교과·활동 종류를 바꾸고, **삭제**로 지웁니다.', '**✏️ 그리기**로 사진 위에 펜으로 쓰거나 그릴 수 있어요. 저장할 때 원본을 덮어쓸지, 새 파일로 저장할지 골라요.', '**📐 반듯하게**로 이미 올린 사진도 펼 수 있어요.', '잘한 작품은 **☆ 대표작으로 고르기**를 누르면 포트폴리오에 모여요.'] },
-    { r: 'student', h: '피드백 보고 다시 내기', l: ['선생님 피드백·점수 기준표·결과물(보고서)은 파일을 누르면 아래에 보여요.', '고쳐서 다시 내려면 **✍️ 고쳐서 다시 내기**로 새 사진을 올립니다. 이전 판과 나란히 비교할 수 있어요.'] },
+    { r: 'student', h: '피드백 보고 다시 내기', l: ['선생님 피드백·점수 기준표·결과물(보고서)은 파일을 누르면 아래에 보여요.', '고쳐서 다시 내려면 **✍️ 고쳐서 다시 내기**로 새 사진을 올립니다. 이전 판과 나란히 비교할 수 있어요. 마감은 처음 낸 날로 봐요.', '선생님이 채점하거나 피드백을 준 파일은 🔒 바꾸거나 지울 수 없어요. 잘못 낸 파일이면 선생님께 지워 달라고 말씀해 주세요.'] },
   ] },
   { k: 'list', icon: '🗂️', t: '학생 파일', s: [
     { r: 'teacher', d: '우리 학교 학생들이 내 교과에 올린 사진과 파일을 보고 피드백하는 곳이에요.', h: '찾아보기', l: ['학년·반·번호·이름으로 학생을 검색합니다.', '**종류**(탐구 활동지·차시 프린트·만든 교구)와 **정렬**을 골라 목록을 좁힙니다.', '**보기**를 누르면 사진이 크게 열리고, **다운로드**로 받을 수 있어요.'] },
@@ -4055,7 +4056,7 @@ Object.assign(LocalStore, {
   async myChangeReqs() { const me = S.user.id; return this.crData().chreq.filter(r => r.uid === me).sort((a, b) => b.createdAt - a.createdAt); },
   async changeReqs() {
     const me = S.user, L = this.crData().chreq;
-    return L.filter(r => me.role === 'master' || (permsOf(me).includes('admin') && r.uid !== me.id && me.school && (r.school === me.school || r.new.school_code === me.school))).sort((a, b) => b.createdAt - a.createdAt);
+    return L.filter(r => me.role === 'master' || (permsOf(me).includes('admin') && r.uid !== me.id && me.school && (r.role === 'teacher' && r.new.school_code ? r.new.school_code === me.school : r.school === me.school || r.new.school_code === me.school))).sort((a, b) => b.createdAt - a.createdAt);
   },
   async requestChange(n) {
     const d = this.crData(), u = (await this.users()).find(x => x.id === S.user.id) || S.user;
@@ -4120,7 +4121,7 @@ function myInfoView() {
     ${M ? '' : `<button type="button" class="btn${mode === 'info' ? ' primary' : ''}" data-act="myInfoGo" data-v="info">✏️ ${st ? '학교·학년·반·번호·이름' : '학교·이름'} 변경</button>`}
     ${u.role === 'teacher' ? '<button type="button" class="btn" data-act="mySch">🏫 다니는 학교 목록</button>' : ''}</div>`;
   const reqBox = pend ? `<div class="mireq"><div>📮 변경 신청 ${crStatus('pending')} <span class="muted">${fmtDate(pend.createdAt)}</span></div><div class="crlist">${crDiff(pend)}</div>
-    <div class="muted">학교 관리자 선생님이 승인하면 바뀌어요.</div><div><button type="button" class="btn sm" data-act="crCancel" data-v="${esc(pend.id)}">신청 취소</button></div></div>`
+    <div class="muted">${u.role === 'teacher' && pend.new?.school_code ? '옮길 학교의 관리자 선생님(없으면 마스터)이 승인하면 바뀌어요.' : '학교 관리자 선생님이 승인하면 바뀌어요.'}</div><div><button type="button" class="btn sm" data-act="crCancel" data-v="${esc(pend.id)}">신청 취소</button></div></div>`
     : last && last.decidedAt && Date.now() - last.decidedAt < 14 * 864e5 ? `<div class="mireq"><div>📮 지난 변경 신청 ${crStatus(last.status)} <span class="muted">${fmtDate(last.decidedAt)}${last.decidedName ? ' · ' + esc(last.decidedName) : ''}</span></div><div class="crlist">${crDiff(last)}</div></div>` : '';
   let body = '';
   if (mode === 'pw') body = `<form data-submit="myPw" class="miform"><b>🔒 비밀번호 변경</b>
@@ -4138,7 +4139,7 @@ function myInfoView() {
       <label class="field">반<input name="class_no" type="number" min="1" max="30" inputmode="numeric" required value="${val('class_no', me.cls)}"></label>
       <label class="field">번호<input name="number" type="number" min="1" max="60" inputmode="numeric" required value="${val('number', me.num)}"></label></div>` : ''}
     <label class="field">이름<input name="name" maxlength="20" required autocomplete="name" value="${val('name', me.name || u.name)}"></label>
-    <p class="muted" style="margin:0">신청하면 학교 관리자 선생님이 확인하고 승인해요. 승인되면 올린 파일의 이름도 함께 바뀌어요.${pend ? ' <b>지금 승인 대기 중인 신청은 새 신청으로 바뀌어요.</b>' : ''}</p>
+    <p class="muted" style="margin:0">신청하면 학교 관리자 선생님이 확인하고 승인해요. 승인되면 올린 파일의 이름도 함께 바뀌어요.${st ? '' : ' 학교를 옮기면 새 학교 관리자가 승인하고, 담당 과목과 권한은 새 학교에서 다시 정해요.'}${pend ? ' <b>지금 승인 대기 중인 신청은 새 신청으로 바뀌어요.</b>' : ''}</p>
     <div class="actions"><button class="btn primary">📮 변경 신청</button></div></form>`;
   }
   return `<div class="card noprint myinfo"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:17px">👤 내 정보</b><button type="button" class="btn sm" data-act="myInfo">닫기</button></div>
@@ -4153,11 +4154,11 @@ function chreqPage() {
   const card = r => `<div class="crcard"><div class="crhead"><div>${who(r)}<div class="muted" style="font-size:13px">${esc(r.schoolName || '학교 없음')} · 신청 ${fmtDate(r.createdAt)}</div></div>
     ${r.status === 'pending' ? `<div class="actions" style="margin:0"><button type="button" class="btn sm primary" data-act="crDecide" data-v="${esc(r.id)}" data-ok="1">승인</button><button type="button" class="btn sm" data-act="crDecide" data-v="${esc(r.id)}" data-ok="0">거절</button></div>`
       : `<div style="font-size:13px">${crStatus(r.status)} <span class="muted">${r.decidedAt ? fmtDate(r.decidedAt) : ''}${r.decidedName ? ' · ' + esc(r.decidedName) : ''}</span></div>`}</div>
-    <div class="crlist">${crDiff(r)}</div>${r.new?.school_code && r.status === 'pending' ? '<div class="muted" style="font-size:13px">🏫 학교가 바뀌면 승인 뒤 그 학교 목록으로 옮겨 가요.</div>' : ''}</div>`;
+    <div class="crlist">${crDiff(r)}</div>${r.new?.school_code && r.status === 'pending' ? '<div class="muted" style="font-size:13px">🏫 학교가 바뀌면 승인 뒤 그 학교 목록으로 옮겨 가요.' + (r.role === 'teacher' ? ' 담당 과목과 권한은 비워지니 승인 뒤 ⚙️ 학교 설정에서 정해 주세요.' : '') + '</div>' : ''}</div>`;
   return `<div class="row"><div class="main"><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:17px">✏️ 정보 변경 신청 (${P.length})</b><button type="button" class="btn sm" data-act="crReload">↻ 새로 보기</button></div>
     ${P.length ? `<div class="crwrap">${P.map(card).join('')}</div>` : '<div class="empty">승인을 기다리는 변경 신청이 없어요.</div>'}</div>
     ${D.length ? `<div class="card"><b style="font-size:16px">처리한 신청 (최근 ${D.length}개)</b><div class="crwrap">${D.map(card).join('')}</div></div>` : ''}
-    <p class="muted">${S.user.role === 'master' ? '모든 학교의 신청이 보여요.' : `${esc(S.user.schoolName || '우리 학교')} 학생·선생님의 신청과, 우리 학교로 옮기려는 신청이 보여요. 내 신청은 마스터가 승인해요.`} 승인하면 계정 정보와 올린 파일·방과후 명단의 이름이 바로 바뀌어요.</p></div></div>`;
+    <p class="muted">${S.user.role === 'master' ? '모든 학교의 신청이 보여요.' : `${esc(S.user.schoolName || '우리 학교')} 학생·선생님의 신청과, 우리 학교로 옮기려는 신청이 보여요. 다른 학교로 옮기려는 선생님 신청은 그 학교 관리자가 승인해요. 내 신청은 마스터가 승인해요.`} 승인하면 계정 정보와 올린 파일·방과후 명단의 이름이 바로 바뀌어요.</p></div></div>`;
 }
 
 Object.assign(ACT, {
@@ -4197,7 +4198,7 @@ CARD_CAT.chreq = 'a';
   st?.s.push({ r: 'all', h: '내 정보 (비밀번호·학교·학년·반·번호·이름)', l: ['오른쪽 위 **👤 내 정보**를 누릅니다.', '**🔒 비밀번호 변경**: 새 비밀번호를 두 번 넣고 **바꾸기**를 누르면 바로 바뀌어요.', '**✏️ 학교·학년·반·번호·이름 변경**: 바꿀 칸을 고치고(학교는 **다른 학교로**를 눌러 검색) **📮 변경 신청**을 누릅니다.', '학교 관리자 선생님이 **승인**하면 바뀌어요. 그때까지 내 정보 화면에 "승인 대기"가 보이고, **신청 취소**도 할 수 있어요.'], tip: ['선생님은 이름과 학교를 바꿀 수 있어요. 학교 관리자 선생님의 신청은 마스터가 승인해요.'] });
   const ai = MANUAL.findIndex(m => m.k === 'approve');
   MANUAL.splice(ai + 1, 0, { k: 'chreq', icon: '✏️', t: '정보 변경 승인', s: [
-    { r: 'staff', d: '학생·선생님이 신청한 학교·학년·반·번호·이름 변경을 승인하는 곳이에요. 학교 관리자와 마스터만 보여요.', h: '이렇게 써요', l: ['신청마다 **지금 → 바꿀 내용**이 보여요. 바뀌는 칸만 나와요.', '맞으면 **승인**, 아니면 **거절**을 누릅니다. (실수 막기: 한 번 더 눌러야 처리돼요)', '승인하면 계정의 이름·학년·반·번호·학교와 올린 파일·방과후 명단의 이름이 바로 바뀌어요.'], tip: ['우리 학교 사람의 신청과, 다른 학교에서 우리 학교로 옮기려는 신청이 보여요.', '학교 관리자 본인의 신청은 마스터가 승인해요.'] },
+    { r: 'staff', d: '학생·선생님이 신청한 학교·학년·반·번호·이름 변경을 승인하는 곳이에요. 학교 관리자와 마스터만 보여요.', h: '이렇게 써요', l: ['신청마다 **지금 → 바꿀 내용**이 보여요. 바뀌는 칸만 나와요.', '맞으면 **승인**, 아니면 **거절**을 누릅니다. (실수 막기: 한 번 더 눌러야 처리돼요)', '승인하면 계정의 이름·학년·반·번호·학교와 올린 파일·방과후 명단의 이름이 바로 바뀌어요.'], tip: ['우리 학교 사람의 신청과, 다른 학교에서 우리 학교로 옮기려는 신청이 보여요.', '선생님이 학교를 옮기는 신청은 **옮겨 갈 학교의 관리자**(없으면 마스터)가 승인해요. 담당 과목과 권한은 새 학교에서 다시 정해요.', '학교 관리자 본인의 신청은 마스터가 승인해요.'] },
   ] }); }
 
 /* ---------- 2026-12-21 학년도 탭: 홈 옆 '📅 2026학년도' → 누르면 지난 학년도 목록. 3월 1일에 새 학년도로 바뀜 ---------- */
@@ -4457,7 +4458,7 @@ function rcLog(u, subj, y, per, x, fs, ts) {
   const L = [`# 활동 기록 — ${u.grade || ''}학년 ${u.cls || ''}반 ${u.num || ''}번 ${u.name || ''}`, '', `- 교과: ${subj}`, `- 기간: ${y}학년도${per === 'all' ? '' : ' ' + RC_PER[per]}`, `- 올린 자료: ${fs.length}개`, ''];
   const stds = [...new Set(fs.map(f => lessonOf(f)).filter(Boolean).flatMap(stdList))];
   if (stds.length) L.push('## 성취기준', ...stds.map(s => `- ${s}`), '');
-  if (ts.length) { L.push('## 선생님이 낸 활동', '| 활동 | 마감 | 제출 |', '|---|---|---|'); for (const t of ts) { const f = taskSubs(t).get(u.id); L.push(`| ${mdCell(t.title)} | ${t.due || '-'} | ${f ? (f.createdAt <= dayEnd(t.due) ? '냄(기한 안)' : '냄(기한 뒤)') : '안 냄'} |`); } L.push(''); }
+  if (ts.length) { L.push('## 선생님이 낸 활동', '| 활동 | 마감 | 제출 |', '|---|---|---|'); for (const t of ts) { const f = taskSubs(t).get(u.id); L.push(`| ${mdCell(t.title)} | ${t.due || '-'} | ${f ? (!tkLate(t, f) ? '냄(기한 안)' : '냄(기한 뒤)') : '안 냄'} |`); } L.push(''); }
   L.push('## 올린 자료', '| 날짜 | 종류 | 차시 | 활동 | 파일(자료 폴더) | 판 | 대표작 | 한 줄 성찰(학생 글, 옮겨 쓰지 않기) | 선생님 피드백 | 선생님 문항 표시 | 평가 기준표 | 점수 |', '|---|---|---|---|---|---|---|---|---|---|---|---|');
   for (const f of fs) {
     const l = lessonOf(f), t = f.taskId ? taskOf(f.taskId) : null, r = rubricOf(f.rubric?.rid);
@@ -4517,7 +4518,7 @@ ${rcRules(subj)}`);
 }
 const rcStudents = withAllYears(() => { // recordPage와 같은 학생 목록
   const g = S.filt.rcG || '', c = S.filt.rcC || '', sch = S.user.role === 'master' ? (S.filt.rcSch || schoolOpts()[0]?.[0] || '') : S.user.school;
-  return (S.users || []).filter(u => u.role === 'student' && u.status !== 'pending' && u.school === sch && (!g || String(u.grade) === g) && (!c || String(u.cls) === c)).sort((a, b) => (a.grade - b.grade) || (a.cls - b.cls) || (a.num - b.num));
+  return rcMine(S.users || [], rcState().subj).filter(u => u.role === 'student' && u.status !== 'pending' && u.school === sch && (!g || String(u.grade) === g) && (!c || String(u.cls) === c)).sort((a, b) => (a.grade - b.grade) || (a.cls - b.cls) || (a.num - b.num));
 });
 Object.assign(ACT, {
   rcPer: el => { S.filt.rcPer = el.dataset.v; render(); },
@@ -5287,7 +5288,7 @@ if (CONFIG.MODE !== 'supabase') {
 }
 async function sbLoad() {
   try { S.subjMap = (await Store.getSetting('subjects')) || {}; } catch (e) { console.warn('과목 목록', e); S.subjMap = S.subjMap || {}; }
-  if (CONFIG.MODE !== 'supabase' && S.user) { const m = sbMergeLocal(S.user); Object.assign(S.user, { scope: m.scope, mySubjects: m.mySubjects, name: m.name }); }
+  if (CONFIG.MODE !== 'supabase' && S.user) { const m = sbMergeLocal(S.user); Object.assign(S.user, { scope: m.scope, want: m.want, subject: m.scope ? S.user.subject : m.subject, mySubjects: m.mySubjects, name: m.name }); }
   sbApply();
 }
 async function sbSave(code, items) {
@@ -5297,8 +5298,8 @@ async function sbSave(code, items) {
 }
 async function sbSetScope(u, scope, name) {
   if (CONFIG.MODE === 'supabase') { const { error } = await Store.client().rpc('photo_set_scope', { p_uid: u.uid, p_scope: scope, p_name: name || null }); if (error) throw new Error(error.message); }
-  else { const d = sbLocal(); d.sbUsers = d.sbUsers || {}; d.sbUsers[u.id] = { ...(d.sbUsers[u.id] || {}), scope: scope.length ? scope : null, ...(name ? { name } : {}), ...(scope.length ? { subject: scope[0].s } : {}) }; LocalStore.save(d); }
-  Object.assign(u, { scope: scope.length ? scope : null, ...(name ? { name } : {}), ...(scope.length ? { subject: scope[0].s } : {}) });
+  else { const d = sbLocal(); d.sbUsers = d.sbUsers || {}; d.sbUsers[u.id] = { ...(d.sbUsers[u.id] || {}), want: null, scope: scope.length ? scope : null, ...(name ? { name } : {}), subject: scope[0]?.s || '' }; LocalStore.save(d); }
+  Object.assign(u, { want: null, scope: scope.length ? scope : null, ...(name ? { name } : {}), subject: scope[0]?.s || '' });
 }
 async function sbSetMine(list) {
   if (CONFIG.MODE === 'supabase') { const { error } = await Store.client().rpc('photo_set_my_subjects', { p_list: list }); if (error) throw new Error(error.message); }
@@ -5605,7 +5606,7 @@ function accSchoolCell(u) {
   if (u.role === 'master' || S.user.role !== 'master') return esc(name) || '<span class="bad">없음</span>';
   const a = accAsk(u, 'school');
   if (a && a.find) return `<div style="display:flex;flex-direction:column;gap:4px;min-width:200px"><span style="display:flex;gap:4px"><input id="accQ" value="${esc(a.q || '')}" placeholder="학교 이름 두 글자 이상" data-enter="accFind" aria-label="학교 이름" style="flex:1;min-width:0;height:32px;border:1px solid var(--line2);border-radius:8px;padding:0 8px;font-size:13px"><button type="button" class="btn sm" data-act="accFind">찾기</button><button type="button" class="btn sm" data-act="accNo">취소</button></span>${a.list ? (a.list.length ? a.list.slice(0, 8).map((s, i) => `<button type="button" class="btn sm" data-act="accPick" data-v="${i}" style="justify-content:flex-start;height:auto;text-align:left">${esc(s.name)} <span class="muted" style="font-size:12px">${esc(s.region || '')}</span></button>`).join('') : '<span class="muted" style="font-size:12px">찾은 학교가 없어요.</span>') : ''}</div>`;
-  if (a) return `<div style="display:flex;flex-direction:column;gap:4px;min-width:190px"><b style="font-size:13px">${esc(name || '(학교 없음)')} → ${esc(a.to.name)}?</b><span class="muted" style="font-size:12px">${u.role === 'student' ? '올린 자료는 그대로 있고, 새 학교 선생님이 보게 돼요. 내 과목은 새 학교 과목으로 다시 시작해요.' : '새 학교 학생 자료를 보게 돼요.'}</span>${accBtns}</div>`;
+  if (a) return `<div style="display:flex;flex-direction:column;gap:4px;min-width:190px"><b style="font-size:13px">${esc(name || '(학교 없음)')} → ${esc(a.to.name)}?</b><span class="muted" style="font-size:12px">${u.role === 'student' ? '올린 자료는 그대로 있고, 새 학교 선생님이 보게 돼요. 내 과목은 새 학교 과목으로 다시 시작해요.' : '담당 과목과 권한은 비워져요. 새 학교에서 다시 정해요.'}</span>${accBtns}</div>`;
   return `<select data-change="accSch" data-u="${esc(u.id)}" aria-label="${esc(u.name)} 학교 바꾸기" title="눌러서 학교를 바꿔요" style="${ACC_SEL}max-width:190px${u.school ? '' : ';border-color:var(--red);color:var(--red)'}">${opts([...(u.school ? [] : [['', '학교 없음']]), ...schoolOpts(), ['?', '🔍 다른 학교 찾기…']], u.school || '')}</select>`;
 }
 function accInfoCell(u) {
@@ -5642,7 +5643,7 @@ Object.assign(ACT, {
 });
 LocalStore.setSubject = async function (u, s) { const d = this.data(); for (const x of [TEST_USERS.find(v => v.id === u.id), (d.extra || []).find(v => v.id === u.id)]) if (x) { x.subject = s; x.scope = null; } this.save(d); };
 LocalStore.moveSchool = async function (u, to) { const r = await this.updateUsers([{ username: u.id, school_code: to.code, school_name: to.name }]); if (r.failed?.length) throw new Error(r.failed[0].reason); };
-SupaStore.setSubject = async function (u, s) { const { data, error } = await this.client().from('photo_members').update({ subject: s, scope: null }).eq('user_id', u.uid).select('user_id'); if (error) throw new Error(error.message); if (!data?.length) throw new Error('권한이 없어요.'); };
+SupaStore.setSubject = async function (u, s) { const { data, error } = await this.client().from('photo_members').update({ subject: s, scope: null, info_want: null }).eq('user_id', u.uid).select('user_id'); if (error) throw new Error(error.message); if (!data?.length) throw new Error('권한이 없어요.'); };
 // 학교를 옮기면 예전 학교는 로그인 학교 목록에서 뺌(남겨 두면 예전 학교로 다시 들어갈 수 있음). 학생의 '내 과목'은 새 학교 과목으로 다시 시작
 SupaStore.moveSchool = async function (u, to) { const c = this.client(), patch = { school_code: to.code, school_name: to.name, ...(u.role === 'student' ? { my_subjects: null } : {}) };
   const { data, error } = await c.from('photo_members').update(patch).eq('user_id', u.uid).select('user_id'); if (error) throw new Error(error.message); if (!data?.length) throw new Error('권한이 없어요.');
@@ -6705,10 +6706,10 @@ document.head.insertAdjacentHTML('beforeend', `<style>
    DB: supabase/migration_basic_info_1222.sql · photo_members.info_year(고른 학년도)·info_school(그때 학교), RPC photo_basic_info
    학생 과목 = my_subjects, 선생님 과목 = scope (학교 관리자가 정한 학년·반은 그대로 둠)
    =================================================================== */
-const biNeed = () => { const u = S.user; return !!u && ['student', 'teacher'].includes(u.role) && u.infoYear !== undefined && !MZ_POP && (!u.infoYear || u.infoYear < curYear() || (u.infoSchool || '') !== (u.school || '')); };
+const biNeed = () => { const u = S.user; return !!u && ['student', 'teacher'].includes(u.role) && u.infoYear !== undefined && !MZ_POP && (S.biForce || !u.infoYear || u.infoYear < curYear() || (u.infoSchool || '') !== (u.school || '')); };
 function biState() {
   const u = S.user, y = curYear(); if (S.bi && S.bi.y === y && S.bi.id === u.id) return S.bi;
-  const last = u.role === 'student' ? (Array.isArray(u.mySubjects) ? u.mySubjects : []) : tSubjects(u);
+  const last = u.role === 'student' ? (Array.isArray(u.mySubjects) ? u.mySubjects : []) : (wantOf(u) || tSubjects(u));
   return S.bi = { y, id: u.id, q: '', all: false, last, sel: (u.role === 'teacher' || !u.infoYear) ? [...last] : [] }; // 새 학년도가 되면 학생은 처음부터 다시 고름. 학교 목록에 없는 예전 과목도 남겨 둠(그 과목 자료가 갑자기 안 보이지 않게)
 }
 function biListHTML() {
@@ -6731,23 +6732,23 @@ function biView() {
    <div class="field"><span>고른 과목 <span id="biN">${b.sel.length}개</span></span><div class="bipick" id="biPick">${biPickHTML()}</div></div>
    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="biQ" value="${esc(b.q)}" placeholder="🔍 과목 이름 찾기" aria-label="과목 이름 찾기" autocomplete="off">${st && u.grade ? `<button type="button" class="btn sm" data-act="biAll">${b.all ? `${esc(u.grade)}학년 과목만 보기` : '다른 학년 과목도 보기'}</button>` : ''}</div>
    <div class="bilist" id="biList">${biListHTML()}</div>
-   <div class="actions"><button type="button" class="btn primary big" data-act="biSave" id="biGo"${b.sel.length ? '' : ' disabled'}>✅ 저장하고 시작하기</button>${!st && can('admin') ? '<button type="button" class="btn" data-act="biNone">맡은 과목이 없어요</button>' : ''}</div>
-   <p class="muted" style="margin:0;font-size:13px">${st ? '고른 과목이 자료실, 사진 올리기, 내 파일, 활동 보드, 할 일에 나와요. 나중에 <b>⚙️ 설정</b>에서 바꿀 수 있어요.' : '고른 과목이 자료실, 활동 보드, 활동 내기, 세특 등에 나와요. 저장한 뒤에는 학교 관리자가 <b>⚙️ 학교 설정</b>에서 바꿔 줄 수 있어요.'} 매년 3월 1일이 지나면 다시 물어봐요.</p></section>`;
+   <div class="actions"><button type="button" class="btn primary big" data-act="biSave" id="biGo"${b.sel.length ? '' : ' disabled'}>✅ 저장하고 시작하기</button>${!st && can('admin') ? '<button type="button" class="btn" data-act="biNone">맡은 과목이 없어요</button>' : ''}${S.biForce ? '<button type="button" class="btn" data-act="biBack">취소</button>' : ''}</div>
+   <p class="muted" style="margin:0;font-size:13px">${st ? '고른 과목이 자료실, 사진 올리기, 내 파일, 활동 보드, 할 일에 나와요. 나중에 <b>⚙️ 설정</b>에서 바꿀 수 있어요.' : (can('admin') ? '고른 과목이 자료실, 활동 보드, 활동 내기, 세특 등에 나와요. <b>⚙️ 학교 설정</b>에서 바꿀 수 있어요.' : '지금 과목과 다르게 고르면 <b>학교 관리자 선생님이 확인한 뒤</b> 그 과목 학생 자료가 보여요.')} 매년 3월 1일이 지나면 다시 물어봐요.</p></section>`;
 }
 async function biSend(list) {
   const u = S.user; let y = curYear();
   if (CONFIG.MODE === 'supabase') { const { data, error } = await Store.client().rpc('photo_basic_info', { p_subjects: list }); if (error) throw new Error(error.message); Object.assign(u, await Store.member(u.uid)); y = Math.max(y, +data || 0); }
-  else { const d = sbLocal(), x = { infoYear: y, infoSchool: u.school || '' }; if (list.length) { if (u.role === 'student') x.mySubjects = list; else { const old = tScope(u) || []; x.scope = list.flatMap(s => { const e = old.filter(o => o.s === s); return e.length ? e : [{ s }]; }); x.subject = list[0]; } }
+  else { const d = sbLocal(), x = { infoYear: y, infoSchool: u.school || '' }; if (list.length) { if (u.role === 'student') x.mySubjects = list; else { const cur = tSubjects(u); x.want = null; if (cur.length === list.length && list.every(s => cur.includes(s))) { } else if (!can('admin')) x.want = list; else { x.scope = wantScope({ ...u, want: list }); x.subject = list[0]; } } }
     d.sbUsers = d.sbUsers || {}; d.sbUsers[u.id] = { ...(d.sbUsers[u.id] || {}), ...x }; LocalStore.save(d); Object.assign(u, x); }
-  u.infoYear = y; u.infoSchool = u.school || ''; if (u.role === 'teacher' && list.length) LS.set('photo-site.tSubj', list[0]);
-  S.bi = null; S.myS = null; S.tab = 'home'; sbApply(); await reload(); scrollTo(0, 0);
+  u.infoYear = y; u.infoSchool = u.school || ''; if (u.role === 'teacher' && list.length && tSubjects(u).includes(list[0])) LS.set('photo-site.tSubj', list[0]);
+  S.bi = null; S.biForce = false; S.myS = null; S.tab = 'home'; sbApply(); await reload(); scrollTo(0, 0);
 }
 const biDraw = () => { const b = biState(), l = $('#biList'); if (!l) return; l.innerHTML = biListHTML(); $('#biPick').innerHTML = biPickHTML(); $('#biN').textContent = b.sel.length + '개'; $('#biGo').disabled = !b.sel.length; };
 Object.assign(ACT, {
   biTog: el => { const b = biState(), v = el.dataset.v; b.sel = b.sel.includes(v) ? b.sel.filter(x => x !== v) : [...b.sel, v]; biDraw(); },
   biAll: () => { const b = biState(); b.all = !b.all; render(); },
   biSave: async el => { const b = biState(); if (!b.sel.length) return toast('과목을 하나 이상 골라 주세요.'); el.disabled = true; const names = sbFor(S.user.school), n = b.sel.length;
-    try { await biSend([...names.filter(x => b.sel.includes(x)), ...b.sel.filter(x => !names.includes(x))]); toast(`🎉 과목 ${n}개를 저장했어요.`); } catch (e) { el.disabled = false; toast('저장하지 못했어요: ' + e.message); } },
+    try { await biSend([...names.filter(x => b.sel.includes(x)), ...b.sel.filter(x => !names.includes(x))]); toast(wantOf(S.user) ? '📮 저장했어요. 학교 관리자 선생님이 확인하면 켜져요.' : `🎉 과목 ${n}개를 저장했어요.`); } catch (e) { el.disabled = false; toast('저장하지 못했어요: ' + e.message); } },
   biNone: async el => { if (!armed(el, '과목 없이 시작할까요? 한 번 더')) return; try { await biSend([]); toast('저장했어요.'); } catch (e) { toast('저장하지 못했어요: ' + e.message); } },
   libAll: () => { S.filt.lAll = !S.filt.lAll; S.filt.lSubj = ''; render(); },
 });
@@ -6769,7 +6770,7 @@ const biMine = s => { const u = S.user, m = u?.mySubjects; return !s || u?.role 
     const part = l => { S.tasks = l; try { return _st(); } finally { S.tasks = all; } };
     return part(mine) + `<details class="card" style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">내 과목이 아닌 활동 ${rest.length}개</summary><div class="muted" style="font-size:13px;margin:6px 0">이 과목을 듣는다면 ⚙️ 설정에서 과목을 넣어 주세요.</div>${part(rest)}</details>`; }; }
 MANUAL.push({ k: 'basicinfo', icon: '📝', t: '기초정보 입력', s: [
-  { r: 'all', d: '처음 로그인할 때와 매년 3월 1일이 지나 처음 로그인할 때 나오는 화면이에요.', h: '이렇게 써요', l: ['학생은 **듣는 과목**, 선생님은 **가르치는 과목**을 눌러 고르고 **저장하고 시작하기**를 눌러요.', '고른 과목이 자료실, 사진 올리기, 활동 보드, 할 일에 나와요.', '학생은 **⚙️ 설정**에서 언제든 바꿔요. 선생님은 학교 관리자가 **⚙️ 학교 설정**에서 바꿔 줘요.'], ex: { t: '이렇게 골라요', h: ['누구', '고르는 과목'], r: [['수학을 가르치는 선생님', '✓ 수학 ✓ 미적분'], ['2학년 학생', '✓ 국어 ✓ 수학 ✓ 영어 …']] } } ] });
+  { r: 'all', d: '처음 로그인할 때와 매년 3월 1일이 지나 처음 로그인할 때 나오는 화면이에요.', h: '이렇게 써요', l: ['학생은 **듣는 과목**, 선생님은 **가르치는 과목**을 눌러 고르고 **저장하고 시작하기**를 눌러요.', '고른 과목이 자료실, 사진 올리기, 활동 보드, 할 일에 나와요.', '학생은 **⚙️ 설정**에서 언제든 바꿔요. 선생님이 지금과 다른 과목을 고르면 학교 관리자가 **⚙️ 학교 설정 → 선생님**에서 **확인**한 뒤에 켜져요.'], ex: { t: '이렇게 골라요', h: ['누구', '고르는 과목'], r: [['수학을 가르치는 선생님', '✓ 수학 ✓ 미적분'], ['2학년 학생', '✓ 국어 ✓ 수학 ✓ 영어 …']] } } ] });
 document.head.insertAdjacentHTML('beforeend', `<style>
 .bicard{max-width:860px;margin:10px auto;display:flex;flex-direction:column;gap:14px}.biwho{background:#F6F9FD;border-radius:12px;padding:10px 14px;line-height:1.7}.bipick{display:flex;flex-wrap:wrap;gap:6px;border:1px solid var(--line2);border-radius:14px;padding:8px 10px;min-height:46px;align-items:center;font-weight:400;max-height:150px;overflow:auto}
 .bichip{background:var(--blue-bg);color:var(--blue);border-radius:99px;padding:4px 8px 4px 13px;font-size:14px;font-weight:700}.bichip .linkbtn{color:inherit;font-size:13px;padding:0 4px}.bilist{max-height:46vh;overflow:auto;padding:0 2px 4px}.bigrp{padding-bottom:16px}.bigrp+.bigrp{border-top:2px solid var(--line2)}.bigrp h3{position:sticky;top:0;z-index:1;margin:0;padding:12px 2px 8px;background:#fff;font-size:18px;color:var(--blue)}.bigrp h3 small{font-size:13px;font-weight:500;color:#5B6472}.bilist .pill{min-height:40px;padding:0 15px;font-size:15px}.bilist .pill small{font-weight:500;opacity:.7}#biQ{height:40px;border:1px solid var(--line2);border-radius:12px;padding:0 14px;font:inherit;font-size:15px;flex:1 1 220px;max-width:340px}
@@ -7236,18 +7237,12 @@ function txPickMe(v) {
   const z = txS(), names = txNames(); z.me = v || (names.includes(S.user.name) ? S.user.name : LS.get('photo-site.txMe.' + S.user.id) || ''); if (!names.includes(z.me)) z.me = '';
   if (v) LS.set('photo-site.txMe.' + S.user.id, v);
   let x = {}; try { x = JSON.parse(LS.get(txKey()) || '{}') || {}; } catch { }
-  z.plan = Array.isArray(x.plan) ? x.plan : []; z.log = Array.isArray(x.log) ? x.log : []; z.F = { why: '', from: '08:30', to: '16:30', sign: '', home: '', ...(x.F || {}) }; z.a = z.b = null;
+  const old = (Array.isArray(x.plan) ? x.plan : []), done = old.some(e => e.done); z.plan = old.filter(e => !e.done); z.F = { why: '', from: '08:30', to: '16:30', sign: '', home: '', ...(done && !z.plan.length ? {} : x.F || {}) }; z.a = z.b = null; if (z.me && (done || x.log)) txKeep();
 }
 const txNames = () => (txBase(txS().wk)?.t || []).map(x => x[0]);
-const txKeep = () => LS.set(txKey(), JSON.stringify({ plan: txS().plan, log: txS().log, F: txS().F }));
-// 교체·보강 내역: 계획서에 넣은 것 + 계획서를 받거나 인쇄한 뒤 뺀 것(log). 새로 넣은 것이 위
-const txDone = () => { const z = txS(); z.plan.forEach(e => e.done ||= Date.now()); txKeep(); txDraw(); };
-function txLogHTML() {
-  const z = txS(), inP = new Set(z.plan.map(e => e.id)), L = [...z.plan, ...(z.log || [])].sort((x, y) => y.id - x.id); if (!L.length) return '';
-  const day = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
-  const row = e => `<li><span class="chip ${e.k === 'swap' ? 'd2' : 'pub'}">${e.k === 'swap' ? '교체' : '보강'}</span><span>${esc(txSay(e.a))} ${e.k === 'swap' ? '⇄ ' + esc(e.B.join('·') + ' ' + txSay(e.b)) : '→ ' + esc(e.who) + ' 선생님'}</span><small>${day(e.id)} 넣음${e.done ? ` · ${day(e.done)} 받음` : ''}</small>${inP.has(e.id) ? '' : `<button type="button" class="linkbtn" data-act="txLogDel" data-v="${e.id}">지우기</button>`}</li>`;
-  return `<div class="card txlog" id="txLog"><div class="txwk"><b>📋 교체·보강 내역 ${L.length}건</b>${z.mode && z.plan.length ? '<button type="button" class="linkbtn" data-act="txGoPlan">계획서 보기 ↓</button>' : ''}</div><ul>${L.slice(0, 5).map(row).join('')}</ul>${L.length > 5 ? `<details${z.logOpen ? ' open' : ''}><summary data-act="txLogMore">지난 내역 ${L.length - 5}건 더 보기</summary><ul>${L.slice(5).map(row).join('')}</ul></details>` : ''}</div>`;
-}
+const txKeep = () => LS.set(txKey(), JSON.stringify({ plan: txS().plan, F: txS().F }));
+// 받거나 인쇄한 계획서는 다음에 열 때 비움. 교체 내역은 남기지 않음(사용자 결정 2026-12-22)
+const txDone = () => { txS().plan.forEach(e => e.done ||= Date.now()); txKeep(); };
 // 계획서에 이미 넣은 것까지 셈해서, 그 시간에 수업이 있으면 까닭을 돌려줌
 function txBusy(t, date, p) {
   for (const e of txS().plan) { const A = e.a.date === date && e.a.p === p, B = e.b && e.b.date === date && e.b.p === p;
@@ -7284,8 +7279,8 @@ function txHTML() {
   const up = txAdmin() ? txUpHTML() : '';
   if (!B) return `<div class="card"><b>${esc(txTermName(txTerm(z.wk)))} 선생님 시간표가 아직 없어요.</b><span class="muted">${txAdmin() ? '아래에서 선생님별 주간시간표 엑셀을 한 번 올리면, 그 뒤로는 나이스 자료로 주마다 저절로 바뀌어요.' : '학교 관리자가 선생님별 주간시간표를 올리면 쓸 수 있어요.'}</span>${z.wk !== nzWeekStart(nzToday()) ? '<div><button class="btn sm" data-act="txNow">이번 주로</button></div>' : ''}</div>${up}`;
   const names = B.t.map(x => x[0]), who = `<label class="txme">선생님 <select data-change="txMe"><option value="">이름 고르기</option>${names.map(n => `<option${n === z.me ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
-  if (!z.mode) return `<div class="card">${who}<div class="txpick"><button type="button" data-act="txMode" data-v="swap"${z.me ? '' : ' disabled'}><b>🔄 수업 교체</b>같은 반을 가르치는 선생님과 수업 시간을 서로 바꿔요.</button><button type="button" data-act="txMode" data-v="cover"${z.me ? '' : ' disabled'}><b>🙋 보강</b>그 시간에 수업이 없는 선생님이 대신 들어가요.</button></div>${z.me ? '' : '<span class="muted">먼저 내 이름을 골라 주세요.</span>'}${z.plan.length ? `<span class="muted">만들던 계획서에 ${z.plan.length}건이 있어요.</span>` : ''}</div>${txLogHTML()}${txTTHTML()}${up}`;
-  return `<div class="txhead"><button class="btn" data-act="txMode" data-v="">← 뒤로</button><div class="pills" style="margin:0"><button class="pill${z.mode === 'swap' ? ' on' : ''}" data-act="txMode" data-v="swap">🔄 수업 교체</button><button class="pill${z.mode === 'cover' ? ' on' : ''}" data-act="txMode" data-v="cover">🙋 보강</button></div>${who}</div><div class="card txask">${txAsk()}</div>${txLogHTML()}${txTTHTML()}${txPlanHTML()}`;
+  if (!z.mode) return `<div class="card">${who}<div class="txpick"><button type="button" data-act="txMode" data-v="swap"${z.me ? '' : ' disabled'}><b>🔄 수업 교체</b>같은 반을 가르치는 선생님과 수업 시간을 서로 바꿔요.</button><button type="button" data-act="txMode" data-v="cover"${z.me ? '' : ' disabled'}><b>🙋 보강</b>그 시간에 수업이 없는 선생님이 대신 들어가요.</button></div>${z.me ? '' : '<span class="muted">먼저 내 이름을 골라 주세요.</span>'}${z.plan.length ? `<span class="muted">만들던 계획서에 ${z.plan.length}건이 있어요.</span>` : ''}</div>${txTTHTML()}${up}`;
+  return `<div class="txhead"><button class="btn" data-act="txMode" data-v="">← 뒤로</button><div class="pills" style="margin:0"><button class="pill${z.mode === 'swap' ? ' on' : ''}" data-act="txMode" data-v="swap">🔄 수업 교체</button><button class="pill${z.mode === 'cover' ? ' on' : ''}" data-act="txMode" data-v="cover">🙋 보강</button></div>${who}</div><div class="card txask">${txAsk()}</div>${txTTHTML()}${txPlanHTML()}`;
 }
 function txDates(l, which) {
   const z = txS(), first = nzAdd(l.date, -7 * (z['o' + which] ?? 1)); let h = '';
@@ -7335,7 +7330,7 @@ function txPlanHTML() {
   const z = txS(), F = z.F; if (!z.plan.length) return '<div class="card"><b class="txq">결보강 및 교체 계획서</b><span class="muted">위에서 수업을 골라 넣으면 여기에 학교 서식대로 채워져요.</span></div>';
   const r = txSorted(), W = [4.6, 5, 5.4, 7, 12.3, 12.3, 10.4, 5, 4.8, 5.5, 6.2, 11, 10.6], f = (k, n, t, x = '') => `<label>${n}<input id="tx-${k}" type="${t}" value="${esc(F[k])}" ${x}></label>`;
   const body = Array.from({ length: Math.max(13, r.length) }, (_, i) => { const e = r[i], v = e ? txRow(e) : Array(13).fill(''); return `<tr>${v.map((x, j) => `<td class="${j === 5 || j === 7 ? 'bl' : ''}"${e && (j === 4 || j === 5 && e.k === 'cover' || j === 11 && e.k === 'swap') ? ` contenteditable="plaintext-only" data-txe="${e.id},${j}"` : ''}>${Array.isArray(x) ? x.map(esc).join('<br>') : esc(x)}</td>`).join('')}</tr>`; }).join('');
-  return `<div class="card" id="txPlan"><b class="txq">결보강 및 교체 계획서</b><span class="muted">사이트 시간표는 바뀌지 않아요. 수업계가 나이스를 고치면 그 주 시간표에 나와요.</span>
+  return `<div class="card" id="txPlan"><b class="txq">결보강 및 교체 계획서</b><span class="muted">받은 계획서를 수업계에 내면, 수업계가 나이스를 고친 뒤 그 주 시간표에 나와요. 받은 계획서는 다음에 열 때 비워져요.</span>
    ${r.map(e => `<div class="txli"><span class="chip ${e.k === 'swap' ? 'd2' : 'pub'}">${e.k === 'swap' ? '교체' : '보강'}</span><span>${esc(txSay(e.a))} ${e.k === 'swap' ? '⇄ ' + esc(e.B.join('·') + ' ' + txSay(e.b)) : '→ ' + esc(e.who) + ' 선생님'}</span><button class="btn sm" data-act="txDel" data-v="${e.id}">빼기</button></div>`).join('')}
    <div class="txform">${f('why', '작성 사유', 'text', 'placeholder="예: 출장" list="txWhys"')}<datalist id="txWhys">${['출장', '연가', '병가', '공가', '가족돌봄휴가', '연수'].map(x => `<option>${x}`).join('')}</datalist>${f('from', '시작 시각', 'time')}${f('to', '끝 시각', 'time')}${f('sign', '결재일', 'date')}${f('home', '학급 조회·종례 (담임만)', 'text', 'placeholder="대신할 선생님"')}</div>
    <div class="actions"><button class="btn primary" data-act="txHwpx">📥 한글 파일로 받기</button><button class="btn" data-act="txPrint">🖨️ 인쇄</button></div><span class="muted">파란 바탕 칸(과목, 수업내용)은 눌러서 고칠 수 있어요.${r.length > 13 ? ' 13줄이 넘어서 한글 파일은 나뉘어 받아져요.' : ''}</span>
@@ -7403,12 +7398,9 @@ Object.assign(ACT, {
   txFilt: el => { txS().filt = el.dataset.v; txDraw(); },
   txReset: () => { const z = txS(); z.a = z.b = null; txDraw(); },
   txAdd: () => { const z = txS(), { a, b } = z; if (!a || !b) return; const e = { id: Date.now(), k: z.mode, a }; if (z.mode === 'swap') { const all = !z.w.length; Object.assign(e, { b, A: all ? [a.t, ...txMates(a)] : [a.t], B: all ? [b.t, ...txMates(b)] : [b.t] }); } else e.who = b;
-    z.plan.push(e); txKeep(); z.a = z.b = null; txDraw(); toast('계획서에 넣었어요. 내역에서 확인하고, 맨 아래 계획서에서 받아요.'); $('#txLog')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); },
-  txGoPlan: () => $('#txPlan')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-  txLogMore: () => { const z = txS(); z.logOpen = !z.logOpen; txDraw(); },
-  txLogDel: el => { if (!armed(el, '한 번 더 누르면 지워요')) return; const z = txS(); z.log = z.log.filter(e => String(e.id) !== el.dataset.v); txKeep(); txDraw(); },
-  txDel: el => { const z = txS(), x = z.plan.find(e => String(e.id) === el.dataset.v); if (x?.done) z.log = [x, ...(z.log || [])].slice(0, 100); z.plan = z.plan.filter(e => e !== x); txKeep(); z.a = z.b = null; txDraw(); },
-  txHwpx: async el => { el.disabled = true; try { const r = txSorted(), n = Math.ceil(r.length / 13); for (let i = 0; i < n; i++) { const u = URL.createObjectURL(await txHwpx(r.slice(i * 13, i * 13 + 13))), a = document.createElement('a'); a.href = u; a.download = `결보강 및 교체계획서_${txS().me}_${r[0].a.date}${n > 1 ? '_' + (i + 1) : ''}.hwpx`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 9e3); if (n > 1) await new Promise(k => setTimeout(k, 600)); } txDone(); toast('한글 파일을 받았어요.'); } catch (e) { toast('파일을 만들지 못했어요: ' + e.message); } el.disabled = false; },
+    z.plan.push(e); txKeep(); z.a = z.b = null; txDraw(); toast('계획서에 넣었어요. 다 넣었으면 한글 파일로 받아 수업계에 내 주세요.'); $('#txPlan')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+  txDel: el => { const z = txS(); z.plan = z.plan.filter(e => String(e.id) !== el.dataset.v); txKeep(); z.a = z.b = null; txDraw(); },
+  txHwpx: async el => { el.disabled = true; try { const r = txSorted(), n = Math.ceil(r.length / 13); for (let i = 0; i < n; i++) { const u = URL.createObjectURL(await txHwpx(r.slice(i * 13, i * 13 + 13))), a = document.createElement('a'); a.href = u; a.download = `결보강 및 교체계획서_${txS().me}_${r[0].a.date}${n > 1 ? '_' + (i + 1) : ''}.hwpx`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 9e3); if (n > 1) await new Promise(k => setTimeout(k, 600)); } txDone(); toast('한글 파일을 받았어요. 수업계에 내 주세요.'); } catch (e) { toast('파일을 만들지 못했어요: ' + e.message); } el.disabled = false; },
   txPrint: () => { document.querySelector('#txPrint')?.remove(); const d = document.createElement('div'); d.id = 'txPrint'; d.innerHTML = document.querySelector('.txpaper').outerHTML; document.body.append(d); document.body.classList.add('txprint'); const done = () => { document.body.classList.remove('txprint'); d.remove(); txDone(); }; addEventListener('afterprint', done, { once: true }); window.print(); },
   txUpSave: async el => { const z = txS(), u = z.up; if (!u?.t) return; if (txBase(z.wk) && !armed(el, '지금 시간표를 바꿀까요? 한 번 더')) return; el.disabled = true; try { await txSaveBase(txTerm(z.wk), { cols: u.cols, real: u.real, t: u.t }); const wk = z.wk; S.tx = null; txS().wk = wk; toast('선생님 시간표를 저장했어요.'); render(); } catch (e) { el.disabled = false; toast('저장하지 못했어요: ' + e.message); } },
 });
@@ -7423,7 +7415,7 @@ document.addEventListener('input', ev => { const t = ev.target, z = S.tx; if (!z
 HOME_CARDS.splice(HOME_CARDS.findIndex(c => c.tab === 'list') + 1, 0, { tab: 'swap', icon: '🔄', title: '시간표 교체', short: '시간표 교체', desc: '수업 교체와 보강을 골라 결보강 계획서를 만들고, 주마다 선생님 시간표를 봐요.', roles: ['teacher', 'master'] });
 CARD_CAT.swap = 't';
 MANUAL.push({ k: 'swap', icon: '🔄', t: '시간표 교체', s: [
-  { r: 'staff', d: '수업 교체나 보강을 고르고 결보강 및 교체 계획서를 한글 파일로 받는 곳이에요.', h: '이렇게 써요', l: ['**수업 교체**나 **보강**을 누르고, 노란 줄에서 내 수업을 눌러요. 위에 뜨는 날짜를 확인해요.', '바꿀 수 있는 선생님만 남고 가능한 수업이 **주황색**으로 보여요. 누른 뒤 날짜를 확인하고 **계획서에 넣기**를 눌러요.', '작성 사유, 시각, 결재일을 넣고 **한글 파일로 받기**를 눌러요.', '넣은 수업은 고르는 칸 바로 밑 **교체·보강 내역**에 짧게 남아요. 계획서를 받은 뒤에는 계획서에서 빼도 내역은 남아요. 내역은 지금 쓰는 컴퓨터에만 저장돼요.', '시간표 위 **◀ ▶**로 다른 주를 봐요. 수업계가 나이스를 고치면 그 주 시간표에 나와요. 사이트에서 바꾼다고 시간표가 바뀌지는 않아요.'], tip: ['빗금 칸은 함께 가르치는 선생님 등을 확인해야 하는 수업이에요. 칸에 마우스를 올리거나 누르면 까닭이 나와요.'] },
+  { r: 'staff', d: '수업 교체나 보강을 고르고 결보강 및 교체 계획서를 한글 파일로 받는 곳이에요.', h: '이렇게 써요', l: ['**수업 교체**나 **보강**을 누르고, 노란 줄에서 내 수업을 눌러요. 위에 뜨는 날짜를 확인해요.', '바꿀 수 있는 선생님만 남고 가능한 수업이 **주황색**으로 보여요. 누른 뒤 날짜를 확인하고 **계획서에 넣기**를 눌러요.', '작성 사유, 시각, 결재일을 넣고 **한글 파일로 받기**를 눌러요.', '받은 계획서를 **수업계에 제출**해요. 받은 계획서는 다음에 열 때 비워지고, 교체 내역은 어디에도 남지 않아요.', '시간표 위 **◀ ▶**로 다른 주를 봐요. 수업계가 나이스를 고치면 그 주 시간표에 나와요. 사이트에서 바꾼다고 시간표가 바뀌지는 않아요.'], tip: ['빗금 칸은 함께 가르치는 선생님 등을 확인해야 하는 수업이에요. 칸에 마우스를 올리거나 누르면 까닭이 나와요.'] },
   { r: 'staff', h: '선생님 시간표 올리기 (학교 관리자)', l: ['학기마다 한 번, 선생님별 주간시간표 엑셀을 **선생님 시간표 올리기**에서 올려요.', '나이스에는 선생님 이름이 없어서 이 표로 누구 수업인지 찾아요.'] } ] });
 document.head.insertAdjacentHTML('beforeend', `<style>
 .wrap:has(#txRoot){max-width:1640px}#txRoot{display:flex;flex-direction:column;gap:14px;--tf:#FFF59A;--tc:#FB9A2B}.txme{font-weight:700}.txme select{height:40px;border:1px solid var(--line2);border-radius:10px;padding:0 10px;background:#fff}
@@ -7432,7 +7424,6 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .txsteps{margin:0;padding:0;list-style:none;font-size:13px;color:var(--mute)}.txsteps .on{color:var(--blue);font-weight:700}.txsteps .done{color:#15803D}
 .txdates{gap:8px}.txd{min-width:84px;padding:5px 8px;border:1px solid var(--line2);border-radius:10px;background:#fff;line-height:1.35}.txd b{display:block;font-size:16px}.txd small{font-size:12px;color:var(--mute)}.txd:hover:enabled{border-color:var(--blue)}.txd.on{background:var(--blue);color:#fff}.txd.on small{color:#fff}.txd:disabled{background:#F1F3F6;color:#8A93A1;cursor:not-allowed}
 .txsum{background:var(--blue-bg);border-radius:10px;padding:10px 12px}.txsum span{flex:1 1 260px}.txli{border:1px solid var(--line);border-radius:10px;padding:6px 12px}.txli span:nth-child(2){flex:1 1 260px}.txform label{display:grid;gap:4px;font-size:13px;font-weight:500}.txform input{height:40px;border:1px solid var(--line2);border-radius:8px;padding:0 10px;background:#fff}
-.txlog{padding:12px 16px;gap:8px}.txlog .txwk b{font-size:15px}.txlog ul{margin:0;padding:0;list-style:none}.txlog li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:5px 0;border-top:1px solid var(--line);font-size:14px}.txlog li span:nth-child(2){flex:0 1 auto}.txlog small{color:var(--mute);font-size:12px}.txlog li .linkbtn{font-size:12px}.txlog summary{cursor:pointer;font-size:13px;color:var(--blue);padding:4px 0}
 .txleg{font-size:13px;gap:4px 14px}.txleg i{display:inline-block;width:15px;height:15px;border:1px solid #0003;vertical-align:-3px;margin-right:4px}.txscroll{overflow-x:auto}
 .txtt{border-collapse:separate;border-spacing:0;font-size:12px;background:#fff;min-width:1210px;width:100%;table-layout:fixed;border:1px solid #333}.txtt th,.txtt td{border-right:1px solid #D5DAE2;border-bottom:1px solid #D5DAE2;padding:0;text-align:center;height:37px;line-height:1.25;overflow-wrap:normal;letter-spacing:-.3px}.txtt thead th{background:#F1F4F9;height:26px}.txtt .e{border-right:2px solid #333}.txtt .no{width:30px;font-weight:400}.txtt .nm{width:88px;position:sticky;left:0;z-index:2;font-weight:500;font-size:13px}.txtt tbody .nm{background:#fff}.txtt small{display:block;font-size:11px;font-weight:400}.txtt thead small{display:inline}.txtt .offd{color:var(--red)}
 .txtt td b,.txtt td span{display:block;white-space:nowrap}#txPlan{scroll-margin-top:150px}.txtt td button{display:block;width:100%;height:37px;border:0;background:none;padding:0;font-size:12px;line-height:1.25;letter-spacing:-.3px;color:inherit}.txtt td button:hover{box-shadow:inset 0 0 0 2px var(--blue)}
@@ -7548,6 +7539,90 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .jrf.on{border-color:var(--blue);background:var(--blue-bg);color:var(--blue);font-weight:700}.jrfind select,.jrfind input{height:42px;border:1px solid var(--line2);border-radius:12px;padding:0 12px;background:#fff;min-width:0}.jrfind input{flex:1 1 180px}.jrform textarea{min-height:220px}.jrref{border:1px solid var(--line2);border-radius:12px;padding:10px 14px}.jrref summary{cursor:pointer;font-weight:700}.jrref>div{border-top:1px solid var(--line);padding:10px 0;margin-top:10px}
 @media print{.jrb.cut{max-height:none;-webkit-mask-image:none;mask-image:none}}
 </style>`);
+
+/* ===================================================================
+   🧭 논리 점검 1~5번 고치기 (2026-12-22): 학교마다 담당·권한 따로, 과목은 관리자 확인 뒤, 채점한 파일 지키기, 처음 낸 때, 지난 학년도 보기만
+   DB: supabase/migration_logic_1222.sql (막는 일은 DB가 하고, 여기는 화면 안내)
+   =================================================================== */
+/* --- 채점한 파일: 학생은 바꾸거나 지우지 못함 --- */
+const LOCK_MSG = '선생님이 채점하거나 피드백을 준 파일은 바꾸거나 지울 수 없어요. 고친 것은 \'고쳐서 다시 내기\'로 내 주세요.';
+const isLocked = f => !!f && (!!f.locked || !!f.score || !!f.note || (f.status && f.status !== 'none') || !!f.hasVoice || !!Object.keys(f.qMarks || {}).length || !!Object.keys(f.rubric || {}).length);
+const lockedForMe = f => S.user?.role === 'student' && isLocked(f);
+const reBtn = f => `<label class="btn sm" style="display:inline-flex;align-items:center">✍️ 고쳐서 다시 내기<input type="file" accept="${FILE_ACCEPT}" class="hidden" data-change="resubmit" data-id="${f.id}"></label>`;
+if (CONFIG.MODE !== 'supabase') {
+  const L = LocalStore, chk = id => { if (S.user?.role === 'student' && isLocked(L.data().files.find(x => x.id === id))) throw new Error(LOCK_MSG); };
+  const _l = L.listFiles.bind(L); L.listFiles = async (...a) => (await _l(...a)).map(f => ({ ...f, locked: isLocked(f) }));
+  const _a = L.addFile.bind(L); L.addFile = async (u, m, b) => { const p = m.prevId && L.data().files.find(x => x.id === m.prevId), same = p && (p.taskId || null) === (m.taskId || null); return _a(u, { ...m, firstAt: same ? p.firstAt || p.createdAt : Date.now() }, b); };
+  const _u = L.updateFile.bind(L); L.updateFile = async (id, p) => { const o = L.data().files.find(x => x.id === id) || {}; if (['subject', 'type', 'lessonId', 'taskId'].some(k => k in p && (p[k] || null) !== (o[k] || null))) chk(id); return _u(id, p); };
+  const _r = L.replaceBlob.bind(L); L.replaceBlob = async (id, ...a) => { chk(id); await _r(id, ...a); await _u(id, { replacedAt: Date.now() }); };
+  const _d = L.deleteFile.bind(L); L.deleteFile = async id => { chk(id); const f = L.data().files.find(x => x.id === id); await _d(id); if (f?.prevId && !L.data().files.some(x => x.prevId === f.prevId)) await _u(f.prevId, { superseded: false }); };
+}
+{ const _ef = editForm; editForm = function (x, n = 1) { if (!lockedForMe(x) && !x.taskId) return _ef(x, n);
+    if (S.editMode === 'subj' || n > 1) return `<div class="card" style="margin-top:6px;padding:12px">${lockedForMe(x) ? LOCK_MSG : '활동에 낸 파일은 교과를 옮길 수 없어요.'}<div class="actions"><button type="button" class="btn sm" data-act="cancelEdit">닫기</button></div></div>`;
+    return `<form class="card" style="margin-top:6px;padding:12px" data-submit="saveEdit" data-id="${x.id}"><label class="field">이름<input name="name" value="${esc(x.name)}"></label><input type="hidden" name="subject" value="${esc(x.subject)}"><input type="hidden" name="type" value="${esc(x.type)}"><input type="hidden" name="lessonId" value="${esc(x.lessonId || '')}"><span class="muted" style="font-size:13px">${lockedForMe(x) ? '채점한 파일이라 이름만 바꿀 수 있어요.' : '활동에 낸 파일이라 이름만 바꿀 수 있어요.'}</span><div class="actions"><button class="btn primary sm">저장</button><button type="button" class="btn sm" data-act="cancelEdit">취소</button></div></form>`; }; }
+for (const k of ['del', 'delOne']) { const _d = ACT[k]; ACT[k] = async el => { try { return await _d(el); } catch (e) { delete el.dataset.armed; toast(e.message || '지우지 못했어요.'); await reload(); } }; }
+{ const _r = CHANGE.replace; CHANGE.replace = async el => { try { return await _r(el); } catch (e) { toast(e.message || '바꾸지 못했어요.'); await reload(); } }; }
+{ const _s = SUBMIT.saveEdit; SUBMIT.saveEdit = async form => { try { return await _s(form); } catch (e) { toast('저장하지 못했어요: ' + e.message); } }; }
+{ const _m = moreStaff; moreStaff = f => _m(f) + (isLocked(f) && !pastGrade(f) ? `<div class="scorebox"><span class="muted" style="font-size:13px">채점한 파일은 학생이 바꾸거나 지우지 못해요. 잘못 낸 파일이면 선생님이 지워 주세요.</span><div class="actions" style="margin-top:6px"><button type="button" class="btn sm danger" data-act="staffDel" data-id="${f.id}">🗑️ 이 파일 지우기</button></div></div>` : ''); }
+ACT.staffDel = async el => { const f = byId(el.dataset.id); if (!f || !armed(el, '점수·피드백도 사라져요. 한 번 더')) return; el.disabled = true; try { await Store.deleteFile(f.id); S.sel = null; S.tkOpen = null; await reload(); toast('파일을 지웠어요. 학생이 다시 낼 수 있어요.'); } catch (e) { el.disabled = false; toast('지우지 못했어요: ' + e.message); } };
+
+/* --- 지난 학년도 자료는 선생님이 보기만 --- */
+function pastGrade(f) { return S.user?.role === 'teacher' && acYear(f.createdAt) < curYear(); }
+{ const _s = scoreBox, _n = noteBox, _r = rubricBox;
+  scoreBox = f => pastGrade(f) ? `<div class="scorebox"><b>${acYear(f.createdAt)}학년도 자료예요</b><div class="muted" style="font-size:13px">지난 학년도 자료는 보기만 할 수 있어요.</div>${f.score ? `<div>점수 <b>${esc(f.score)}</b></div>` : ''}${f.note ? `<div style="white-space:pre-wrap">💬 ${esc(f.note)}</div>` : ''}${f.hasVoice ? voiceUI(f, false) : ''}${rubricView(f)}</div>` : _s(f);
+  noteBox = f => pastGrade(f) ? '' : _n(f); rubricBox = f => pastGrade(f) ? '' : _r(f); }
+
+/* --- 낸 때: 처음 낸 때로 마감을 따짐. 파일을 새것으로 바꿔 끼우면 그때로 봄 --- */
+const subAt = f => f.replacedAt || f.firstAt || f.createdAt;
+const tkAt = (t, f) => Math.min(subAt(f), ...[...allFiles(), ...(S.groupFiles || [])].filter(x => x.taskId === t.id && x.owner === f.owner).map(subAt));
+const tkLate = (t, f) => !!t.due && tkAt(t, f) > dayEnd(t.due);
+const tkDay = (t, f) => { const a = tkAt(t, f), b = Math.max(f.createdAt, f.replacedAt || 0); return fmtDate(a) + (fmtDate(b) !== fmtDate(a) ? `<div class="muted" style="font-size:12px">고쳐 냄 ${fmtDate(b)}</div>` : ''); };
+
+/* --- 활동·세특: 담당 학년·반만 --- */
+const scHit = (sc, s, g, c) => sc.some(e => e.s === s && (!e.g || +e.g === +g) && (!e.c?.length || (c != null && e.c.map(Number).includes(+c))));
+const scCovers = (s, gs, cs) => { const sc = tScope(S.user); if (S.user?.role !== 'teacher' || !sc) return true; return (gs?.length ? gs : [null]).every(g => (cs?.length ? cs : [null]).every(c => sc.some(e => e.s === s && (!e.g || (g != null && +e.g === +g)) && (!e.c?.length || (c != null && e.c.map(Number).includes(+c)))))); };
+const scOnly = (L, s) => { const sc = tScope(S.user); return S.user?.role !== 'teacher' || !sc || !sc.some(e => e.s === s) ? L : L.filter(u => scHit(sc, s, u.grade, u.cls)); };
+{ const _t = taskStudents; taskStudents = function (t, all) { const L = _t(t); return all || !t.subject ? L : scOnly(L, t.subject); }; }
+{ const _f = taskForm; taskForm = function (t) { const sc = tScope(S.user), s = t ? t.subject : staffSubject(), my = S.user.role === 'teacher' && sc ? sc.filter(e => e.s === s) : []; if (!my.length || my.some(e => !e.g && !e.c?.length)) return _f(t);
+    const gs = [...new Set(my.map(e => +e.g).filter(Boolean))].sort(), any = my.some(e => !e.g), one = !t && gs.length === 1 && !any, cl = one && !my.some(e => !e.c?.length) ? [...new Set(my.flatMap(e => e.c.map(Number)))].sort((a, b) => a - b) : [];
+    const d = document.createElement('div'); d.innerHTML = _f(t); d.querySelectorAll('input[name=grades]').forEach(i => { if (!any && !gs.includes(+i.value)) i.closest('label').remove(); else if (one) i.setAttribute('checked', ''); }); if (cl.length) d.querySelector('[name=classes]').setAttribute('value', cl.join(', '));
+    const p = d.querySelector('.field .pills'), say = my.map(e => `${e.g ? e.g + '학년' : '모든 학년'}${e.c?.length ? ' ' + e.c.join('·') + '반' : ''}`).join(', '); p?.insertAdjacentHTML('afterend', `<span class="muted" style="font-weight:400;font-size:13px">내 담당: ${esc(say)}. 담당 학년·반에만 낼 수 있어요.</span>`);
+    return d.innerHTML; }; }
+{ const _s = SUBMIT.tkSave; SUBMIT.tkSave = async form => { const d = new FormData(form), old = form.dataset.id ? taskOf(form.dataset.id) : null, s = old ? old.subject : (d.get('subject') || staffSubject()), g = d.getAll('grades').map(Number), c = intList(d.get('classes'));
+    const same = old && String(old.grades || []) === String(g) && String(old.classes || []) === String(c);
+    if (!same && !scCovers(s, g, c)) return toast(g.length ? '담당하지 않는 학년·반이 들어 있어요. 학년마다 반이 다르면 나눠서 내 주세요.' : '대상 학년을 골라 주세요. 담당 학년·반에만 낼 수 있어요.'); return _s(form); }; }
+
+const rcMine = (L, s) => can('record') ? L : scOnly(L, s);
+
+/* --- 기초정보 과목은 학교 관리자가 확인한 뒤에 켜짐 --- */
+const wantOf = u => Array.isArray(u?.want) && u.want.length ? u.want : null;
+const wantList = code => (S.users || []).filter(u => u.role === 'teacher' && u.status !== 'pending' && u.id !== S.user.id && wantOf(u) && (!code || u.school === code));
+const wantScope = u => wantOf(u).flatMap(s => { const e = (tScope(u) || []).filter(x => x.s === s); return e.length ? e.map(x => ({ ...x, ...(x.c ? { c: [...x.c] } : {}) })) : [{ s }]; });
+async function wantDecide(u, ok) {
+  if (CONFIG.MODE === 'supabase') { const { error } = await Store.client().rpc('photo_subject_req_decide', { p_uid: u.uid, p_ok: ok }); if (error) throw new Error(error.message); return; }
+  const d = sbLocal(), x = { ...((d.sbUsers || {})[u.id] || {}), want: null }; if (ok) { x.scope = wantScope(u); x.subject = u.want[0]; } else if (!tSubjects(u).length) x.infoYear = null; (d.sbUsers ||= {})[u.id] = x; LocalStore.save(d);
+}
+function wantCard(code) {
+  const L = wantList(code); if (!L.length) return '';
+  return `<div class="card" id="wantCard" style="margin-bottom:12px;border-color:var(--blue)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>📝 선생님이 고른 과목 확인 ${L.length}건</b>${L.length > 1 ? '<button type="button" class="btn sm" data-act="wantAll">모두 확인</button>' : ''}</div><span class="muted" style="font-size:13px">확인하면 그 과목 학생 자료를 볼 수 있게 돼요. 새로 고른 과목은 모든 학년·반으로 켜지니, 나눠 맡으면 학년·반을 정해 주세요.</span>
+   ${L.map(u => `<div class="wantrow"><span><b>${esc(u.name)}</b> <span class="muted">${esc(u.id)}</span><br><span class="muted">지금</span> ${esc(tSubjects(u).join(', ') || '없음')} → <b>${wantOf(u).map(esc).join(', ')}</b></span><span class="actions"><button type="button" class="btn sm primary" data-act="wantOk" data-u="${esc(u.id)}">확인</button><button type="button" class="btn sm" data-act="wantEdit" data-u="${esc(u.id)}">학년·반 정하기</button><button type="button" class="btn sm" data-act="wantNo" data-u="${esc(u.id)}">돌려보내기</button></span></div>`).join('')}</div>`;
+}
+{ const _t = ssTeachers; ssTeachers = code => wantCard(code) + _t(code); }
+const wantRun = async (L, ok, msg) => { try { for (const u of L) await wantDecide(u, ok); toast(msg); } catch (e) { toast('처리하지 못했어요: ' + e.message); } S.users = await Store.users(); S.ssT = null; render(); };
+Object.assign(ACT, {
+  wantOk: el => { const u = (S.users || []).find(x => x.id === el.dataset.u); if (u) { el.disabled = true; return wantRun([u], true, `${u.name} 선생님 과목을 켰어요.`); } },
+  wantNo: el => { const u = (S.users || []).find(x => x.id === el.dataset.u); if (u && armed(el, '한 번 더 누르면 돌려보내요')) return wantRun([u], false, '돌려보냈어요. 지금 과목은 그대로예요.'); },
+  wantAll: el => { if (armed(el, '모두 켤까요? 한 번 더')) return wantRun(wantList(ssSchool()), true, '모두 확인했어요.'); },
+  wantEdit: el => { const u = (S.users || []).find(x => x.id === el.dataset.u); if (!u) return; S.ssT = { id: u.id, scope: wantScope(u), dirty: true }; render(); document.querySelector('.ssright')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+  biAgain: () => { S.bi = null; S.biForce = true; render(); scrollTo(0, 0); },
+  biBack: () => { S.biForce = false; S.bi = null; render(); },
+});
+{ const c = HOME_CARDS.find(x => x.tab === 'school'), _b = c?.badge; if (c) c.badge = () => { const n = S.user.role === 'master' || can('admin') ? wantList(S.user.role === 'master' ? '' : S.user.school).length : 0; return n ? `과목 확인 ${n}건` : _b ? _b() : ''; }; }
+{ const _h = homePage; homePage = function () { const u = S.user, w = u.role === 'teacher' && wantOf(u), no = u.role === 'teacher' && !w && !tSubjects(u).length && !can('admin'); return (w || no ? `<div class="card" id="wantMe" style="margin-bottom:12px;border-color:var(--blue)"><b>${w ? '⏳ 학교 관리자 선생님의 과목 확인을 기다리고 있어요' : '담당 과목이 아직 없어요'}</b><span>${w ? `고른 과목: ${w.map(esc).join(', ')}. 확인되면 이 과목 학생 자료가 보여요.` : '가르치는 과목을 골라 주세요. 학교 관리자 선생님이 확인하면 학생 자료가 보여요.'}</span><div class="actions"><button type="button" class="btn sm" data-act="biAgain">${w ? '다시 고르기' : '과목 고르기'}</button></div></div>` : '') + _h(); }; }
+// 담당 과목이 없는 선생님은 과목 화면을 열지 않음
+const NEED_SUBJ = ['board', 'list', 'tasks', 'sheet', 'record'];
+{ const _t = ACT.tab; ACT.tab = el => { const u = S.user; if (u?.role === 'teacher' && !tSubjects(u).length && NEED_SUBJ.includes(el.dataset.v) && !(el.dataset.v === 'record' && can('record'))) return toast(wantOf(u) ? '학교 관리자 선생님이 과목을 확인하면 쓸 수 있어요.' : '담당 과목이 정해지면 쓸 수 있어요.'); S.biForce = false; return _t(el); }; }
+document.head.insertAdjacentHTML('beforeend', '<style>.wantrow{display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.wantrow>span:first-child{flex:1 1 240px}</style>');
 
 (async function start() {
   if (CONFIG.MODE === 'supabase' && !window.supabase) { $('#app').innerHTML = '<div class="login"><div class="card">Supabase 프로그램을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.<button class="btn" data-act="clearSetup">테스트 모드로 돌아가기</button></div></div>'; return; }

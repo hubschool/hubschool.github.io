@@ -653,7 +653,7 @@ async function buildDocView(node, f) {
   const ext = fileExt(f), kind = docType(ext)[0];
   const say = t => { const w = node.querySelector('.docwait'); if (w) w.textContent = t; };
   if (kind === 'hwp') say('⏳ 한글 문서를 여는 중이에요… (처음 한 번은 10초쯤 걸려요)');
-  const blob = await Store.blob(f); if (!blob) throw new Error('파일을 받지 못했어요.');
+  const blob = f.blob || await Store.blob(f); if (!blob) throw new Error('파일을 받지 못했어요.');
   const buf = await blob.arrayBuffer();
   const pages = [], MAXP = 40;
   const done = (more) => { node.replaceChildren(...pages); if (more) node.insertAdjacentHTML('beforeend', `<div class="docmore">앞의 ${MAXP}쪽까지만 보여요. 나머지는 내려받아 보세요.</div>`); };
@@ -693,7 +693,7 @@ async function buildDocView(node, f) {
     const v = new V({ autoChartRerenderDelayMs: 0 });
     await v.loadFile(buf);
     const n = v.getSlideCount();
-    for (let i = 0; i < Math.min(n, MAXP); i++) { const d = (v.getSlideDimensions && v.getSlideDimensions()) || { cx: 16, cy: 9 }, c = document.createElement('canvas'); c.width = 1280; c.height = Math.round(1280 * d.cy / d.cx); await v.renderSlide(i, c); pageBox(c, i, n); }
+    for (let i = 0; i < Math.min(n, MAXP); i++) { const d = (v.getSlideDimensions && v.getSlideDimensions()) || { cx: 16, cy: 9 }, c = document.createElement('canvas'); c.width = 1280; c.height = Math.round(1280 * d.cy / d.cx); await v.renderSlide(i, c); c.removeAttribute('style'); pageBox(c, i, n); }
     done(n > MAXP); try { v.destroy(); } catch { } return;
   }
   // 워드·엑셀·메모: 글자로 그린 결과를 스크립트가 돌지 않는 상자(iframe sandbox)에 넣어 보여 줌
@@ -717,7 +717,8 @@ async function buildDocView(node, f) {
   }
   const fr = document.createElement('iframe'); fr.className = 'docframe'; fr.title = f.name; fr.setAttribute('sandbox', 'allow-same-origin');
   fr.srcdoc = `<!doctype html><meta charset="utf-8"><base target="_blank">${css}${html}`;
-  fr.onload = () => { try { fr.style.height = Math.min(4000, fr.contentDocument.documentElement.scrollHeight + 4) + 'px'; } catch { } };
+  fr.onload = () => { try { const d = fr.contentDocument, se = d.querySelector('section.docx'), k = se ? fr.clientWidth / (se.offsetWidth + 24) : 1; if (k < 1 && k > 0) d.querySelector('.docx-wrapper').style.zoom = k; // 워드 쪽이 칸보다 넓으면 줄여서 다 보이게
+    fr.style.height = Math.min(4000, fr.contentDocument.documentElement.scrollHeight + 4) + 'px'; } catch { } };
   node.replaceChildren(fr);
 }
 
@@ -6045,10 +6046,10 @@ function mzNoteHTML(id, pop) {
      ${!n.mine ? `<button type="button" class="btn sm" data-act="mzStar" data-v="${id}">${n.star ? '★ 중요 풀기' : '☆ 중요'}</button>` : ''}
      ${sched && n.mine ? `<button type="button" class="btn sm danger" data-act="mzCancel" data-v="${id}">예약 취소</button>` : n.folder === 'trash' ? `<button type="button" class="btn sm" data-act="mzNF" data-v="${id}" data-f="${n.mine ? 'sent' : 'inbox'}">되살리기</button><button type="button" class="btn sm danger" data-act="mzNF" data-v="${id}" data-f="gone">완전히 지우기</button>` : `<button type="button" class="btn sm" data-act="mzNF" data-v="${id}" data-f="trash">🗑️ 삭제</button>${n.mine && n.n_read < n.n_to ? `<button type="button" class="btn sm" data-act="mzRecall" data-v="${id}" title="아직 안 읽은 사람의 쪽지함에서 빼요">↩️ 회수</button>` : ''}`}
      ${!n.mine ? `<button type="button" class="btn sm" data-act="mzReport" data-k="note" data-v="${id}" title="신고">🚨</button>` : ''}${pop ? '' : `<button type="button" class="btn sm" data-act="mzPop" data-v="note:${id}">↗ 새 창</button>`}</span></div>
-   <div class="mznbody">${esc(n.body).replace(/\n/g, '<br>').replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>') || '<span class="muted">(내용 없음)</span>'}</div>
-   ${n.files?.length ? `<div class="mznfiles">${n.files.map(f => mzFileCard(f, n.mine)).join('')}</div>` : ''}
+   <div class="${mzPvNow(id) ? 'mznsplit' : ''}"><div class="mznmain"><div class="mznbody">${esc(n.body).replace(/\n/g, '<br>').replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>') || '<span class="muted">(내용 없음)</span>'}</div>
+   ${n.files?.length ? mzNoteFiles(n) : ''}
    ${n.mine && n.receipt ? `<div class="mzread"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>👀 읽음 확인</b><span class="muted">${T ? `${T.length}명 중 ${T.filter(t => t.read_at).length}명 읽음` : '불러오는 중…'}</span>${T ? `<div class="mzbar"><i style="width:${T.length ? Math.round(T.filter(t => t.read_at).length / T.length * 100) : 0}%"></i></div>` : ''}${T && T.some(t => !t.read_at) && !sched ? `<button type="button" class="btn sm" data-act="mzResend" data-v="${id}">안 읽은 ${T.filter(t => !t.read_at).length}명에게 다시 보내기</button>` : ''}</div>
-     ${T ? `<div class="scroll" style="max-height:360px"><table class="t"><thead><tr><th>받는 사람</th><th>읽은 시각</th>${n.files?.length ? '<th>붙임 받음</th>' : ''}</tr></thead><tbody>${T.sort((a, b) => (!!a.read_at - !!b.read_at) || String(a.label).localeCompare(String(b.label), 'ko', { numeric: true })).map(t => `<tr><td>${esc(t.name)} <span class="muted">${esc(t.label || '')}</span></td><td>${t.read_at ? mzFull(t.read_at) : '<span class="chip r mzc">안 읽음</span>'}</td>${n.files?.length ? `<td>${t.got?.length ? `${t.got.length}/${n.files.length}개` : '—'}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : ''}</div>` : ''}
+     ${T ? `<div class="scroll" style="max-height:360px"><table class="t"><thead><tr><th>받는 사람</th><th>읽은 시각</th>${n.files?.length ? '<th>붙임 받음</th>' : ''}</tr></thead><tbody>${T.sort((a, b) => (!!a.read_at - !!b.read_at) || String(a.label).localeCompare(String(b.label), 'ko', { numeric: true })).map(t => `<tr><td>${esc(t.name)} <span class="muted">${esc(t.label || '')}</span></td><td>${t.read_at ? mzFull(t.read_at) : '<span class="chip r mzc">안 읽음</span>'}</td>${n.files?.length ? `<td>${t.got?.length ? `${t.got.length}/${n.files.length}개` : '—'}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : ''}</div>` : ''}</div>${mzPvPane(n)}</div>
   </div>`;
 }
 
@@ -6462,7 +6463,7 @@ CARD_CAT.msg = 's';
 { const _hc = homeCards; homeCards = () => _hc().map(c => !c.locked ? c : S.user.role === 'master' ? { ...c, locked: false } : c.tab === 'sheet' ? c : { ...c, icon: '🔒', desc: MZ_LOCK_TXT }); }
 MANUAL.push({ k: 'msg', icon: '💬', t: '메신저', s: [
   { r: MZ_LOCK ? 'master' : 'all', d: '선생님, 학생과 대화하고 쪽지를 주고받는 곳이에요. 글은 어디서나, 붙임 파일은 학교 인터넷에서만 돼요.', h: '대화', l: ['홈 오른쪽이나 **💬 메신저**에서 **👥 사람**을 두 번 누르면 1:1 대화가 새 창으로 열려요.', '**＋ 새 대화방**에서 여러 명을 골라 단체방을 만들어요. **선생님만 글쓰기**를 켜면 공지방이 돼요.', '글 옆 숫자는 아직 안 읽은 사람 수예요.', '목록의 **⋯**(또는 오른쪽 클릭)에서 **채팅방 나가기**, 알림 끄기를 해요. 1:1을 나가면 지난 대화가 내 화면에서만 지워져요.', '**🔔**에서 조용한 시간과 소리를 정해요. 상태를 **수업 중**으로 두면 소리와 창이 꺼져요.'] },
-  { r: MZ_LOCK ? 'master' : 'all', h: '쪽지', l: ['**✉️ 쪽지 쓰기**에서 반 전체나 여러 명을 골라 한꺼번에 보내요.', '붙임은 **내 컴퓨터**, **자료실**, **올린 자료**에서 고르거나 끌어다 놓아요. 한 파일 3MB, 10개까지예요. 실행 파일, 매크로 문서, 암호를 건 압축은 막아요. 더 큰 파일은 정식 출시하면 보낼 수 있어요.', '보낸 쪽지에서 누가 읽었는지 보고, **안 읽은 사람에게 다시 보내기**를 해요.', '쪽지는 **⋯ → 삭제**나 **☑ 골라서 삭제**로 지워요. 휴지통에서 되살릴 수 있고, 상대방 쪽지함에는 남아요.', '잘못 보낸 쪽지는 **↩️ 회수**로 아직 안 읽은 사람에게서 거둘 수 있어요.', '대화방 글 옆 **😊**로 공감, **📌**로 공지 고정(10개까지), 입력칸 왼쪽 **📊**로 설문을 만들어요.', '홈에서는 메신저 **맨 아래 손잡이**를 위아래로 끌어 길이를 바꿀 수 있어요. 시간표 크기는 그대로이고 내 화면에만 적용돼요. 손잡이를 두 번 누르면 처음 길이로 돌아가요.', '**최적화**를 누르면 메신저만 작은 창으로 떠요. 작은 창의 **🔍 확대**를 누르면 웹페이지로 돌아와요.', '쪽지는 1년 뒤 지워져요. 남길 쪽지는 **🗂️ 보관**에 넣어 주세요.'] },
+  { r: MZ_LOCK ? 'master' : 'all', h: '쪽지', l: ['**✉️ 쪽지 쓰기**에서 반 전체나 여러 명을 골라 한꺼번에 보내요.', '붙임은 **내 컴퓨터**, **자료실**, **올린 자료**에서 고르거나 끌어다 놓아요. 한 파일 3MB, 10개까지예요. 실행 파일, 매크로 문서, 암호를 건 압축은 막아요. 더 큰 파일은 정식 출시하면 보낼 수 있어요.', '받은 파일 옆 **👁 미리보기**를 누르면 내려받지 않고 쪽지 옆에서 바로 볼 수 있어요. PDF, 한글, 워드, 엑셀, 파워포인트, 사진이 돼요.', '보낸 쪽지에서 누가 읽었는지 보고, **안 읽은 사람에게 다시 보내기**를 해요.', '쪽지는 **⋯ → 삭제**나 **☑ 골라서 삭제**로 지워요. 휴지통에서 되살릴 수 있고, 상대방 쪽지함에는 남아요.', '잘못 보낸 쪽지는 **↩️ 회수**로 아직 안 읽은 사람에게서 거둘 수 있어요.', '대화방 글 옆 **😊**로 공감, **📌**로 공지 고정(10개까지), 입력칸 왼쪽 **📊**로 설문을 만들어요.', '홈에서는 메신저 **맨 아래 손잡이**를 위아래로 끌어 길이를 바꿀 수 있어요. 시간표 크기는 그대로이고 내 화면에만 적용돼요. 손잡이를 두 번 누르면 처음 길이로 돌아가요.', '**최적화**를 누르면 메신저만 작은 창으로 떠요. 작은 창의 **🔍 확대**를 누르면 웹페이지로 돌아와요.', '쪽지는 1년 뒤 지워져요. 남길 쪽지는 **🗂️ 보관**에 넣어 주세요.'] },
   { r: 'master', h: '학교 관리자가 정하는 것', l: ['**⚙️ 학교 설정 → 💬 메신저**에서 학생끼리 1:1을 켜고 끄고, 학교 인터넷을 등록하고, 신고를 확인해요.'] } ] });
 MANUAL.push({ k: 'vault', icon: '🗄️', t: '보관 창고', s: [ { r: 'master', d: '오래된 파일을 학교 컴퓨터로 옮겨 사이트 저장 공간을 비우는 곳이에요.', h: '이렇게 써요', l: ['창고로 쓸 학교 컴퓨터에서 **설치 프로그램 받기**를 누르고, 압축을 풀어 **install.bat**을 두 번 눌러요.', '지난 학년도 학생 자료와 60일 지난 메신저 붙임이 10분마다 저절로 옮겨져요. 기준은 **📏 옮기는 기준**에서 바꿔요.', '창고에 있는 자료를 열면 **📤 꺼내기 신청** 단추가 나와요. 10분쯤 뒤에 다시 볼 수 있어요.'], tip: ['창고 자료는 그 컴퓨터에만 있어요. 가끔 외장 하드에 복사해 두세요.'] } ] });
 addEventListener("resize", () => { if (S.user && S.tab === "msg" && !MZ_POP) mzAfter(); });
@@ -6699,6 +6700,58 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 @media (max-width:760px){.mzwrap,.mzwrap.two{grid-template-columns:minmax(0,1fr);height:calc(100dvh - 190px);min-height:380px}.mzwrap.has>.mzp{display:none}.mzwrap:not(.has)>.mzcenter{display:none}.mzback{display:inline-flex}.mzhint,.mzdd{display:none}.mzm{max-width:92%}.mzchead{padding:10px 12px;flex-wrap:wrap}.mzwrap .mzinfo{display:none}}
 .chip.g{background:#E9F9E6;color:#15803D}.chip.y{background:#FFF6D6;color:#8A6100}.chip.o{background:#FDF0E6;color:#C2410C}.chip.r{background:#FDECEC;color:#B42318}.mzattb label.btn{display:inline-flex;align-items:center}.mzinfo .chip,.card>.chip{align-self:flex-start}
 @media (max-width:760px){body.mztab #sfb{display:none!important}}
+</style>`);
+
+/* ===================================================================
+   👁 쪽지 붙임 미리보기: 파일 옆 '미리보기'를 누르면 쪽지 오른쪽(좁은 화면은 아래)에 보여 줌
+   누를 때만 파일을 불러오고 컴퓨터에 저장하지 않음. inline 요청이라 '붙임 받음'으로 기록되지 않음
+   =================================================================== */
+const mzPvImg = f => /\.(png|jpe?g|gif|webp|bmp)$/i.test(f?.name || '');
+const mzPvOk = f => !!f && !f.archived && (mzPvImg(f) || /\.(pdf|hwpx?|docx|xlsx?|csv|pptx|txt)$/i.test(f.name || ''));
+const mzPvNow = nid => { const p = mzS().pv; return p && p.note === nid ? p : null; };
+async function mzPvBlob(id) {
+  const r = await MZS.get([id], true), x = r.files?.[0];
+  if (r.away) throw new Error('🏫 붙임 파일은 학교 인터넷에서만 볼 수 있어요.');
+  if (x?.bad) throw new Error('🚫 악성 파일로 확인돼서 지운 파일이에요.');
+  if (x?.wait) throw new Error('🛡️ 백신 검사 중이에요. 검사가 끝나면 볼 수 있어요.');
+  if (x?.archived) throw new Error('보관 창고에 있는 파일이에요.');
+  if (!x?.url) throw new Error('파일을 찾지 못했어요.');
+  const res = await fetch(x.url); if (!res.ok) throw new Error('파일을 불러오지 못했어요.'); return res.blob();
+}
+const MZ_PV = new Map(); // 최근 4개는 다시 불러오지 않음
+function mzPvNode(id) {
+  let node = MZ_PV.get(id); if (node) return node;
+  const f = mzS().meta[id] || {};
+  node = document.createElement('div'); node.className = 'docpages'; node.innerHTML = '<div class="docwait">⏳ 미리보기를 준비하고 있어요…</div>';
+  MZ_PV.set(id, node); if (MZ_PV.size > 4) MZ_PV.delete(MZ_PV.keys().next().value);
+  (async () => {
+    try {
+      const blob = await mzPvBlob(id);
+      if (mzPvImg(f)) { const im = new Image(); im.alt = f.name; im.className = 'mzpvimg'; im.src = URL.createObjectURL(blob); node.replaceChildren(im); }
+      else await buildDocView(node, { id, name: f.name, ext: extOfName(f.name), blob });
+    } catch (e) { MZ_PV.delete(id); const own = /[가-힣]/.test(e.message || ''); if (!own) console.error(e); node.innerHTML = `<div class="empty">${own ? esc(e.message) : '이 파일은 미리보기를 만들지 못했어요.<br><b>⬇️ 받기</b>를 눌러 열어 보세요.'}</div>`; }
+  })();
+  return node;
+}
+function mzPvMount() {
+  const box = document.getElementById('mzPv'); if (!box) return; const node = mzPvNode(box.dataset.f);
+  if (node.parentNode !== box) { box.replaceChildren(node); box.scrollTop = node._top || 0; box.onscroll = () => { node._top = box.scrollTop; }; }
+}
+function mzNoteFiles(n) {
+  const z = mzS(), p = mzPvNow(n.id);
+  return `<div class="mznfiles">${n.files.map(id => { const f = z.meta[id], card = mzFileCard(id, n.mine), on = p?.f === id;
+    return `<div class="mzfrow${on ? ' on' : ''}">${card}${mzPvOk(f) && card.includes('data-act="mzGet"') ? `<button type="button" class="btn sm mzpvb" data-act="mzPv" data-n="${esc(n.id)}" data-v="${id}" aria-pressed="${on}">${on ? '✕ 닫기' : '👁 미리보기'}</button>` : ''}</div>`; }).join('')}</div>`;
+}
+function mzPvPane(n) {
+  const p = mzPvNow(n.id), f = p && mzS().meta[p.f]; if (!f) return '';
+  return `<section class="mzpv" aria-label="붙임 미리보기"><div class="mzpvh"><b>${mzFileIcon(f.name)} ${esc(f.name)}</b><button type="button" class="btn sm" data-act="mzGet" data-v="${p.f}">⬇️ 받기</button><button type="button" class="btn sm" data-act="mzPv" data-n="${esc(n.id)}" data-v="${p.f}" aria-label="미리보기 닫기">✕</button></div><div class="docview" id="mzPv" data-f="${p.f}"></div></section>`;
+}
+ACT.mzPv = el => { const z = mzS(), on = mzPvNow(el.dataset.n)?.f === el.dataset.v; z.pv = on ? null : { note: el.dataset.n, f: el.dataset.v }; render(); if (!on) { const s = document.querySelector('.mzpv'), c = s?.closest('.mznoteview'); if (c && c.clientWidth < 720) c.scrollTop += s.getBoundingClientRect().top - c.getBoundingClientRect().top - 8; } };
+{ const _a = mzAfter; mzAfter = () => { _a(); mzPvMount(); }; }
+document.head.insertAdjacentHTML('beforeend', `<style>
+.mznoteview{container-type:inline-size}.mznmain{display:flex;flex-direction:column;gap:12px;min-width:0}.mznmain .mznfiles{display:grid;grid-template-columns:minmax(0,auto) auto;justify-content:start;gap:8px}.mzfrow{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center}.mzfrow .mzfile{width:100%;box-sizing:border-box}.mzfrow.on .mzfile{border-color:#2466C2;background:#F1F6FD}.mzpvb{flex:none}
+.mzpv{display:flex;flex-direction:column;gap:8px;min-width:0;border:1px solid var(--line2);border-radius:16px;padding:10px;background:#fff;box-sizing:border-box}.mzpvh{display:flex;align-items:center;gap:6px}.mzpvh b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px}.mzpv .docview{max-height:none}.mzpvimg{max-width:100%;height:auto;border-radius:6px;background:#fff}
+@container (min-width:720px){.mznsplit{display:grid;grid-template-columns:minmax(240px,2fr) minmax(0,3fr);gap:18px;flex:1;min-height:0}.mznsplit>.mznmain{overflow:auto}.mznsplit>.mzpv{min-height:0}.mznsplit .docview{flex:1;min-height:0;max-height:none}}
 </style>`);
 
 /* ===================================================================

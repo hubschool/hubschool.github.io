@@ -6592,7 +6592,7 @@ try {
 } catch { Log ('오류: ' + $_.Exception.Message); exit 1 } finally { $mx.ReleaseMutex() }
 `;
 document.head.insertAdjacentHTML('beforeend', `<style>
-.homewrap{grid-template-columns:minmax(0,1fr) 380px}.homeside{position:sticky;top:84px}
+.homewrap{grid-template-columns:minmax(0,1fr) 380px}
 .nz2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,1fr);gap:10px;align-items:start}.nz2 .nzside{position:static;margin:0;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:none;padding:12px 14px}
 @media (max-width:1280px){.homewrap .nz2{grid-template-columns:minmax(0,1fr)}}@media (max-width:1100px){.homewrap{grid-template-columns:minmax(0,1fr)}.homeside{position:static;order:-1}}@media (max-width:900px){.nz2{grid-template-columns:minmax(0,1fr)}}
 .mzp{display:flex;flex-direction:column;gap:8px;padding:12px;min-height:0}.mzhome{height:calc(100vh - 215px);min-height:380px;max-height:760px}@media (max-width:1100px){.mzhome{height:auto;max-height:420px}}
@@ -6764,13 +6764,13 @@ function homeSidePlace() {
   const tb = document.querySelector('.topbar'), fb = document.getElementById('sfb'), foot = (fb && fb.offsetHeight ? innerHeight - fb.getBoundingClientRect().top : 0) + 12, y0 = a.parentElement.getBoundingClientRect().top + scrollY;
   const h = Math.max(innerHeight - y0 - foot, Math.min(560, innerHeight - (tb ? tb.offsetHeight : 0) - foot - 10), 320); // 화면이 낮으면 위로 조금 올라가서 고정
   a.style.top = Math.min(y0, innerHeight - foot - h) + 'px'; a.style.height = h + 'px';
-  const mh = mzhGet(), wk = a.querySelector('.nzside'); if (!mh || !a.querySelector('.mzhome')) return; const B = document.body, was = B.classList.contains('mzuh'); B.classList.remove('mzuh'); const wh = wk ? wk.offsetHeight : 0; B.style.setProperty('--wkH', wh + 'px'); if (was) B.classList.add('mzuh');
-  const all = mh + (wk ? wh + 12 : 0); let top = Math.min(y0, innerHeight - foot - all); if (mzhD) top = mzhD.d ??= top; a.style.height = all + 'px'; a.style.top = top + 'px';
+  const wk = a.querySelector('.nzside'); if (!a.querySelector('.mzhome')) return; const wh = wk ? wk.offsetHeight + 12 : 0; // 시간표는 전체 높이, 메신저가 남는 자리를 씀
+  const all = (mzhGet() || Math.max(320, h - wh)) + wh; let top = Math.min(y0, innerHeight - foot - all); if (mzhD) top = mzhD.d ??= top; a.style.height = all + 'px'; a.style.top = top + 'px';
 }
 { const _r = render; render = function (...a) { const t = document.querySelector('.homeside .nzside')?.scrollTop, r = _r.apply(this, a); homeSidePlace(); const e = t && document.querySelector('.homeside .nzside'); if (e) e.scrollTop = t; return r; }; }
 addEventListener('resize', homeSidePlace);
 document.head.insertAdjacentHTML('beforeend', `<style>
-.home>.hello,.home>.notes{margin-bottom:12px}.homeside{display:flex;flex-direction:column;gap:12px;min-width:0}.homeside .mzhome{flex:1 1 0;height:auto;max-height:none;min-height:250px;margin:0}.homeside .nzside{position:static;flex:0 1 auto;max-height:43%;overflow:auto;margin:0;padding:10px 14px;gap:6px}.homeside .mzhome{gap:7px;padding:10px 12px}.homeside .mzhint{display:none}.homeside .nztt td{height:24px;padding:2px}.wkfold{margin-left:auto;font-size:12.5px}.homeside .mzlist{overscroll-behavior:contain;scrollbar-width:thin}
+.home>.hello,.home>.notes{margin-bottom:12px}.homeside{display:flex;flex-direction:column;gap:12px;min-width:0}.homeside .mzhome{flex:1 1 0;height:auto;max-height:none;min-height:250px;margin:0}.homeside .nzside{position:static;flex:none;margin:0;padding:10px 14px;gap:6px}.homeside .mzhome{gap:7px;padding:10px 12px}.homeside .mzhint{display:none}.homeside .nztt td{height:24px;padding:2px}.wkfold{margin-left:auto;font-size:12.5px}.homeside .mzlist{overscroll-behavior:contain;scrollbar-width:thin}
 @media (max-width:1100px){.homewrap{display:flex;flex-direction:column;align-items:stretch}.homeside{display:contents}.homeside .mzhome{order:-1;flex:none;max-height:420px}.homeside .nzside{order:2;max-height:none}.homewrap .homemain{order:1}}
 </style>`);
 
@@ -6780,7 +6780,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
    좁은 화면(1100px 이하)·행정실은 예전 배치 그대로
    =================================================================== */
 const HL_N = 60, HL_GAP = 16, HL_MIN = 11, HL_WIDE = 1100;
-const HL_B = { hello: '👋 인사말·알림', news: '🔔 새 소식', cards: '🗂️ 메뉴 카드', school: '🏫 오늘의 학교', mz: '💬 메신저', wk: '⏰ 한 주 시간표' }, HL_H = ['mz', 'wk', 'school', 'news']; // 높이도 바꿀 수 있는 칸
+const HL_B = { hello: '👋 인사말·알림', news: '🔔 새 소식', cards: '🗂️ 메뉴 카드', school: '🏫 오늘의 학교', mz: '💬 메신저', wk: '⏰ 한 주 시간표' }, HL_H = ['mz', 'school', 'news']; // 높이도 바꿀 수 있는 칸 (시간표는 늘 전체가 보이게)
 let hlDrag = null, hlLate = false, hlRO = null;
 const hlOk = L => L && L.b && Object.keys(HL_B).some(k => L.b[k]) ? L : null;
 const hlEditing = () => !!S.hlEdit && S.user?.role === 'master';
@@ -6799,19 +6799,19 @@ function hlStack(I) { I.sort((a, b) => a.s - b.s || a.x - b.x); I.forEach((a, i)
 function hlPlace() {
   const box = document.getElementById('hl'), L = hlCur(); document.body.classList.toggle('hledb', !!box && hlEditing()); if (!box || !L) return;
   const ed = hlEditing(), cw = box.clientWidth, col = cw / HL_N, sc = ed ? 1 : Math.min(1, Math.max(.8, cw / (L.W || cw)));
-  const I = [...box.children].map(el => { const k = el.dataset.b, b = L.b[k], i = el.firstElementChild, c = i.firstElementChild, fold = k === 'wk' && !!LS.get('photo-site.wkFold');
+  const I = [...box.children].map(el => { const k = el.dataset.b, b = L.b[k], i = el.firstElementChild, c = i.firstElementChild;
     el.style.left = b.x * col + 'px'; el.style.width = b.w * col - (b.x + b.w < HL_N ? HL_GAP : 0) + 'px'; const z = +((b.z || 1) * sc).toFixed(3); c.style.zoom = z === 1 ? '' : z;
-    const uh = k === 'mz' && !ed ? mzhGet() : 0, fh = b.h && !fold ? b.h : 0; i.classList.toggle('fix', !!fh); i.style.height = fh ? fh + 'px' : ''; return { k, el, i, x: b.x, w: b.w, s: hlDrag?.k === k ? hlDrag.s : b.y, fh, uh, h: fh || i.offsetHeight, p: !!b.p && !ed }; });
+    const uh = k === 'mz' && !ed ? mzhGet() : 0, fh = b.h && k !== 'wk' ? b.h : 0; i.classList.toggle('fix', !!fh); i.style.height = fh ? fh + 'px' : ''; return { k, el, i, x: b.x, w: b.w, s: hlDrag?.k === k ? hlDrag.s : b.y, fh, uh, h: fh || i.offsetHeight, p: !!b.p && !ed }; });
   hlStack(I);
   const y0 = box.getBoundingClientRect().top + scrollY, tb = document.querySelector('.topbar')?.offsetHeight || 0, fb = document.getElementById('sfb'), foot = (fb && fb.offsetHeight ? innerHeight - fb.getBoundingClientRect().top : 0) + 12, room = innerHeight - foot - tb - 10;
   // 고정한 칸: 이어진 것끼리 화면에 들어가게 줄이고, 필요한 만큼만 위로 올려 고정
   const seen = new Set(), up = new Map(); for (const a of I) { if (!a.p || seen.has(a)) continue; const g = [a]; seen.add(a); for (let n = 0; n < g.length; n++) for (const b of I) if (b.p && !seen.has(b) && hlHit(g[n], b)) { seen.add(b); g.push(b); }
     const top = Math.min(...g.map(b => b.y)), all = Math.max(...g.map(b => b.y + b.h)) - top, free = g.filter(b => b.fh), fs = free.reduce((s, b) => s + b.h, 0), over = all - Math.max(room, 320);
-    if (over > 0) { if (fs - over >= free.length * 120) { for (const b of free) { b.h = Math.floor(b.h * (fs - over) / fs); b.i.style.height = b.h + 'px'; } } else { g.forEach(b => { b.p = false; }); continue; } }
+    if (over > 0) { if (free.length) { const fit = Math.max(fs - over, free.reduce((s, b) => s + Math.min(b.h, b.k === 'mz' ? 320 : 120), 0)); for (const b of free) { b.h = Math.floor(b.h * fit / fs); b.i.style.height = b.h + 'px'; } } else { g.forEach(b => { b.p = false; }); continue; } }
     up.set(g, room); }
   for (const a of I) if (a.uh) { a.h = a.uh; a.i.classList.add('fix'); a.i.style.height = a.h + 'px'; } // 사용자가 바꾼 메신저 길이. 옆·아래 칸 크기는 그대로
   hlStack(I);
-  for (const [g, rm] of up) { const top = Math.min(...g.map(b => b.y)), bot = Math.max(...g.map(b => b.y + b.h)), long = bot - top > rm + 3 && g.some(b => b.uh), low = y0 + bot - (innerHeight - foot); let d = Math.max(0, long ? low : Math.min(low, y0 + top - tb - 10)); if (mzhD) d = mzhD.d ??= d; g.forEach(b => { b.st = y0 + b.y - d; }); }
+  for (const [g, rm] of up) { const top = Math.min(...g.map(b => b.y)), bot = Math.max(...g.map(b => b.y + b.h)), long = bot - top > rm + 3, low = y0 + bot - (innerHeight - foot); let d = Math.max(0, long ? low : Math.min(low, y0 + top - tb - 10)); if (mzhD) d = mzhD.d ??= d; g.forEach(b => { b.st = y0 + b.y - d; }); }
   const H = Math.max(0, ...I.map(a => a.y + a.h));
   for (const a of [...I].sort((p, q) => q.y - p.y)) { a.end = H; if (a.p) for (const b of I) if (b !== a && b.y > a.y && hlHit(a, b)) a.end = Math.min(a.end, b.p ? b.end - b.h - HL_GAP : b.y - HL_GAP);
     a.el.style.top = a.y + 'px'; a.el.style.height = (a.p ? Math.max(a.h, a.end - a.y) : a.h) + 'px'; a.i.style.position = a.p ? 'sticky' : 'relative'; a.i.style.top = a.p ? a.st + 'px' : ''; }
@@ -6824,9 +6824,9 @@ function hlMeasure() {
   const w = document.querySelector('.home').parentElement, cs = getComputedStyle(w), full = Math.min(document.querySelector('.manlay')?.clientWidth || innerWidth, innerWidth) - (document.querySelector('.manside')?.offsetWidth || 0) - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   const r0 = w.getBoundingClientRect(), mid = r0.left + r0.width / 2, x0 = mid - full / 2, col = full / HL_N, b = {};
   const put = (k, q, o = {}) => { const e = document.querySelector(q); if (!e) return; const r = e.getBoundingClientRect(), x = Math.max(0, Math.round((r.left - x0) / col)), x2 = Math.min(HL_N, Math.round((r.right + HL_GAP - x0) / col)); b[k] = { x, w: Math.max(HL_MIN, x2 - x), y: Math.round(r.top + scrollY), ...(o.h ? { h: Math.round(r.height) } : {}), ...(o.p ? { p: 1 } : {}) }; };
-  put('cards', '.homemain>.hgrid'); put('hello', '.home>.hello'); put('news', '.homemain>.news'); put('school', '.homemain>.nz'); put('mz', '.homeside .mzhome', { h: 1, p: 1 }); put('wk', '.homeside .nzside', { h: !LS.get('photo-site.wkFold'), p: 1 });
+  put('cards', '.homemain>.hgrid'); put('hello', '.home>.hello'); put('news', '.homemain>.news'); put('school', '.homemain>.nz'); put('mz', '.homeside .mzhome', { h: 1 }); put('wk', '.homeside .nzside');
   const c = b.cards; if (b.hello && c && b.mz) { b.hello.x = c.x; b.hello.w = b.mz.x + b.mz.w - c.x; } if (!b.news && c) b.news = { x: c.x, w: c.w, y: c.y - 1 }; if (!b.school && c) b.school = { x: c.x, w: c.w, y: c.y + 9000 };
-  if (b.wk && !b.wk.h) b.wk.h = 320; return { v: 1, W: Math.round(full), b };
+  return { v: 1, W: Math.round(full), b };
 }
 Object.assign(ACT, {
   hlEdit: () => { S.hlEdit = hlOk(S.homeLay) ? structuredClone(S.homeLay) : hlMeasure(); scrollTo(0, 0); render(); },
@@ -6982,7 +6982,6 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') return mzhDr
 document.head.insertAdjacentHTML('beforeend', `<style>
 .mzgrip{flex:none;height:14px;margin:-3px -12px -10px;cursor:ns-resize;touch-action:none;display:flex;align-items:center;justify-content:center}.mzgrip::after{content:"";width:46px;height:5px;border-radius:4px;background:#C5D0DF}.mzgrip:hover::after,.mzgrip:focus-visible::after,.mzhing .mzgrip::after{background:#2466C2;width:70px}.mzhing,.mzhing *{user-select:none;cursor:ns-resize!important}
 .mzuh .homeside .mzhome{flex:none;height:var(--mzH);min-height:250px;max-height:none}
-@media (min-width:1101px){.mzuh .homeside .nzside{flex:none;height:var(--wkH);max-height:none}}
 </style>`);
 
 (async function start() {

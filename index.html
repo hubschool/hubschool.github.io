@@ -7732,6 +7732,76 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 @media(max-width:760px){.txedw{grid-template-columns:minmax(0,1fr)}.txns{max-height:260px}}
 </style>`);
 
+/* ===================================================================
+   🔔 학생 수업 변경 알림 창 (2026-12-22 사용자 요청): 오늘·내일(금요일은 오늘·토·월) 바뀐 수업과 최종 시간표
+   원래 시간표 = 나이스 반 시간표에서 앞선 다섯 주 같은 요일·교시에 가장 자주 나온 과목. 시험·행사·쉬는 날은 셈에서 뺌
+   로그인하면 뜨고, 사이트를 켜 둔 채면 오전 7시에 뜸. 한 번 본 내용은 그날 다시 안 뜨고, 나이스가 또 바뀌면 다시 뜸
+   =================================================================== */
+const swDays = t => { const w = nzDate(t).getUTCDay(); return w === 5 ? [t, nzAdd(t, 1), nzAdd(t, 3)] : w === 6 ? [t, nzAdd(t, 2)] : [t, nzAdd(t, 1)]; };
+const swClub = v => /자율|동아리|봉사|진로 ?활동|창의적|창체/.test(v);
+// 나이스 줄 → { 날짜: { P: {교시: {k 견줄 이름, n 보일 이름, cv 보강, ev 행사}}, exam, off } }
+function swMap(rows) {
+  const D = {};
+  for (const x of rows) { const raw = String(x.subject || '').trim(), n = txName(raw).replace(/^\d차고사\s*/, ''), c = swClub(raw), k = c ? '창체' : neisSubjName(raw); if (!raw || !(x.period >= 1)) continue;
+    const d = D[x.date] ||= { P: {} }, o = d.P[x.period]; if (/고사/.test(raw)) d.exam = 1;
+    if (!o) d.P[x.period] = { k: k || '행사:' + n, n: n || raw, cv: /\[보강\]/.test(raw), ev: !k }; else if (!o.n.split(', ').includes(n)) { const s = [o.n, n].sort(); o.n = s.join(', '); o.k = [o.k, k].sort().join('|'); o.ev &&= !k; } }
+  for (const d in D) { const v = Object.values(D[d].P); if (v.every(x => x.ev) && !D[d].exam) D[d].off = [...new Set(v.map(x => x.n))].join(', '); }
+  return D;
+}
+// 하루: 최종 시간표와 원래와 달라진 교시
+function swDay(D, date) {
+  const t = D[date]; if (!t || t.off || t.exam) return { date, off: !t ? '수업 없음' : t.off || '', exam: t?.exam, P: t?.exam ? t.P : {}, ch: [] };
+  const past = Object.keys(D).filter(d => d < date && nzDow(d) === nzDow(date) && txTerm(d) === txTerm(date) && !D[d].off && !D[d].exam).sort().slice(-5), ch = [];
+  const N = new Set([t.P, ...past.map(d => D[d].P)].flatMap(P => Object.keys(P).map(Number)));
+  for (const p of [...N].sort((a, b) => a - b)) {
+    const now = t.P[p], V = past.map(d => D[d].P[p]).filter(x => !x?.ev), key = x => x ? x.k : '', cnt = {}; V.forEach(x => cnt[key(x)] = (cnt[key(x)] || 0) + 1);
+    const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0], l2 = V.slice(-2);
+    const moved = top && top[1] >= 2 && top[1] * 2 > V.length && top[0] !== key(now) && !(l2.length === 2 && l2.every(x => key(x) === key(now))); // 두 주 이어서 같으면 시간표 자체가 바뀐 것
+    if (moved) ch.push({ p, from: V.findLast(x => key(x) === top[0])?.n || '', to: now?.n || '', cv: now?.cv }); else if (now?.cv) ch.push({ p, from: now.n, to: now.n, cv: 1 });
+  }
+  return { date, off: '', P: t.P, ch };
+}
+async function swLoad(sc, gc) {
+  const t = nzToday(), L = swDays(t), r = await Store.account({ action: 'neis', school_code: sc.code, what: ['time'], from: nzAdd(nzWeekStart(t), -35), to: L.at(-1), grade: gc.grade, class_no: gc.cls, year: nzAY(t) });
+  if (!r.school || !r.hasKey) return null; const D = swMap(r.time || []); return { t, gc, L: L.map(d => swDay(D, d)) };
+}
+const swName = (t, d) => d === t ? '오늘' : d === nzAdd(t, 1) ? (nzDow(d) === '토' ? '토요일' : '내일') : nzDow(d) + '요일';
+function swShow(r) {
+  $('#swPop')?.remove(); const m = document.createElement('div'); m.id = 'swPop'; m.className = 'mzmodal noprint'; const back = document.activeElement;
+  const day = d => { const by = new Map(d.ch.map(c => [c.p, c])), max = Math.max(0, ...Object.keys(d.P).map(Number), ...by.keys()), nm = swName(r.t, d.date);
+    return `<section class="swday"><h3>${nm} <small>${nzLabel(d.date)}</small></h3><b class="swh">🔁 바뀐 수업</b>${d.ch.length ? `<ul class="swch">${d.ch.map(c => `<li><b>${c.p}교시</b> ${c.from === c.to ? `${esc(c.to)} <span class="swtag">보강</span>` : `<s>${esc(c.from || '수업 없음')}</s> → <strong>${esc(c.to || '수업 없음')}</strong>${c.cv ? ' <span class="swtag">보강</span>' : ''}`}</li>`).join('')}</ul>` : `<p class="muted">${d.exam ? '시험 보는 날이에요.' : '없어요.'}</p>`}
+      <b class="swh">📋 최종 시간표</b>${d.off || !max ? `<p class="muted">${esc(d.off || '수업 없음')}</p>` : `<table class="swtt"><tbody>${Array.from({ length: max }, (_, i) => { const c = by.get(i + 1), x = d.P[i + 1]; return `<tr class="${c ? 'on' : ''}"><th>${i + 1}교시</th><td>${esc(x?.n || '수업 없음')}${c ? ` <span class="swtag">${c.from === c.to ? '보강' : '변경'}</span>` : ''}</td></tr>`; }).join('')}</tbody></table>`}</section>`; };
+  m.innerHTML = `<div class="card mzmodalin swin" role="dialog" aria-modal="true" aria-label="수업 변경 내역"><div class="swtop"><b>🔔 수업 변경 내역</b><span class="muted">${r.gc.grade}학년 ${esc(r.gc.cls)}반</span></div><div class="swdays n${r.L.length}">${r.L.map(day).join('')}</div>
+    <span class="muted" style="font-size:12px">나이스 반 시간표를 앞선 주와 견준 거예요. 선택 과목·이동 수업은 다를 수 있어요.</span><button type="button" class="btn primary big" id="swOk">확인했어요</button></div>`;
+  const off = () => { m.remove(); document.removeEventListener('keydown', key); back?.isConnected && back.focus?.(); }, key = e => { if (e.key === 'Escape') off(); };
+  m.addEventListener('click', e => { if (e.target === m || e.target.id === 'swOk') off(); }); document.addEventListener('keydown', key); document.body.append(m); $('#swOk').focus({ preventScroll: true }); m.firstElementChild.scrollTop = 0;
+}
+const swSig = r => r.t + '#' + JSON.stringify(r.L.map(d => [d.date, d.ch.map(c => [c.p, c.to, c.cv ? 1 : 0])]));
+const swHour = () => new Date(Date.now() + 9 * 3600e3).getUTCHours();
+let swAt = null, swBusy = false; // 마지막으로 살펴본 때 {u 누구, d 날짜, h 시, t}
+async function swTick(login) {
+  const u = S.user; if (!u) { $('#swPop')?.remove(); swAt = null; return; } if (u.role !== 'student' || !u.grade || !u.cls || MZ_POP || swBusy) return;
+  const d = nzToday(), h = swHour(), a = swAt?.u === u.id ? swAt : null;
+  if (!login && a && !(h >= 7 && (a.d !== d || a.h < 7 || (h < 17 && Date.now() - a.t > 3600e3)))) return;
+  if (biNeed() || !$('.tabs') || document.querySelector('.pe,.ds,.pres,.lightbox,.mzmodal')) return; // 첫 로그인 안내나 그리기 중이면 끝난 뒤에
+  const sc = nzSchool(); if (!sc) return; swBusy = true;
+  try { const r = await swLoad(sc, { grade: +u.grade, cls: String(u.cls) }); if (S.user?.id !== u.id) return; swAt = { u: u.id, d, h, t: Date.now() };
+    if (!r || !r.L.some(x => x.ch.length)) return; const k = 'photo-site.swSeen.' + u.id, s = swSig(r); if (!login && LS.get(k) === s) return; LS.set(k, s); swShow(r);
+    if (document.hidden && 'Notification' in window && Notification.permission === 'granted') try { new Notification('🔔 수업 변경 내역', { body: r.L.filter(x => x.ch.length).map(x => `${swName(r.t, x.date)} ${x.ch.map(c => c.p + '교시').join(', ')}`).join(' · ') }); } catch { }
+  } catch { swAt = { u: u.id, d, h, t: Date.now() - 3300e3 }; } finally { swBusy = false; } // 못 받으면 5분 뒤 다시
+}
+setInterval(() => swTick(), 15e3); setTimeout(() => swTick(), 1500);
+{ const _l = SUBMIT.login; SUBMIT.login = async (...a) => { const was = S.user; await _l(...a); if (S.user && S.user !== was) { swAt = null; swLogin = true; swGo(); } }; }
+let swLogin = false; const swGo = async () => { for (let i = 0; i < 3 && S.user && swLogin && !biNeed() && $('.tabs'); i++) { await swTick(true); if (swAt) swLogin = false; } };
+{ const _h = nzWeekHTML; nzWeekHTML = function () { const h = _h(), gc = S.user && !nzMineOn() && nzGC(); return h && gc ? h.replace(/<\/div>$/, '<button type="button" class="btn sm" data-act="swOpen">🔔 오늘·내일 수업 변경 보기</button></div>') : h; }; }
+ACT.swOpen = async el => { const sc = nzSchool(), gc = nzGC(); if (!sc || !gc) return; el.disabled = true; try { const r = await swLoad(sc, gc); r ? swShow(r) : toast('나이스 시간표를 받지 못했어요.'); } catch (e) { toast(e.message || '나이스 시간표를 받지 못했어요.'); } el.disabled = false; };
+{ const m = MANUAL.find(x => x.k === 'home'); if (m) m.s.push({ r: 'student', h: '🔔 수업 변경 내역', l: ['나이스 시간표에서 수업이 바뀌면 로그인할 때 창이 떠요. 사이트를 켜 두었으면 **오전 7시**에 떠요.', '**오늘과 내일** 바뀐 수업과 최종 시간표가 나와요. 금요일에는 오늘·토요일·월요일이 나와요.', '다시 보려면 **⏰ 한 주 시간표** 아래 **수업 변경 보기**를 눌러요.'] }); }
+document.head.insertAdjacentHTML('beforeend', `<style>
+.mzmodalin.swin{max-width:900px}.swtop{display:flex;align-items:baseline;gap:10px}.swtop b{font-size:20px}.swdays{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.swdays.n3{grid-template-columns:repeat(3,minmax(0,1fr))}.swday{border:1px solid var(--line2);border-radius:12px;padding:12px 14px;min-width:0}.swday h3{margin:0 0 8px;font-size:18px}.swday h3 small{font-weight:400;font-size:14px;color:var(--mute)}.swday p{margin:4px 0 12px}.swh{font-size:14px}
+.swch{list-style:none;margin:6px 0 12px;padding:0;display:flex;flex-direction:column;gap:6px}.swch li{background:var(--yellow);border-radius:8px;padding:7px 10px;line-height:1.5}.swch s{color:var(--mute)}.swtag{display:inline-block;background:var(--orange-bg);color:var(--orange);border-radius:6px;padding:0 6px;font-size:12px;font-weight:700}.swtt{width:100%;border-collapse:collapse;margin-top:6px}.swtt th,.swtt td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;font-size:14px}.swtt th{width:58px;font-weight:500;color:var(--mute);white-space:nowrap}.swtt .on{background:var(--yellow)}.swtt .on td{font-weight:700}
+@media(max-width:760px){.swdays,.swdays.n3{grid-template-columns:minmax(0,1fr)}.swin #swOk{position:sticky;bottom:0}}.swin #swOk{flex:none;min-height:46px}
+</style>`);
+
 (async function start() {
   if (CONFIG.MODE === 'supabase' && !window.supabase) { $('#app').innerHTML = '<div class="login"><div class="card">Supabase 프로그램을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.<button class="btn" data-act="clearSetup">테스트 모드로 돌아가기</button></div></div>'; return; }
   if (CONFIG.MODE === 'supabase' && (!CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY)) { $('#app').innerHTML = '<div class="login"><div class="card">CONFIG에 Supabase 주소와 키를 넣어 주세요.</div></div>'; return; }

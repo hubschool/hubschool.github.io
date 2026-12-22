@@ -1196,12 +1196,14 @@ function homePage() {
   const role = { student: '학생', teacher: `${S.user.subject || ''} 선생님`, master: '마스터' }[S.user.role];
   const notes = cards.map(c => c.badge && c.badge() ? `<button class="note" data-act="tab" data-v="${c.tab}">${c.icon} ${esc(c.badge())} →</button>` : '').join('');
   const side = mzHomeSide();
-  return `<section class="home"><div class="${side ? 'homewrap' : ''}"><div class="homemain">
+  const top = `
    <div class="hello"><div><div class="muted" style="font-size:14px">${esc(role)}</div><h1 style="margin:2px 0 0">${esc(name)}${S.user.role === 'master' ? '' : '님'}, 안녕하세요! 👋</h1></div></div>
    ${notes ? `<div class="notes">${notes}</div>` : ''}
+`; // 인사말은 위에 넓게, 메신저 맨 위 = 새 소식 줄 (2026-12-22)
+  return `<section class="home">${top}<div class="homewrap"><div class="homemain">
    ${newsHTML()}${installHTML()}
    <div class="hgrid">${cards.map((c, i) => `${i && c.cat !== cards[i - 1].cat ? '<div class="hsep" aria-hidden="true"></div>' : ''}<button class="hcard c${i % 6}${c.locked ? ' locked' : ''}" data-act="tab" data-v="${c.tab}"${c.locked ? ' aria-disabled="true" style="opacity:.55;filter:grayscale(.6)"' : ''}><span class="hicon" aria-hidden="true">${c.icon}</span><span class="htxt"><b>${esc(c.title)}</b><span class="muted">${esc(c.desc)}</span>${c.badge && c.badge() ? `<span><span class="chip">${esc(c.badge())}</span></span>` : ''}</span></button>`).join('')}</div>
-   ${nzHTML()}</div>${side ? `<aside class="homeside">${side}</aside>` : ''}</div>
+   ${nzHTML()}</div><aside class="homeside">${side}${homeWeek()}</aside></div>
   </section>`;
 }
 
@@ -3874,7 +3876,7 @@ const MANUAL = [
     { r: 'all', h: '화면 둘러보기', l: ['맨 위 줄에 **메뉴 탭**이 있어요. 지금 보고 있는 탭은 진하게 표시돼요.', '왼쪽 위 **📒 학교 활동 모음집**을 누르면 언제든 홈으로 돌아가요.', '오른쪽 위 **📖 사용 설명서**를 누르면 이 설명서가 열려요.', '오른쪽 위 **🏫 학교 이름**을 누르면 내 학교를 보고 바꿀 수 있어요. (여러 학교에 다니는 선생님)', '컴퓨터에서는 화면 왼쪽에 **지금 화면 설명**이 나와요. 가장자리를 끌어 넓이를 바꾸고, **✕**로 끌 수 있어요. 끈 뒤에는 왼쪽 아래 **📖 설명** 버튼으로 다시 켭니다.'], tip: ['휴대폰에서는 메뉴 탭이 아래쪽에 있고, 옆으로 밀면 더 있어요.', '홈의 **앱처럼 설치하기**를 누르면 휴대폰 바탕화면에 아이콘이 생겨요.'] },
   ] },
   { k: 'home', icon: '🏠', t: '홈', s: [
-    { r: 'all', d: '내가 쓸 수 있는 기능이 큰 카드로 모여 있는 첫 화면이에요.', h: '이렇게 써요', l: ['카드를 누르면 그 기능 화면으로 갑니다.', '카드 아래의 노란 표시(예: "안 낸 활동 2개", "승인 대기 3명")는 지금 해야 할 일이에요. 맨 위 알림 줄을 눌러도 바로 가요.', '**🔔 새 소식**에는 새 공지, 새 피드백, 새 자료가 모여요. 다 봤으면 **모두 읽음**을 누르세요.', '**🏫 오늘의 학교**(카드 아래)에는 나이스에 올라온 급식과 학사일정 달력이 있어요. 급식은 ◀ ▶로 날짜를 옮기고, 달력은 ◀ ▶로 전달·다음 달로 가요. 가운데 **년 월 ▾**을 누르면 년도·달을 고르거나 날짜를 바로 넣을 수 있어요. 달력의 날짜를 누르면 그날 급식과 그 주 시간표로 바뀌어요.', '**⏰ 한 주 시간표**(학사일정 달력 옆)는 월~토 우리 반 시간표예요. 선생님은 학년·반을 골라 봐요.', '**⚠️ 내 알레르기**를 고르면 그 재료가 든 급식 메뉴가 빨갛게 보여요.'] },
+    { r: 'all', d: '내가 쓸 수 있는 기능이 큰 카드로 모여 있는 첫 화면이에요.', h: '이렇게 써요', l: ['카드를 누르면 그 기능 화면으로 갑니다.', '카드 아래의 노란 표시(예: "안 낸 활동 2개", "승인 대기 3명")는 지금 해야 할 일이에요. 맨 위 알림 줄을 눌러도 바로 가요.', '**🔔 새 소식**에는 새 공지, 새 피드백, 새 자료가 모여요. 다 봤으면 **모두 읽음**을 누르세요.', '**🏫 오늘의 학교**(카드 아래)에는 나이스에 올라온 급식과 학사일정 달력이 있어요. 급식은 ◀ ▶로 날짜를 옮기고, 달력은 ◀ ▶로 전달·다음 달로 가요. 가운데 **년 월 ▾**을 누르면 년도·달을 고르거나 날짜를 바로 넣을 수 있어요. 달력의 날짜를 누르면 그날 급식과 그 주 시간표로 바뀌어요.', '**⏰ 한 주 시간표**(메신저 바로 밑)는 월~토 우리 반 시간표예요. 선생님은 학년·반을 골라 봐요.', '**⚠️ 내 알레르기**를 고르면 그 재료가 든 급식 메뉴가 빨갛게 보여요.'] },
     { r: 'student', h: '학생에게', l: ['선생님이 활동을 내면 **할 일** 카드에 "안 낸 활동"이 떠요.', '선생님이 틀린 문항을 표시하면 **오답 모음** 카드에 "다시 풀 문항"이 떠요.'] },
     { r: 'staff', h: '선생님·마스터에게', l: ['가입 신청이 오면 **가입 승인**(마스터는 **계정 관리**) 카드에 숫자가 떠요.', '권한에 따라 보이는 카드가 달라요. 권한은 학교 관리자나 마스터가 **교사 권한**에서 줘요.'] },
   ] },
@@ -5059,14 +5061,12 @@ function nzHTML() {
   const head = `<div class="nzhead"><b style="font-size:17px">🏫 ${esc(r?.school?.name || sc.name || '우리 학교')} 오늘의 학교</b>
     <button class="linkbtn" data-act="nzFold" style="margin-left:auto">${z.open ? '접기 ▴' : '펼치기 ▾'}</button></div>`;
   if (!z.open) return `<div class="card nz">${head}</div>`;
-  const wk = role === 'office' ? '' : nzWeekHTML(); // 한 주 시간표는 달력 오른쪽 (2026-12-22)
   let body;
   if (err) body = `<div class="nzmsg" style="color:var(--red)">${esc(err)} <button class="btn sm" data-act="nzReload">다시 받기</button></div>`;
   else if (!r) body = '<div class="muted">나이스에서 급식·학사일정을 받아 오고 있어요…</div>';
   else if (!r.school) body = `<div class="nzmsg">나이스에서 <b>${esc(sc.name || sc.code)}</b>을(를) 찾지 못했어요.${role === 'master' ? ' 아래 <b>🔗 나이스 학교 연결</b>에서 실제 학교를 골라 이어 주세요.' : ' 마스터에게 학교 연결을 부탁해 주세요.'} <button class="btn sm" data-act="nzReload">다시 받기</button></div>`;
-  else body = `<div class="nzgrid">${nzMealHTML(r)}</div><div class="nz2">${nzCalHTML()}${wk}</div>
+  else body = `<div class="nzgrid">${nzMealHTML(r)}</div>${nzCalHTML()}
     ${r.hasKey ? '' : `<div class="muted" style="font-size:13px">ℹ️ 나이스 인증키가 아직 없어서 한 번에 5줄까지만 보여요${role === 'master' ? '. Supabase Edge Functions → Secrets에 <b>NEIS_API_KEY</b>를 넣으면 모두 보여요' : ''}.</div>`}`;
-  if (err || !r || !r.school) body += wk;
   const link = role !== 'master' ? '' : nzLinkHTML(sc, r);
   return `<div class="card nz">${head}${body}${link}<div class="muted" style="font-size:12px">자료: 나이스 교육정보 개방 포털 · 학교가 나이스에 넣은 그대로라 바뀐 내용이 늦게 보일 수 있어요.</div></div>`;
 }
@@ -5713,10 +5713,10 @@ const MZ_LOCAL = {
   addMem(d, room, uid) { if (this.inRoom(d, room, uid)) { d.mem.find(m => m.room === room && m.user === uid).hidden = false; return; } const u = this.u(uid); if (!u) return; d.mem.push({ room, user: uid, name: u.name, label: this.label(u), role: u.role, read: Date.now(), hidden: false, muted: false }); },
   async rooms() { const d = this.d(), me = S.user.id;
     return d.mem.filter(m => m.user === me && !m.hidden).map(m => { const r = this.room(d, m.room); if (!r) return null; const others = d.mem.filter(x => x.room === r.id && x.user !== me);
-      return { id: r.id, kind: r.kind, title: r.title, owner: r.owner, notice_only: r.notice, allow_files: r.files !== false, last_at: r.last, last_text: r.lastText, unread: d.msgs.filter(x => x.room === r.id && x.at > m.read && x.sender !== me && !x.deleted).length, muted: m.muted, n: d.mem.filter(x => x.room === r.id).length, others: r.kind === 'dm' ? others.map(o => ({ id: o.user, name: o.name, label: o.label, role: o.role })) : null }; })
+      return { id: r.id, kind: r.kind, title: r.title, owner: r.owner, notice_only: r.notice, allow_files: r.files !== false, last_at: r.last, last_text: (m.cleared || 0) >= r.last ? '' : r.lastText, unread: d.msgs.filter(x => x.room === r.id && x.at > m.read && x.sender !== me && !x.deleted).length, muted: m.muted, n: d.mem.filter(x => x.room === r.id).length, others: r.kind === 'dm' ? others.map(o => ({ id: o.user, name: o.name, label: o.label, role: o.role })) : null }; })
       .filter(Boolean).sort((a, b) => b.last_at - a.last_at); },
   async members(room) { return this.d().mem.filter(m => m.room === room).map(m => ({ id: m.user, name: m.name, label: m.label, role: m.role, read: m.read })); },
-  async msgs(room) { const d = this.d(); if (!this.inRoom(d, room) && S.user.role !== 'master') return []; return d.msgs.filter(x => x.room === room).slice(-200); },
+  async msgs(room) { const d = this.d(); if (!this.inRoom(d, room) && S.user.role !== 'master') return []; const cl = d.mem.find(m => m.room === room && m.user === S.user.id)?.cleared || 0; return d.msgs.filter(x => x.room === room && x.at > cl).slice(-200); },
   async openDm(other) { const me = this.me(), o = this.u(other); if (!o) throw new Error('대화 상대를 찾지 못했어요.'); if (me.role !== 'master' && o.role !== 'master' && me.school !== o.school) throw new Error('다른 학교 사람과는 대화할 수 없어요.'); if (!this.pair(me.id, other)) throw new Error('학생끼리 1:1 대화는 학교 관리자가 켜야 쓸 수 있어요.');
     const d = this.d(), k = [me.id, other].sort().join(':'); let r = d.rooms.find(x => x.dm === k);
     if (!r) { r = { id: uuid4(), kind: 'dm', dm: k, school: me.school || o.school, last: Date.now(), lastText: '' }; d.rooms.push(r); this.addMem(d, r.id, me.id); this.addMem(d, r.id, other); } else this.addMem(d, r.id, me.id);
@@ -5728,7 +5728,7 @@ const MZ_LOCAL = {
   async roomSet(room, o) { const d = this.d(), r = this.room(d, room); if (!r || (r.owner !== S.user.id && S.user.role !== 'master')) throw new Error('방장만 바꿀 수 있어요.');
     if (o.title) r.title = o.title.slice(0, 60); if (o.notice != null) r.notice = !!o.notice; if (o.files != null) r.files = !!o.files;
     for (const id of o.add || []) this.addMem(d, room, id); d.mem = d.mem.filter(m => !(m.room === room && (o.remove || []).includes(m.user) && m.user !== r.owner)); this.save(d); },
-  async leave(room) { const d = this.d(), r = this.room(d, room); if (!r) return; if (r.kind === 'dm') { d.mem.find(m => m.room === room && m.user === S.user.id).hidden = true; } else { if (r.owner === S.user.id) throw new Error('방장은 나갈 수 없어요. 방을 지우려면 ⚙️에서 지워 주세요.'); if (S.user.role === 'student' && ['teacher', 'master'].includes(this.u(r.owner)?.role)) throw new Error('선생님이 만든 방은 마음대로 나갈 수 없어요.'); d.mem = d.mem.filter(m => !(m.room === room && m.user === S.user.id)); } this.save(d); },
+  async leave(room) { const d = this.d(), r = this.room(d, room); if (!r) return; if (r.kind === 'dm') { Object.assign(d.mem.find(m => m.room === room && m.user === S.user.id), { hidden: true, cleared: Date.now(), read: Date.now() }); } else { if (r.owner === S.user.id) throw new Error('방장은 나갈 수 없어요. 방을 지우려면 ⚙️에서 지워 주세요.'); if (S.user.role === 'student' && ['teacher', 'master'].includes(this.u(r.owner)?.role)) throw new Error('선생님이 만든 방은 마음대로 나갈 수 없어요.'); d.mem = d.mem.filter(m => !(m.room === room && m.user === S.user.id)); } this.save(d); },
   async roomDelete(room) { const d = this.d(), r = this.room(d, room); if (!r || (r.owner !== S.user.id && S.user.role !== 'master')) throw new Error('방장만 지울 수 있어요.'); d.rooms = d.rooms.filter(x => x.id !== room); d.mem = d.mem.filter(m => m.room !== room); d.msgs = d.msgs.filter(m => m.room !== room); this.save(d); },
   filesOk(files) { if (!files?.length) return; if (!this.at()) throw new Error('붙임 파일은 학교 인터넷에서만 보낼 수 있어요.'); },
   async send(room, body, files = []) { const d = this.d(), r = this.room(d, room), me = this.me(); if (!r || !this.inRoom(d, room)) throw new Error('이 대화방에 글을 쓸 수 없어요.'); if (r.notice && me.role === 'student') throw new Error('이 방은 선생님만 글을 쓸 수 있어요.');
@@ -5795,7 +5795,8 @@ const MZ_SUPA = {
   async setStuDm(sc, on) { await this.rpc('msg_set_stu_dm', { p_school: sc, p_on: !!on }); },
   async rooms() { return (await this.rpc('msg_my_rooms') || []).map(r => ({ ...r, last_at: Date.parse(r.last_at) })); },
   async members(room) { const { data, error } = await this.c().from('msg_room_members').select('user_id,name,label,role,last_read_at').eq('room_id', room); if (error) throw new Error(error.message); return data.map(m => ({ id: m.user_id, name: m.name, label: m.label, role: m.role, read: Date.parse(m.last_read_at) })); },
-  async msgs(room) { const { data, error } = await this.c().from('msg_messages').select('*').eq('room_id', room).order('id', { ascending: false }).limit(200); if (error) throw new Error(error.message); return data.reverse().map(m => ({ id: m.id, room: m.room_id, sender: m.sender, sender_name: m.sender_name, body: m.body, files: m.files || [], at: Date.parse(m.created_at), deleted: m.deleted })); },
+  async msgs(room) { const me = await this.c().from('msg_room_members').select('cleared_at').eq('room_id', room).eq('user_id', mzMe()).maybeSingle(); // 1:1을 나갔다 오면 그 뒤 글만
+    let q = this.c().from('msg_messages').select('*').eq('room_id', room); if (me.data?.cleared_at) q = q.gt('created_at', me.data.cleared_at); const { data, error } = await q.order('id', { ascending: false }).limit(200); if (error) throw new Error(error.message); return data.reverse().map(m => ({ id: m.id, room: m.room_id, sender: m.sender, sender_name: m.sender_name, body: m.body, files: m.files || [], at: Date.parse(m.created_at), deleted: m.deleted })); },
   async openDm(o) { return this.rpc('msg_open_dm', { p_other: o }); },
   async createRoom(t, m, n) { return this.rpc('msg_create_room', { p_title: t, p_members: m, p_notice: !!n }); },
   async roomSet(room, o) { await this.rpc('msg_room_set', { p_room: room, p_title: o.title ?? null, p_notice: o.notice ?? null, p_files: o.files ?? null, p_add: o.add || [], p_remove: o.remove || [] }); },
@@ -5892,7 +5893,7 @@ function mzPanelHTML(home) {
    <div class="mzseg">${seg('people', '👥 사람')}${seg('room', '💬 대화', u.rooms)}${seg('note', '✉️ 쪽지', u.notes)}</div>
    <input class="mzq" data-mzq placeholder="🔍 ${z.seg === 'people' ? '이름·학년반 찾기' : z.seg === 'note' ? '제목·이름 찾기' : '대화방·이름 찾기'}" value="${esc(z.q)}" aria-label="찾기">
    <div class="mzbtns"><button type="button" class="btn sm primary" data-act="mzNewRoom">＋ 새 대화방</button><button type="button" class="btn sm" data-act="mzCompose">✉️ 쪽지 쓰기</button></div>
-   ${z.seg === 'note' && !home ? mzFolderBar() : ''}
+   ${z.seg === 'note' ? mzFolderBar() + mzSelBar() : ''}
    <div class="mzlist" id="mzList">${mzListHTML()}</div>
    <div class="muted mzhint">한 번 누르면 고르고, <b>두 번 누르면 새 창</b>으로 열려요.</div></div>`;
 }
@@ -5910,16 +5911,16 @@ function mzListHTML() {
     const L = z.rooms.filter(r => has(mzRoomTitle(r), r.last_text, r.others?.map(o => o.label).join(' ')));
     if (!L.length) return `<div class="mzempty">${q ? '찾는 대화방이 없어요.' : '아직 대화방이 없어요. <b>👥 사람</b>에서 이름을 두 번 누르거나 <b>＋ 새 대화방</b>을 만들어 보세요.'}</div>`;
     return L.map(r => { const sel = z.sel === 'room:' + r.id || (z.view?.t === 'room' && z.view.id === r.id);
-      return `<div class="mzrow${sel ? ' sel' : ''}" role="button" tabindex="0" data-act="mzPick" data-k="room:${r.id}" data-dbl="room:${r.id}">${mzAv(r)}<div class="mzmid"><div class="mzt">${esc(mzRoomTitle(r))}${r.kind === 'group' ? ` <span class="muted">${r.n}</span>` : r.others?.[0] ? ` <span class="muted">${esc(r.others[0].label || '')}</span>` : ''}${r.notice_only ? ' <span class="chip y mzc">선생님만 쓰기</span>' : ''}${r.muted ? ' 🔕' : ''}</div><div class="mzs">${esc(r.last_text || '')}</div></div><div class="mzr"><span>${mzTime(r.last_at)}</span>${r.unread ? `<span class="mzbdg">${r.unread > 99 ? '99+' : r.unread}</span>` : ''}</div></div>`; }).join('');
+      return `<div class="mzrow${sel ? ' sel' : ''}" role="button" tabindex="0" data-act="mzPick" data-k="room:${r.id}" data-dbl="room:${r.id}">${mzAv(r)}<div class="mzmid"><div class="mzt">${esc(mzRoomTitle(r))}${r.kind === 'group' ? ` <span class="muted">${r.n}</span>` : r.others?.[0] ? ` <span class="muted">${esc(r.others[0].label || '')}</span>` : ''}${r.notice_only ? ' <span class="chip y mzc">선생님만 쓰기</span>' : ''}${r.muted ? ' 🔕' : ''}</div><div class="mzs">${esc(r.last_text || '')}</div></div><div class="mzr"><span>${mzTime(r.last_at)}</span>${r.unread ? `<span class="mzbdg">${r.unread > 99 ? '99+' : r.unread}</span>` : ''}</div>${mzMenuBtn('room:' + r.id)}</div>`; }).join('');
   }
   if (z.seg === 'note') {
     if (!z.notes && !z.nbusy) { z.nbusy = 1; mzLoad(['notes']).then(() => { z.nbusy = 0; mzRedraw(); }); return '<div class="mzempty">불러오는 중…</div>'; }
     if (!z.notes) return '<div class="mzempty">불러오는 중…</div>';
-    const f = document.getElementById('mzPanel')?.classList.contains('mzhome') || S.tab === 'home' ? 'inbox' : z.nf;
+    const f = z.nf, pk = z.pickN;
     const L = mzNotesIn(f).filter(n => has(n.subject, n.sender_name, n.to_label));
     if (!L.length) return `<div class="mzempty">${q ? '찾는 쪽지가 없어요.' : '쪽지가 없어요.'}</div>`;
     return L.slice(0, 200).map(n => { const sel = z.view?.t === 'note' && z.view.id === n.id;
-      return `<div class="mzrow mznote${sel ? ' sel' : ''}${!n.mine && !n.read_at ? ' unread' : ''}" role="button" tabindex="0" data-act="mzPick" data-k="note:${n.id}" data-dbl="note:${n.id}"><div class="mzmid"><div class="mzs">${n.mine ? '→ ' + esc(n.to_label || `${n.n_to}명`) : esc(n.sender_name)}</div><div class="mzt">${n.important ? '⭐ ' : ''}${esc(n.subject)}${n.files?.length ? ` 📎${n.files.length}` : ''}</div>${n.mine && n.receipt ? `<span class="chip ${n.n_read >= n.n_to ? 'g' : 'o'} mzc">읽음 ${n.n_read}/${n.n_to}</span>` : ''}</div><div class="mzr"><span>${n.send_at > Date.now() ? '⏰ ' + mzFull(n.send_at) : mzTime(n.send_at)}</span></div></div>`; }).join('');
+      return `<div class="mzrow mznote${sel ? ' sel' : ''}${!n.mine && !n.read_at ? ' unread' : ''}" role="button" tabindex="0" ${pk ? `data-act="mzSelTog" data-v="${n.id}"` : `data-act="mzPick" data-dbl="note:${n.id}"`} data-k="note:${n.id}">${pk ? `<input type="checkbox" class="mzck" tabindex="-1" style="pointer-events:none"${pk.includes(n.id) ? ' checked' : ''}>` : ''}<div class="mzmid"><div class="mzs">${n.mine ? '→ ' + esc(n.to_label || `${n.n_to}명`) : esc(n.sender_name)}</div><div class="mzt">${n.important ? '⭐ ' : ''}${esc(n.subject)}${n.files?.length ? ` 📎${n.files.length}` : ''}</div>${n.mine && n.receipt ? `<span class="chip ${n.n_read >= n.n_to ? 'g' : 'o'} mzc">읽음 ${n.n_read}/${n.n_to}</span>` : ''}</div><div class="mzr"><span>${n.send_at > Date.now() ? '⏰ ' + mzFull(n.send_at) : mzTime(n.send_at)}</span></div>${pk ? '' : mzMenuBtn('note:' + n.id)}</div>`; }).join('');
   }
   // 사람
   if (!z.people) return '<div class="mzempty">불러오는 중…</div>';
@@ -5993,7 +5994,7 @@ function mzRoomHTML(id, pop) {
   const title = r ? mzRoomTitle(r) : '대화방', w = z.where, stu = S.user.role === 'student', canW = !(r?.notice_only && stu), canF = canW && !(r && !r.allow_files && stu);
   return `<div class="card mzcenter mzchat" data-mzdrop="room:${id}">
    <div class="mzchead">${pop ? '' : '<button type="button" class="btn sm mzback" data-act="mzBack" aria-label="목록으로">←</button>'}${r ? mzAv(r, true) : ''}<div><b style="font-size:17px">${esc(title)}</b><div class="muted">${r ? (r.kind === 'dm' ? '1:1 대화' : `${r.n}명${r.owner === mzMe() ? ' · 내가 만든 방' : ''}`) : ''}</div></div>
-    <span class="mzcbtn">${pop ? '' : `<button type="button" class="btn sm" data-act="mzPop" data-v="room:${id}" title="새 창으로">↗ 새 창</button>`}${r ? `<button type="button" class="btn sm" data-act="mzMute" data-v="${id}" title="이 방 알림 끄기/켜기">${r.muted ? '🔕' : '🔔'}</button>` : ''}</span></div>
+    <span class="mzcbtn">${pop ? '' : `<button type="button" class="btn sm" data-act="mzPop" data-v="room:${id}" title="새 창으로">↗ 새 창</button>`}${r ? `<button type="button" class="btn sm" data-act="mzMute" data-v="${id}" title="이 방 알림 끄기/켜기">${r.muted ? '🔕' : '🔔'}</button>${mzMenuBtn('room:' + id)}` : ''}</span></div>
    <div class="mzmsgs" id="mzMsgs">${mzMsgsHTML(id)}</div>
    ${canW ? `${mzAttBar('room:' + id, canF)}<div class="mzin"><textarea id="mzIn" rows="1" placeholder="메시지 입력" title="Enter 보내기, Shift+Enter 줄바꿈" data-room="${id}">${esc(z.draft?.[id] || '')}</textarea><button type="button" class="btn primary" data-act="mzSend" data-v="${id}">보내기</button></div>` : '<div class="mzin muted" style="justify-content:center">📢 이 방은 선생님만 글을 쓸 수 있어요.</div>'}
    <div class="mzdrophint">여기에 파일을 놓으면 붙여요</div></div>`;
@@ -6016,7 +6017,7 @@ function mzRoomInfo(id) {
     <label class="chk"><input type="checkbox" data-change="mzRoomOpt" data-k="notice" data-r="${id}"${r.notice_only ? ' checked' : ''}> 선생님만 글쓰기 (공지방)</label>
     <label class="chk"><input type="checkbox" data-change="mzRoomOpt" data-k="files" data-r="${id}"${r.allow_files ? ' checked' : ''}> 학생 파일 붙이기 허용</label>
     <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn sm" data-act="mzAddMem" data-v="${id}">＋ 사람 더 넣기</button><button type="button" class="btn sm" data-act="mzRename" data-v="${id}">✏️ 이름 바꾸기</button><button type="button" class="btn sm danger" data-act="mzRoomDel" data-v="${id}">방 지우기</button></div>` : ''}
-   <button type="button" class="btn sm" data-act="mzLeave" data-v="${id}">${r.kind === 'dm' ? '목록에서 숨기기' : '🚪 나가기'}</button>
+   <button type="button" class="btn sm" data-act="mzLeave" data-v="${id}">${'🚪 채팅방 나가기'}</button>
    ${mzWhereChip()}</div>`;
 }
 
@@ -6033,7 +6034,7 @@ function mzNoteHTML(id, pop) {
     <span class="mzcbtn">${!n.mine && !n.no_reply ? `<button type="button" class="btn sm primary" data-act="mzReply" data-v="${id}">↩ 답장</button>` : ''}${!n.mine && !n.no_reply && n.n_to > 1 ? `<button type="button" class="btn sm" data-act="mzReply" data-v="${id}" data-all="1">↩↩ 전체 답장</button>` : ''}<button type="button" class="btn sm" data-act="mzFwd" data-v="${id}">➡ 전달</button>
      ${n.folder === 'keep' ? `<button type="button" class="btn sm" data-act="mzNF" data-v="${id}" data-f="${n.mine ? 'sent' : 'inbox'}">보관 풀기</button>` : `<button type="button" class="btn sm" data-act="mzNF" data-v="${id}" data-f="keep" title="보관함에 넣으면 1년이 지나도 지워지지 않아요">🗂️ 보관</button>`}
      ${!n.mine ? `<button type="button" class="btn sm" data-act="mzStar" data-v="${id}">${n.star ? '★ 중요 풀기' : '☆ 중요'}</button>` : ''}
-     ${sched && n.mine ? `<button type="button" class="btn sm danger" data-act="mzCancel" data-v="${id}">예약 취소</button>` : n.folder === 'trash' ? `<button type="button" class="btn sm" data-act="mzNF" data-v="${id}" data-f="${n.mine ? 'sent' : 'inbox'}">되살리기</button><button type="button" class="btn sm danger" data-act="mzNF" data-v="${id}" data-f="gone">완전히 지우기</button>` : `<button type="button" class="btn sm" data-act="mzNF" data-v="${id}" data-f="trash">🗑️</button>`}
+     ${sched && n.mine ? `<button type="button" class="btn sm danger" data-act="mzCancel" data-v="${id}">예약 취소</button>` : n.folder === 'trash' ? `<button type="button" class="btn sm" data-act="mzNF" data-v="${id}" data-f="${n.mine ? 'sent' : 'inbox'}">되살리기</button><button type="button" class="btn sm danger" data-act="mzNF" data-v="${id}" data-f="gone">완전히 지우기</button>` : `<button type="button" class="btn sm" data-act="mzNF" data-v="${id}" data-f="trash">🗑️ 삭제</button>`}
      ${!n.mine ? `<button type="button" class="btn sm" data-act="mzReport" data-k="note" data-v="${id}" title="신고">🚨</button>` : ''}${pop ? '' : `<button type="button" class="btn sm" data-act="mzPop" data-v="note:${id}">↗ 새 창</button>`}</span></div>
    <div class="mznbody">${esc(n.body).replace(/\n/g, '<br>').replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>') || '<span class="muted">(내용 없음)</span>'}</div>
    ${n.files?.length ? `<div class="mznfiles">${n.files.map(f => mzFileCard(f, n.mine)).join('')}</div>` : ''}
@@ -6450,8 +6451,8 @@ HOME_CARDS.splice(1, 0, { tab: 'msg', icon: '💬', title: '메신저', short: '
 CARD_CAT.msg = 's';
 { const _hc = homeCards; homeCards = () => _hc().map(c => !c.locked ? c : S.user.role === 'master' ? { ...c, locked: false } : c.tab === 'sheet' ? c : { ...c, icon: '🔒', desc: MZ_LOCK_TXT }); }
 MANUAL.push({ k: 'msg', icon: '💬', t: '메신저', s: [
-  { r: MZ_LOCK ? 'master' : 'all', d: '선생님, 학생과 대화하고 쪽지를 주고받는 곳이에요. 글은 어디서나, 붙임 파일은 학교 인터넷에서만 돼요.', h: '대화', l: ['홈 오른쪽이나 **💬 메신저**에서 **👥 사람**을 두 번 누르면 1:1 대화가 새 창으로 열려요.', '**＋ 새 대화방**에서 여러 명을 골라 단체방을 만들어요. **선생님만 글쓰기**를 켜면 공지방이 돼요.', '글 옆 숫자는 아직 안 읽은 사람 수예요.', '**🔔**에서 조용한 시간과 소리를 정해요. 상태를 **수업 중**으로 두면 소리와 창이 꺼져요.'] },
-  { r: MZ_LOCK ? 'master' : 'all', h: '쪽지', l: ['**✉️ 쪽지 쓰기**에서 반 전체나 여러 명을 골라 한꺼번에 보내요.', '붙임은 **내 컴퓨터**, **자료실**, **올린 자료**에서 고르거나 끌어다 놓아요. 한 파일 3MB, 10개까지예요. 더 큰 파일은 정식 오픈하면 보낼 수 있어요.', '보낸 쪽지에서 누가 읽었는지 보고, **안 읽은 사람에게 다시 보내기**를 해요.', '쪽지는 1년 뒤 지워져요. 남길 쪽지는 **🗂️ 보관**에 넣어 주세요.'] },
+  { r: MZ_LOCK ? 'master' : 'all', d: '선생님, 학생과 대화하고 쪽지를 주고받는 곳이에요. 글은 어디서나, 붙임 파일은 학교 인터넷에서만 돼요.', h: '대화', l: ['홈 오른쪽이나 **💬 메신저**에서 **👥 사람**을 두 번 누르면 1:1 대화가 새 창으로 열려요.', '**＋ 새 대화방**에서 여러 명을 골라 단체방을 만들어요. **선생님만 글쓰기**를 켜면 공지방이 돼요.', '글 옆 숫자는 아직 안 읽은 사람 수예요.', '목록의 **⋯**(또는 오른쪽 클릭)에서 **채팅방 나가기**, 알림 끄기를 해요. 1:1을 나가면 지난 대화가 내 화면에서만 지워져요.', '**🔔**에서 조용한 시간과 소리를 정해요. 상태를 **수업 중**으로 두면 소리와 창이 꺼져요.'] },
+  { r: MZ_LOCK ? 'master' : 'all', h: '쪽지', l: ['**✉️ 쪽지 쓰기**에서 반 전체나 여러 명을 골라 한꺼번에 보내요.', '붙임은 **내 컴퓨터**, **자료실**, **올린 자료**에서 고르거나 끌어다 놓아요. 한 파일 3MB, 10개까지예요. 더 큰 파일은 정식 오픈하면 보낼 수 있어요.', '보낸 쪽지에서 누가 읽었는지 보고, **안 읽은 사람에게 다시 보내기**를 해요.', '쪽지는 **⋯ → 삭제**나 **☑ 골라서 삭제**로 지워요. 휴지통에서 되살릴 수 있고, 상대방 쪽지함에는 남아요.', '쪽지는 1년 뒤 지워져요. 남길 쪽지는 **🗂️ 보관**에 넣어 주세요.'] },
   { r: 'master', h: '학교 관리자가 정하는 것', l: ['**⚙️ 학교 설정 → 💬 메신저**에서 학생끼리 1:1을 켜고 끄고, 학교 인터넷을 등록하고, 신고를 확인해요.'] } ] });
 MANUAL.push({ k: 'vault', icon: '🗄️', t: '보관 창고', s: [ { r: 'master', d: '오래된 파일을 학교 컴퓨터로 옮겨 사이트 저장 공간을 비우는 곳이에요.', h: '이렇게 써요', l: ['창고로 쓸 학교 컴퓨터에서 **설치 프로그램 받기**를 누르고, 압축을 풀어 **install.bat**을 두 번 눌러요.', '지난 학년도 학생 자료와 60일 지난 메신저 붙임이 10분마다 저절로 옮겨져요. 기준은 **📏 옮기는 기준**에서 바꿔요.', '창고에 있는 자료를 열면 **📤 꺼내기 신청** 단추가 나와요. 10분쯤 뒤에 다시 볼 수 있어요.'], tip: ['창고 자료는 그 컴퓨터에만 있어요. 가끔 외장 하드에 복사해 두세요.'] } ] });
 addEventListener("resize", () => { if (S.user && S.tab === "msg" && !MZ_POP) mzAfter(); });
@@ -6699,6 +6700,73 @@ MANUAL.push({ k: 'basicinfo', icon: '📝', t: '기초정보 입력', s: [
 document.head.insertAdjacentHTML('beforeend', `<style>
 .bicard{max-width:860px;margin:10px auto;display:flex;flex-direction:column;gap:14px}.biwho{background:#F6F9FD;border-radius:12px;padding:10px 14px;line-height:1.7}.bipick{display:flex;flex-wrap:wrap;gap:6px;border:1px solid var(--line2);border-radius:14px;padding:8px 10px;min-height:46px;align-items:center;font-weight:400;max-height:150px;overflow:auto}
 .bichip{background:var(--blue-bg);color:var(--blue);border-radius:99px;padding:4px 8px 4px 13px;font-size:14px;font-weight:700}.bichip .linkbtn{color:inherit;font-size:13px;padding:0 4px}.bilist{max-height:46vh;overflow:auto;padding:4px 2px}.bilist .pill{min-height:40px;padding:0 15px;font-size:15px}.bilist .pill small{font-weight:500;opacity:.7}#biQ{height:40px;border:1px solid var(--line2);border-radius:12px;padding:0 14px;font:inherit;font-size:15px;flex:1 1 220px;max-width:340px}
+</style>`);
+
+/* ===================================================================
+   💬 메신저 ⋯ 메뉴 (2026-12-22): 채팅방 나가기, 쪽지 삭제·여러 개 지우기·휴지통 비우기 (목록·대화창·새 창)
+   DB: supabase/migration_messenger_menu_1222.sql (1:1 나가기 = 내 화면의 지난 대화도 지움, msg_room_members.cleared_at)
+   =================================================================== */
+const mzMenuBtn = (k, cls = '') => `<button type="button" class="mzdots ${cls}" data-act="mzMenu" data-k="${esc(k)}" aria-haspopup="menu" aria-label="메뉴" title="메뉴">⋯</button>`;
+const mzMenuClose = () => document.querySelector('.mzmenu')?.remove();
+function mzMenuItems(k) {
+  const id = k.slice(k.indexOf(':') + 1), pop = !!MZ_POP;
+  if (k.startsWith('room:')) { const r = mzRoomOf(id); if (!r) return []; const boss = r.kind === 'group' && (r.owner === mzMe() || S.user.role === 'master');
+    const lockLeave = r.kind === 'group' && r.owner === mzMe();
+    return [!pop && ['mzPop', '↗ 새 창으로 열기', k], ['mzMute', r.muted ? '🔔 알림 켜기' : '🔕 알림 끄기', id], r.unread && ['mzReadAll', '✔️ 읽음으로 표시', id], !lockLeave && ['mzLeave', '🚪 채팅방 나가기', id, 1], boss && ['mzRoomDel', '🗑️ 방 지우기 (모두에게서)', id, 1]].filter(Boolean); }
+  const n = mzNoteOf(id); if (!n) return []; const back = n.mine ? 'sent' : 'inbox';
+  if (n.folder === 'trash') return [['mzNF', '↩️ 되살리기', id, 0, back], ['mzNF', '🗑️ 완전히 지우기', id, 1, 'gone']];
+  return [!pop && ['mzPop', '↗ 새 창으로 열기', k], !n.mine && !n.no_reply && ['mzReply', '↩ 답장', id], ['mzFwd', '➡ 전달', id], !n.mine && ['mzStar', n.star ? '★ 중요 풀기' : '☆ 중요 표시', id], n.folder === 'keep' ? ['mzNF', '🗂️ 보관 풀기', id, 0, back] : ['mzNF', '🗂️ 보관함에 넣기', id, 0, 'keep'],
+    n.mine && n.send_at > Date.now() ? ['mzCancel', '⏰ 예약 취소', id, 1] : ['mzNF', '🗑️ 삭제 (휴지통으로)', id, 0, 'trash']].filter(Boolean);
+}
+function mzMenuOpen(k, x, y) {
+  mzMenuClose(); const L = mzMenuItems(k); if (!L.length) return; const m = document.createElement('div'); m.className = 'mzmenu noprint'; m.setAttribute('role', 'menu');
+  m.innerHTML = L.map(([a, t, v, red, f]) => `<button type="button" role="menuitem" class="${red ? 'red' : ''}" data-act="${a}" data-v="${esc(v)}"${f ? ` data-f="${f}"` : ''}>${t}</button>`).join('');
+  document.body.append(m); m.style.left = Math.max(6, Math.min(innerWidth - m.offsetWidth - 6, x)) + 'px'; m.style.top = Math.max(6, y + m.offsetHeight > innerHeight - 6 ? y - m.offsetHeight : y) + 'px'; m.querySelector('button').focus({ preventScroll: true });
+}
+Object.assign(ACT, {
+  mzMenu: el => { const r = el.getBoundingClientRect(); mzMenuOpen(el.dataset.k, r.right - 200, r.bottom + 4); },
+  mzReadAll: async el => { if (await mzTry(() => MZS.read(el.dataset.v))) { const r = mzRoomOf(el.dataset.v); if (r) r.unread = 0; await mzLoad(['unread']); render(); } },
+  mzLeave: async el => { const id = el.dataset.v, r = mzRoomOf(id); if (!r) return; if (!armed(el, r.kind === 'dm' ? '지난 대화가 내 화면에서 지워져요. 한 번 더' : '정말 나갈까요? 한 번 더')) return;
+    if (!await mzTry(() => MZS.leave(id), '🚪 채팅방에서 나왔어요.')) return mzMenuClose(); mzMenuClose(); if (MZ_POP) return setTimeout(() => window.close(), 700);
+    const z = mzS(); delete z.msgs[id]; if (z.view?.id === id) z.view = null; if (z.sel === 'room:' + id) z.sel = null; await mzLoad(['rooms', 'unread']); render(); },
+  mzSelMode: () => { const z = mzS(); z.pickN = z.pickN ? null : []; render(); },
+  mzSelTog: el => { const z = mzS(), v = el.dataset.v; z.pickN = z.pickN.includes(v) ? z.pickN.filter(x => x !== v) : [...z.pickN, v]; render(); },
+  mzSelAll: () => { const z = mzS(), L = mzShown().map(n => n.id); z.pickN = L.every(i => z.pickN.includes(i)) ? [] : L; render(); },
+  mzSelDel: async el => { const z = mzS(), gone = z.nf === 'trash', L = z.pickN.filter(i => mzShown().some(n => n.id === i)); if (!L.length) return toast('지울 쪽지를 골라 주세요.'); if (gone && !armed(el, `${L.length}개를 완전히 지울까요? 한 번 더`)) return; el.disabled = true;
+    await mzNoteMany(L, gone ? 'gone' : 'trash'); toast(gone ? `쪽지 ${L.length}개를 지웠어요.` : `🗑️ 쪽지 ${L.length}개를 휴지통으로 옮겼어요.`); },
+  mzTrashAll: async el => { const L = mzNotesIn('trash').map(n => n.id); if (!L.length || !armed(el, `${L.length}개를 완전히 지울까요? 한 번 더`)) return; el.disabled = true; await mzNoteMany(L, 'gone'); toast('휴지통을 비웠어요.'); },
+});
+async function mzNoteMany(ids, f) { const z = mzS(); try { for (let i = 0; i < ids.length; i += 10) await Promise.all(ids.slice(i, i + 10).map(x => MZS.noteFolder(x, f))); } catch (e) { toast(e.message); } z.pickN = null; if (z.view?.t === 'note' && ids.includes(z.view.id)) z.view = null; await mzLoad(['notes', 'unread']); render(); }
+const mzShown = () => { const z = mzS(), q = (z.q || '').trim().toLowerCase(); return mzNotesIn(z.nf).filter(n => (!q || [n.subject, n.sender_name, n.to_label].some(x => String(x || '').toLowerCase().includes(q))) && !(z.nf === 'sched')).slice(0, 200); };
+function mzSelBar() { const z = mzS(); if (!z.notes || z.nf === 'sched') return ''; const on = !!z.pickN, tr = z.nf === 'trash', any = mzShown().length;
+  if (!any) return ''; return `<div class="mzselbar">${on ? `<button type="button" class="btn sm" data-act="mzSelAll">모두 고르기</button><button type="button" class="btn sm danger" data-act="mzSelDel">🗑️ ${z.pickN.length}개 ${tr ? '완전히 지우기' : '삭제'}</button><button type="button" class="btn sm" data-act="mzSelMode">취소</button>` : `<button type="button" class="linkbtn mzmini" data-act="mzSelMode">☑ 골라서 삭제</button>${tr ? '<button type="button" class="linkbtn mzmini" style="margin-left:8px" data-act="mzTrashAll">휴지통 비우기</button>' : ''}`}</div>`; }
+{ const _sg = ACT.mzSeg, _fd = ACT.mzFold; ACT.mzSeg = el => { mzS().pickN = null; return _sg(el); }; ACT.mzFold = el => { mzS().pickN = null; return _fd(el); }; }
+document.addEventListener('contextmenu', e => { const r = e.target.closest?.('.mzrow[data-k]'); if (!r || !/^(room|note):/.test(r.dataset.k)) return; e.preventDefault(); mzMenuOpen(r.dataset.k, e.clientX, e.clientY); });
+document.addEventListener('click', e => { const m = document.querySelector('.mzmenu'); if (!m || e.target.closest('[data-act=mzMenu]')) return; const b = e.target.closest('.mzmenu button'); if (!b) return mzMenuClose(); const ask = /^(mzLeave|mzRoomDel|mzCancel)$/.test(b.dataset.act) || b.dataset.f === 'gone'; if (!ask || b.dataset.n) setTimeout(mzMenuClose, 30); b.dataset.n = '1'; }); // 되돌릴 수 없는 것은 두 번 눌러야 함
+addEventListener('keydown', e => { if (e.key === 'Escape') mzMenuClose(); });
+{ const _d = ACT.mzRoomDel; ACT.mzRoomDel = async el => { const v = el.dataset.v; await _d(el); if (MZ_POP && !mzRoomOf(v)) window.close(); }; }
+document.head.insertAdjacentHTML('beforeend', `<style>
+.mzdots{border:0;background:none;font-size:18px;line-height:1;width:28px;height:28px;border-radius:9px;cursor:pointer;color:#5B6472;flex:none;font-weight:800}.mzdots:hover,.mzdots:focus-visible{background:#DCE8F8}
+.mzmenu{position:fixed;z-index:210;background:#fff;border:1px solid var(--line,#E3E8EF);border-radius:14px;box-shadow:0 10px 30px rgba(20,40,80,.2);padding:6px;display:grid;gap:2px;min-width:200px;max-width:calc(100vw - 12px)}.mzmenu button{border:0;background:none;text-align:left;padding:10px 12px;border-radius:10px;font:inherit;font-size:14.5px;cursor:pointer}.mzmenu button:hover,.mzmenu button:focus-visible{background:#F2F6FB}.mzmenu .red{color:#B42318}
+.mzselbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end}.mzselbar .mzmini{margin-left:0}.mzhome .mzfold .pill{height:28px;padding:0 8px;font-size:12px}
+</style>`);
+/* --- 홈 오른쪽: 메신저(새 소식 줄에 맞춤) + 바로 밑 한 주 시간표, 스크롤해도 제자리 (2026-12-22) --- */
+function homeWeek() { // 접으면 메신저가 그만큼 길어짐
+  const f = !!LS.get('photo-site.wkFold'), h = nzWeekHTML(); if (!h) return ''; const b = `<button type="button" class="linkbtn wkfold" data-act="wkFold" aria-expanded="${!f}">${f ? '펼치기 ▾' : '접기 ▴'}</button>`;
+  return f ? `<div class="card nzside"><div class="nzcalhead" style="margin:0"><b style="font-size:16px">⏰ 한 주 시간표</b>${b}</div></div>` : h.replace(/<\/div>/, b + '</div>');
+}
+ACT.wkFold = () => { LS.set('photo-site.wkFold', !LS.get('photo-site.wkFold')); render(); };
+function homeSidePlace() {
+  const a = document.querySelector('.homeside'); if (!a) return; if (innerWidth <= 1100) { a.style.cssText = ''; return; }
+  const tb = document.querySelector('.topbar'), fb = document.getElementById('sfb'), foot = (fb && fb.offsetHeight ? innerHeight - fb.getBoundingClientRect().top : 0) + 12, y0 = a.parentElement.getBoundingClientRect().top + scrollY;
+  const h = Math.max(innerHeight - y0 - foot, Math.min(560, innerHeight - (tb ? tb.offsetHeight : 0) - foot - 10), 320); // 화면이 낮으면 위로 조금 올라가서 고정
+  a.style.top = Math.min(y0, innerHeight - foot - h) + 'px'; a.style.height = h + 'px';
+}
+{ const _r = render; render = function (...a) { const t = document.querySelector('.homeside .nzside')?.scrollTop, r = _r.apply(this, a); homeSidePlace(); const e = t && document.querySelector('.homeside .nzside'); if (e) e.scrollTop = t; return r; }; }
+addEventListener('resize', homeSidePlace);
+document.head.insertAdjacentHTML('beforeend', `<style>
+.home>.hello,.home>.notes{margin-bottom:12px}.homeside{display:flex;flex-direction:column;gap:12px;min-width:0}.homeside .mzhome{flex:1 1 0;height:auto;max-height:none;min-height:250px;margin:0}.homeside .nzside{position:static;flex:0 1 auto;max-height:43%;overflow:auto;margin:0;padding:10px 14px;gap:6px}.homeside .mzhome{gap:7px;padding:10px 12px}.homeside .mzhint{display:none}.homeside .nztt td{height:24px;padding:2px}.wkfold{margin-left:auto;font-size:12.5px}.homeside .mzlist{overscroll-behavior:contain;scrollbar-width:thin}
+@media (max-width:1100px){.homewrap{display:flex;flex-direction:column;align-items:stretch}.homeside{display:contents}.homeside .mzhome{order:-1;flex:none;max-height:420px}.homeside .nzside{order:2;max-height:none}.homewrap .homemain{order:1}}
 </style>`);
 
 (async function start() {

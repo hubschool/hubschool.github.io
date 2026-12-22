@@ -614,7 +614,7 @@ const DOC_TYPES = {
 };
 const DOC_EXTS = Object.values(DOC_TYPES).flatMap(t => t.ext);
 const FILE_ACCEPT = 'image/*,' + DOC_EXTS.map(e => '.' + e).join(',');
-const FILE_COLS = 'id,owner,owner_username,owner_name,subject,type,lesson_id,name,sort_order,storage_path,status,regions,student_edit,created_at,bundle_id,reflection,starred,shared,task_id,prev_id,version,superseded,self_check,q_fixed,group_id,archived_at,first_at,replaced_at'; // 학생도 읽을 수 있는 칸
+const FILE_COLS = 'id,owner,owner_username,owner_name,subject,type,lesson_id,name,sort_order,storage_path,status,regions,student_edit,created_at,bundle_id,reflection,starred,shared,task_id,prev_id,version,superseded,self_check,q_fixed,group_id,archived_at,first_at,replaced_at,unit'; // 학생도 읽을 수 있는 칸
 const MAX_UPLOAD = 50 * 1024 * 1024; // Supabase 무료 요금제 한 파일 최대 50MB
 const extOfName = n => ((/\.([a-z0-9]{1,5})$/i.exec(n || '') || [])[1] || '').toLowerCase();
 // 사진이면 '' , 문서면 확장자
@@ -936,7 +936,7 @@ const SupaStore = {
     const c = Object.fromEntries((cs || []).map(x => [x.user_id, x]));
     return (data || []).map(m => ({ id: m.username, uid: m.user_id, role: m.role, name: m.name, grade: m.grade, cls: m.class_no, num: m.number, subject: m.subject, school: m.school_code, schoolName: m.school_name, perms: m.perms || null, scope: m.scope || null, want: m.info_want || null, mySubjects: m.my_subjects || null, verify: m.verify_method || '', status: m.status || 'active', email: c[m.user_id]?.email || '', consentAt: c[m.user_id]?.consent_at || null, createdAt: m.created_at }));
   },
-  row(r) { return { archived: !!r.archived_at, id: r.id, owner: r.owner_username, ownerUid: r.owner, ownerName: r.owner_name, subject: r.subject, type: r.type, lessonId: r.lesson_id, name: r.name, order: r.sort_order, createdAt: Date.parse(r.created_at), path: r.storage_path, status: r.status, report: r.report, feedback: r.feedback, regions: r.regions, studentEdit: r.student_edit, bundle: r.bundle_id || null, score: r.score ?? null, scoredAt: r.scored_at ? Date.parse(r.scored_at) : null, scoredBy: r.scored_by || null, reflection: r.reflection || '', starred: !!r.starred, shared: !!r.shared, note: r.t_note || '', noteBy: r.t_note_by || null, noteAt: r.t_note_at ? Date.parse(r.t_note_at) : null, qMarks: r.q_marks || {}, hasVoice: !!r.has_voice, taskId: r.task_id || null, prevId: r.prev_id || null, version: r.version || 1, superseded: !!r.superseded, selfCheck: r.self_check || null, rubric: r.rubric || null, qFixed: r.q_fixed || {}, groupId: r.group_id || null, locked: r.locked ?? (r.status !== 'none'), firstAt: r.first_at ? Date.parse(r.first_at) : null, replacedAt: r.replaced_at ? Date.parse(r.replaced_at) : null }; },
+  row(r) { return { archived: !!r.archived_at, id: r.id, owner: r.owner_username, ownerUid: r.owner, ownerName: r.owner_name, subject: r.subject, type: r.type, lessonId: r.lesson_id, name: r.name, order: r.sort_order, createdAt: Date.parse(r.created_at), path: r.storage_path, status: r.status, report: r.report, feedback: r.feedback, regions: r.regions, studentEdit: r.student_edit, bundle: r.bundle_id || null, score: r.score ?? null, scoredAt: r.scored_at ? Date.parse(r.scored_at) : null, scoredBy: r.scored_by || null, reflection: r.reflection || '', starred: !!r.starred, shared: !!r.shared, note: r.t_note || '', noteBy: r.t_note_by || null, noteAt: r.t_note_at ? Date.parse(r.t_note_at) : null, qMarks: r.q_marks || {}, hasVoice: !!r.has_voice, taskId: r.task_id || null, prevId: r.prev_id || null, version: r.version || 1, superseded: !!r.superseded, selfCheck: r.self_check || null, rubric: r.rubric || null, qFixed: r.q_fixed || {}, unit: r.unit || '', groupId: r.group_id || null, locked: r.locked ?? (r.status !== 'none'), firstAt: r.first_at ? Date.parse(r.first_at) : null, replacedAt: r.replaced_at ? Date.parse(r.replaced_at) : null }; },
   // 방과후 (supabase/migration_afterschool.sql). 볼 수 있는 범위는 RLS가 정함
   abErr(e) { const m = e?.message || String(e); if (/ab_|relation|function/i.test(m) && /does not exist|find|schema cache/i.test(m)) return new Error('방과후 표가 아직 없어요. 관리자가 Supabase에서 migration_afterschool.sql을 실행해야 해요.'); return new Error(m); },
   abCourseRow(r) { return { id: r.id, school: r.school_code, schoolName: r.school_name, term: r.term, title: r.title, teacherUid: r.teacher_uid, teacherName: r.teacher_name, room: r.room, capacity: r.capacity, waitlist: !!r.waitlist, planHours: r.plan_hours, applyFrom: r.apply_from, applyTo: r.apply_to, startDate: r.start_date, endDate: r.end_date, grades: r.grades || [], desc: r.descr, status: r.status, createdAt: Date.parse(r.created_at) }; },
@@ -993,13 +993,13 @@ const SupaStore = {
   async addFile(user, meta, blob) {
     const id = crypto.randomUUID(); const path = `${user.uid}/${id}${meta.ext ? '.' + meta.ext : ''}`;
     const up = await this.client().storage.from(CONFIG.BUCKET).upload(path, blob, { contentType: meta.ext ? docMime(meta.ext, blob) : blob.type }); if (up.error) throw up.error;
-    const row = { id, owner: user.uid, owner_username: user.id, owner_name: user.name, subject: meta.subject, type: meta.type, lesson_id: meta.lessonId || null, name: meta.name, sort_order: -Date.now(), storage_path: path, status: 'none', ...(meta.reflection ? { reflection: meta.reflection } : {}), ...(meta.taskId ? { task_id: meta.taskId } : {}), ...(meta.prevId ? { prev_id: meta.prevId, version: meta.version || 2 } : {}), ...(meta.selfCheck ? { self_check: meta.selfCheck } : {}), ...(meta.groupId ? { group_id: meta.groupId } : {}) };
+    const row = { id, owner: user.uid, owner_username: user.id, owner_name: user.name, subject: meta.subject, type: meta.type, lesson_id: meta.lessonId || null, name: meta.name, sort_order: -Date.now(), storage_path: path, status: 'none', ...(meta.reflection ? { reflection: meta.reflection } : {}), ...(meta.taskId ? { task_id: meta.taskId } : {}), ...(meta.prevId ? { prev_id: meta.prevId, version: meta.version || 2 } : {}), ...(meta.selfCheck ? { self_check: meta.selfCheck } : {}), ...(meta.groupId ? { group_id: meta.groupId } : {}), ...(meta.unit ? { unit: meta.unit } : {}) };
     let { data, error } = await this.client().from('photo_files').insert(meta.bundle ? { ...row, bundle_id: meta.bundle } : row).select(FILE_COLS).single();
     if (error && meta.bundle && /bundle_id/.test(error.message || '')) ({ data, error } = await this.client().from('photo_files').insert(row).select().single()); // 아직 묶음 칸이 없으면 낱장으로 저장
     if (error) throw error; return this.row(data);
   },
   async updateFile(id, p) {
-    const m = { name: 'name', subject: 'subject', type: 'type', lessonId: 'lesson_id', order: 'sort_order', status: 'status', report: 'report', feedback: 'feedback', regions: 'regions', studentEdit: 'student_edit', reflection: 'reflection', starred: 'starred', selfCheck: 'self_check', superseded: 'superseded', taskId: 'task_id', qFixed: 'q_fixed', groupId: 'group_id' };
+    const m = { name: 'name', subject: 'subject', type: 'type', lessonId: 'lesson_id', order: 'sort_order', status: 'status', report: 'report', feedback: 'feedback', regions: 'regions', studentEdit: 'student_edit', reflection: 'reflection', starred: 'starred', selfCheck: 'self_check', superseded: 'superseded', taskId: 'task_id', qFixed: 'q_fixed', groupId: 'group_id', unit: 'unit' };
     const row = {}; for (const k in p) if (m[k]) row[m[k]] = p[k];
     const { error } = await this.client().from('photo_files').update(row).eq('id', id); if (error) throw error;
   },
@@ -1155,7 +1155,7 @@ function defaultRegion(i, n) { return { x: 0, y: i / n, w: 1, h: 1 / n }; }
    5) 화면
    ===================================================================== */
 const S = { screen: '', user: null, tab: '', files: [], lessons: [], users: [], sel: null, sub: 'photo', q: 0, editing: null, editLesson: null, pfEdit: null, filt: {}, checked: new Set(), mTab: 'report', acc: {} };
-const byId = id => S.files.find(f => f.id === id) || (S.gallery || []).find(f => f.id === id) || (S.oldFiles || []).find(f => f.id === id) || (S.groupFiles || []).find(f => f.id === id);
+const byId = id => S.files.find(f => f.id === id) || (S.gallery || []).find(f => f.id === id) || (S.oldFiles || []).find(f => f.id === id) || (S.groupFiles || []).find(f => f.id === id) || (S.rawFiles || []).find(f => f.id === id);
 const lessonOf = f => S.lessons.find(l => l.id === f?.lessonId);
 const userName = id => { const u = S.users.find(x => x.id === id); return u ? (u.grade ? `${u.grade}학년 ${u.cls}반 ${u.num}번 ${u.name}` : u.name) : id; };
 const ago = t => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : fmtDate(t); };
@@ -1297,7 +1297,7 @@ function render() {
   if (tabLocked(S.tab)) S.tab = 'home';
   if (!tabs.some(t => t[0] === S.tab) && S.tab !== 'manual') S.tab = tabs[0][0];
   const who = S.user.role === 'student' ? userName(S.user.id) : S.user.role === 'teacher' ? `${S.user.name} (${S.user.subject})` : S.user.role === 'office' ? `${S.user.name} (행정실)` : '마스터';
-  const body = { home: homePage, board: boardPage, library: libraryPage, approve: approvePage, mkstu: mkStuPage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage, after: afterPage, perms: permsPage, tasks: tasksPage, notice: noticePage, wrong: wrongPage, record: recordPage, msg: mzPage, vault: vaultPage, swap: txPage, journal: journalPage, chreq: chreqPage, sitefb: siteFbPage, subjects: subjectsPage, school: schoolPage, mysubj: mySubjPage, manual: () => manualPage() }[S.tab]();
+  const body = { home: homePage, board: boardPage, library: libraryPage, approve: approvePage, mkstu: mkStuPage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage, after: afterPage, perms: permsPage, tasks: tasksPage, notice: noticePage, wrong: wrongPage, record: recordPage, msg: mzPage, mlab: mlPage, lmap: lmPage, vault: vaultPage, swap: txPage, cgset: cgSetPage, cgs: cgStuPage, cgt: cgTeaPage, journal: journalPage, chreq: chreqPage, sitefb: siteFbPage, subjects: subjectsPage, school: schoolPage, mysubj: mySubjPage, manual: () => manualPage() }[S.tab]();
   app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로"><span class="logo" aria-hidden="true">📒</span>학교 활동 모음집</button><nav class="tabs" aria-label="메뉴">${backBtnHTML()}${tabs.map(([k, l, ic, ct], i) => `${i === 1 ? yearTabHTML() : ''}${i > 1 && ct !== tabs[i - 1][3] ? '<span class="tsep" aria-hidden="true"></span>' : ''}<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}"><span class="ti" aria-hidden="true">${ic}</span><span>${l}</span></button>`).join('')}</nav><div class="who"><span>${S.user.role !== 'master' ? `<button type="button" class="linkbtn" data-act="mySch" title="내 학교 보기·바꾸기" style="font-weight:700;padding:0">🏫 ${esc(S.user.schoolName || '학교 없음')}</button> · ` : ''}${esc(who)}${tSubjPick()}</span><button class="btn sm${S.myInfo ? ' on' : ''}" data-act="myInfo">👤 내 정보</button><button class="btn sm" data-act="logout">로그아웃</button><button class="btn sm manbtn${S.tab === 'manual' ? ' on' : ''}" data-act="tab" data-v="manual">📖 <span class="mbl">사용 </span>설명서</button></div></header>${manWrap(`<div class="wrap">${yearBanner()}${S.user.first && !S.firstLater ? firstView() : biNeed() && S.tab !== 'manual' ? (S.myPw ? myPwView() : '') + (S.mySch ? mySchView() : '') + biView() : `${S.user.mustPw && !S.mustLater && !S.myPw ? mustPwView() : ''}${S.myPw ? myPwView() : ''}${S.mySch ? mySchView() : ''}${body}`}</div>`)}`;
   manAfter(); hydrate(); boardLive();
 }
@@ -2076,7 +2076,7 @@ const PE = {
           c.drawImage(p.img, 0, 0); c.drawImage(ink, 0, 0);
           const png = p.W * p.H <= 4000000;
           const blob = await new Promise(r => out.toBlob(r, png ? 'image/png' : 'image/jpeg', 0.92)); if (!blob) throw new Error('그림을 파일로 만들지 못했어요.');
-          k++; const nf = await Store.addFile(S.user, { subject: f.subject, type: f.type, lessonId: f.lessonId || null, name: `${stem}${this.pages.length > 1 ? ` ${i + 1}쪽` : ''} (그림)${png ? '.png' : '.jpg'}` }, blob);
+          k++; const nf = await Store.addFile(S.user, { subject: f.subject, type: f.type, lessonId: f.lessonId || null, ...(f.unit ? { unit: f.unit } : {}), name: `${stem}${this.pages.length > 1 ? ` ${i + 1}쪽` : ''} (그림)${png ? '.png' : '.jpg'}` }, blob);
           first = nf;
         }
         [this.ctx, this.W, this.H] = sv;
@@ -2092,7 +2092,7 @@ const PE = {
       const blob = await new Promise(r => out.toBlob(r, png ? 'image/png' : 'image/jpeg', 0.92)); if (!blob) throw new Error('그림을 파일로 만들지 못했어요.');
       const f = this.f, ext = png ? '.png' : '.jpg', stem = f.name.replace(/\.[^.]+$/, '');
       if (asNew) {
-        const nf = await Store.addFile(S.user, { subject: f.subject, type: f.type, lessonId: f.lessonId || null, name: stem + ' (그림)' + ext, ...(f.bundle ? { bundle: f.bundle } : {}) }, blob);
+        const nf = await Store.addFile(S.user, { subject: f.subject, type: f.type, lessonId: f.lessonId || null, ...(f.unit ? { unit: f.unit } : {}), name: stem + ' (그림)' + ext, ...(f.bundle ? { bundle: f.bundle } : {}) }, blob);
         S.sel = nf.id; S.fgOpen = { ...(S.fgOpen || {}), [f.type]: true };
       } else {
         await Store.replaceBlob(f.id, blob);
@@ -2903,9 +2903,9 @@ Object.assign(LocalStore, {
 Object.assign(SupaStore, {
   moreErr(e) { const m = e?.message || String(e); return new Error(/photo_(tasks|rubrics|notices|notice_reads|peer|set_rubric)|relation|column/i.test(m) && /exist|find|schema cache/i.test(m) ? '새 기능 표가 아직 없어요. 관리자가 Supabase에서 migration_more_1217.sql을 실행해야 해요.' : m); },
   async mq(t) { const { data, error } = await t; if (error) throw this.moreErr(error); return data || []; },
-  taskRow: r => ({ id: r.id, school: r.school_code, subject: r.subject, title: r.title, type: r.type, lessonId: r.lesson_id, due: r.due, grades: r.grades || [], classes: r.classes || [], desc: r.descr || '', checklist: r.checklist || [], rubricId: r.rubric_id, standards: r.standards || '', by: r.created_by, byName: r.created_by_name || '', createdAt: Date.parse(r.created_at) }),
+  taskRow: r => ({ id: r.id, school: r.school_code, subject: r.subject, title: r.title, type: r.type, lessonId: r.lesson_id, due: r.due, grades: r.grades || [], classes: r.classes || [], desc: r.descr || '', checklist: r.checklist || [], rubricId: r.rubric_id, standards: r.standards || '', unit: r.unit || '', by: r.created_by, byName: r.created_by_name || '', createdAt: Date.parse(r.created_at) }),
   async tasks() { return (await this.mq(this.client().from('photo_tasks').select('*').order('created_at', { ascending: false }))).map(this.taskRow); },
-  async saveTask(t) { const row = { subject: t.subject, title: t.title, type: t.type, lesson_id: t.lessonId || null, due: t.due || null, grades: t.grades || [], classes: t.classes || [], descr: t.desc || null, checklist: t.checklist || [], rubric_id: t.rubricId || null, standards: t.standards || null }, tb = this.client().from('photo_tasks');
+  async saveTask(t) { const row = { subject: t.subject, title: t.title, type: t.type, lesson_id: t.lessonId || null, due: t.due || null, grades: t.grades || [], classes: t.classes || [], descr: t.desc || null, checklist: t.checklist || [], rubric_id: t.rubricId || null, standards: t.standards || null, unit: t.unit || null }, tb = this.client().from('photo_tasks');
     if (t.id) await this.mq(tb.update(row).eq('id', t.id)); else await this.mq(tb.insert({ ...row, school_code: t.school, created_by_name: S.user.name })); },
   async delTask(id) { await this.mq(this.client().from('photo_tasks').delete().eq('id', id)); },
   async rubrics() { return (await this.mq(this.client().from('photo_rubrics').select('*').order('created_at'))).map(r => ({ id: r.id, school: r.school_code, subject: r.subject, title: r.title, criteria: r.criteria || [], by: r.created_by, byName: r.created_by_name || '', createdAt: Date.parse(r.created_at) })); },
@@ -3095,7 +3095,7 @@ async function doResubmit(f, file) {
   const ext = uploadExt(file); if (ext === null) return toast('올릴 수 없는 파일이에요. 사진, 한글, PDF, 워드, 엑셀, 파워포인트, 메모만 돼요.'); if (file.size > MAX_UPLOAD) return toast('50MB가 넘는 파일은 올릴 수 없어요.');
   const box = document.createElement('div'); box.className = 'progress'; box.textContent = '📤 고친 판을 올리는 중…'; document.body.appendChild(box);
   try { const small = ext ? file : await shrinkImage(file);
-    const nf = await Store.addFile(S.user, { name: file.name, subject: f.subject, type: f.type, lessonId: f.lessonId || null, taskId: f.taskId || null, prevId: f.id, version: (f.version || 1) + 1, ...(f.reflection ? { reflection: f.reflection } : {}), ...(ext ? { ext } : {}) }, small);
+    const nf = await Store.addFile(S.user, { name: file.name, subject: f.subject, type: f.type, lessonId: f.lessonId || null, taskId: f.taskId || null, prevId: f.id, version: (f.version || 1) + 1, ...(f.unit ? { unit: f.unit } : {}), ...(f.reflection ? { reflection: f.reflection } : {}), ...(ext ? { ext } : {}) }, small);
     await Store.updateFile(f.id, { superseded: true }); S.sel = nf.id; S.cmp = nf.id; S.sub = 'photo'; await reload(); toast(`✅ ${(f.version || 1) + 1}차 판을 냈어요. 이전 판과 나란히 볼 수 있어요.`);
   } catch (e) { console.error(e); toast('다시 내지 못했어요: ' + (e.message || e)); } finally { box.remove(); }
 }
@@ -3266,7 +3266,8 @@ Object.assign(ACT, {
 Object.assign(SUBMIT, {
   tkSave: async form => { const d = new FormData(form), id = form.dataset.id, old = id ? taskOf(id) : null;
     const type = d.get('type'), checklist = String(d.get('checklist') || '').split('\n').map(s => s.trim()).filter(Boolean).slice(0, 10).map(s => s.slice(0, 80));
-    const t = { ...(old || {}), id: id || undefined, subject: old ? old.subject : (d.get('subject') || staffSubject()), school: old ? old.school : (d.get('school') || S.user.school), title: String(d.get('title')).trim(), type, lessonId: type === 'worksheet' ? (d.get('lessonId') || null) : null, due: d.get('due') || null, grades: d.getAll('grades').map(Number), classes: intList(d.get('classes')), desc: String(d.get('desc') || '').trim(), checklist: checklist.length ? checklist : (SELF_DEF[type] || []), rubricId: d.get('rubricId') || null, standards: String(d.get('standards') || '').trim() };
+    const t = { ...(old || {}), id: id || undefined, subject: old ? old.subject : (d.get('subject') || staffSubject()), school: old ? old.school : (d.get('school') || S.user.school), title: String(d.get('title')).trim(), type, lessonId: type === 'worksheet' ? (d.get('lessonId') || null) : null, due: d.get('due') || null, grades: d.getAll('grades').map(Number), classes: intList(d.get('classes')), desc: String(d.get('desc') || '').trim(), checklist: checklist.length ? checklist : (SELF_DEF[type] || []), rubricId: d.get('rubricId') || null, standards: String(d.get('standards') || '').trim(), unit: d.get('unit') || '' };
+    if (!lmMath(t.subject)) t.unit = '';
     if (!t.title) return toast('제목을 써 주세요.'); if (!t.school) return toast('학교가 없어서 활동을 낼 수 없어요. 마스터에게 학교 등록을 요청해 주세요.');
     if (!old && t.due && t.due < today()) return toast('마감일이 오늘보다 앞이에요.');
     try { await Store.saveTask(t); S.tkEdit = null; await reload(); toast(old ? '활동을 고쳤어요.' : `📌 '${t.title}' 활동을 냈어요. 학생 '할 일'에 보여요.`); } catch (e) { toast(e.message); } },
@@ -3487,7 +3488,7 @@ const DS = {
     let bmp; try { bmp = await createImageBitmap(b, { imageOrientation: 'from-image' }); } catch { return toast('이 기기에서 열 수 없는 사진이에요.'); }
     const r = await this.open(bmp, lockedForMe(f) ? 'locked' : 'file'); if (!r) return;
     try { const stem = f.name.replace(/\.[^.]+$/, '');
-      if (r.asNew) { const nf = await Store.addFile(S.user, { subject: f.subject, type: f.type, lessonId: f.lessonId || null, name: stem + ' (반듯).jpg', ...(f.bundle ? { bundle: f.bundle } : {}) }, r.blob); S.sel = nf.id; }
+      if (r.asNew) { const nf = await Store.addFile(S.user, { subject: f.subject, type: f.type, lessonId: f.lessonId || null, ...(f.unit ? { unit: f.unit } : {}), name: stem + ' (반듯).jpg', ...(f.bundle ? { bundle: f.bundle } : {}) }, r.blob); S.sel = nf.id; }
       else { await Store.replaceBlob(f.id, r.blob); if (!/\.jpe?g$/i.test(f.name)) await Store.updateFile(f.id, { name: stem + '.jpg' }); }
       await reload(); toast(r.asNew ? '반듯하게 편 사진을 새 파일로 저장했어요.' : '원본을 반듯하게 편 사진으로 바꿨어요.');
     } catch (e) { toast('저장하지 못했어요: ' + (e.message || '')); }
@@ -3782,7 +3783,7 @@ async function tplCopy(kind, id) {
   if (kind === 'rubric') { const r = allR.find(x => x.id === id); if (!r) return; await Store.copyRubric({ ...r, subject: subj || r.subject, school: sch, title: r.title }); await reload(); toast(`📏 '${r.title}' 기준표를 복사했어요.`); return; }
   const t = [...(S.tplTasks || []), ...(S.tasks || [])].find(x => x.id === id); if (!t) return;
   let rubricId = null; const r = t.rubricId && allR.find(x => x.id === t.rubricId); if (r) rubricId = await Store.copyRubric({ ...r, subject: subj || r.subject, school: sch });
-  await Store.saveTask({ subject: subj || t.subject, school: sch, title: t.title, type: t.type, lessonId: t.lessonId || null, due: null, grades: [], classes: [], desc: t.desc, checklist: t.checklist || [], rubricId, standards: t.standards || '' });
+  await Store.saveTask({ subject: subj || t.subject, school: sch, title: t.title, type: t.type, lessonId: t.lessonId || null, due: null, grades: [], classes: [], desc: t.desc, checklist: t.checklist || [], rubricId, standards: t.standards || '', unit: t.unit || '' });
   S.tkView = 'list'; await reload(); toast(`📥 '${t.title}'을(를) 복사했어요. '고치기'로 마감일과 대상을 정해 주세요.`);
 }
 
@@ -3966,7 +3967,7 @@ const MANUAL = [
 const MAN_ROLE = { student: '학생', teacher: '선생님', master: '마스터' };
 // 2026-12-18 사용자 결정: 학생은 학생용만, 선생님은 학생용·선생님용, 마스터는 모두. 로그인 전에는 학생용·선생님용
 const manRoles = () => !S.user ? ['student', 'teacher'] : S.user.role === 'student' ? ['student'] : ['teacher', 'office'].includes(S.user.role) ? ['student', 'teacher'] : ['student', 'teacher', 'master'];
-const manFor = (sec, role) => sec.r === 'all' || sec.r === role || (sec.r === 'staff' && role !== 'student');
+const manFor = (sec, role) => (!sec.hs || !S.user || !!cgSchool()) && (sec.r === 'all' || sec.r === role || (sec.r === 'staff' && role !== 'student'));
 const manMd = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 // 설명 아래에 붙는 예시 표. ex: { t: 제목, h: 칸 이름, r: 줄, n: 덧붙이는 글 }
 function manExHTML(e) {
@@ -7853,6 +7854,541 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .mzmodalin.swin{max-width:900px}.swtop{display:flex;align-items:baseline;gap:10px}.swtop b{font-size:20px}.swdays{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.swdays.n3{grid-template-columns:repeat(3,minmax(0,1fr))}.swday{border:1px solid var(--line2);border-radius:12px;padding:12px 14px;min-width:0}.swday h3{margin:0 0 8px;font-size:18px}.swday h3 small{font-weight:400;font-size:14px;color:var(--mute)}.swday p{margin:4px 0 12px}.swh{font-size:14px}
 .swch{list-style:none;margin:6px 0 12px;padding:0;display:flex;flex-direction:column;gap:6px}.swch li{background:var(--yellow);border-radius:8px;padding:7px 10px;line-height:1.5}.swch s{color:var(--mute)}.swtag{display:inline-block;background:var(--orange-bg);color:var(--orange);border-radius:6px;padding:0 6px;font-size:12px;font-weight:700}.swtt{width:100%;border-collapse:collapse;margin-top:6px}.swtt th,.swtt td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;font-size:14px}.swtt th{width:58px;font-weight:500;color:var(--mute);white-space:nowrap}.swtt .on{background:var(--yellow)}.swtt .on td{font-weight:700}
 @media(max-width:760px){.swdays,.swdays.n3{grid-template-columns:minmax(0,1fr)}.swin #swOk{position:sticky;bottom:0}}.swin #swOk{flex:none;min-height:46px}
+</style>`);
+
+/* ===================================================================
+   🗺️ 3년 배움 지도 (2026-12-22): 수학 단원마다 남긴 활동에 불이 켜짐. 단원은 학생이 고르고, 선생님이 낸 활동은 활동에 정한 단원이 저절로 들어감
+   DB: supabase/migration_unit_1222.sql (photo_files.unit, photo_tasks.unit = '과목|단원')
+   =================================================================== */
+const LM_LOCK = true; // 2026-12-22 사용자 요청: 정식 오픈 때까지 '사진 위 수학'·'배움 지도'·단원 고르기를 잠금(마스터만 씀). 열 때 false로
+const lmOn = () => !LM_LOCK || S.user?.role === 'master';
+const lmLocked = (icon, t) => pageHead(icon, t, MZ_LOCK_TXT) + `<div class="card" style="text-align:center;padding:40px 16px"><div style="font-size:34px">🔒</div><b>정식 출시 때 사용 가능해요.</b></div>`;
+const lmN = n => String(n || '').replace(/\s/g, '').replace(/Ⅱ|II$/g, '2').replace(/Ⅰ|I$/g, '1');
+const LM_UNITS = Object.fromEntries(Object.entries({
+  '공통수학1': '다항식,방정식과 부등식,경우의 수,행렬', '공통수학2': '도형의 방정식,집합과 명제,함수와 그래프',
+  '기본수학1': '다항식,방정식과 부등식,경우의 수,행렬', '기본수학2': '도형의 방정식,집합과 명제,함수와 그래프',
+  '대수': '지수함수와 로그함수,삼각함수,수열', '미적분1': '함수의 극한과 연속,미분,적분', '확률과통계': '경우의 수,확률,통계',
+  '미적분2': '수열의 극한,미분법,적분법', '기하': '이차곡선,공간도형과 공간좌표,벡터', '직무수학': '수와 연산,변화와 관계,도형과 측정,자료와 가능성',
+  '수학1': '지수함수와 로그함수,삼각함수,수열', '수학2': '함수의 극한과 연속,미분,적분', '미적분': '수열의 극한,미분법,적분법',
+}).map(([k, v]) => [k, v.split(',')]));
+const LM_MID = ['수와 연산', '변화와 관계', '도형과 측정', '자료와 가능성'];
+const lmMath = n => { const k = lmN(n); return !!LM_UNITS[k] || /수학|미적분|기하|통계/.test(k); };
+const lmGen = n => lmN(n) === '수학'; // 학년이 없는 '수학'은 학교의 모든 수학 과목을 뜻함
+function lmSubs(code) { // 학교 설정의 수학 과목과 단원. 과목이 '수학' 하나뿐이면 학교급에 맞춰 채움
+  const L = sbItems(code).filter(x => lmMath(x.n) && !lmGen(x.n)).map(x => ({ n: x.n, g: (x.g || []).map(Number), u: LM_UNITS[lmN(x.n)] || ['과목 전체'] }));
+  if (L.length) return L;
+  const nm = S.user?.school === code ? S.user.schoolName : (S.users || []).find(u => u.school === code)?.schoolName;
+  if (/중학교|중$/.test(nm || '')) return [1, 2, 3].map(g => ({ n: `수학 ${g}학년`, g: [g], u: LM_MID }));
+  return ['공통수학1', '공통수학2'].map(n => ({ n, g: [1], u: LM_UNITS[n] }));
+}
+const lmSchool = () => S.user.role === 'master' ? (S.filt.lmSch || schoolOpts()[0]?.[0] || '') : S.user.school;
+const lmKeys = subs => subs.flatMap(s => s.u.map(u => s.n + '|' + u));
+const lmName = k => { const [s, u] = String(k || '').split('|'); return u ? `${s} · ${u}` : ''; };
+function lmPick(subj, code) { const all = lmSubs(code); if (!lmMath(subj)) return []; const one = all.filter(s => s.n === subj); return one.length ? one : all; } // 이 교과에서 고를 수 있는 과목들
+const lmOpts = (subs, cur) => subs.map(s => `<optgroup label="${esc(s.n)}">${s.u.map(u => { const k = s.n + '|' + u; return `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(u)}</option>`; }).join('')}</optgroup>`).join('');
+function lmUnitOf(f) { // 활동에 정한 단원 → 학생이 고른 단원 → 차시에 적힌 단원
+  if (!lmMath(f.subject)) return ''; const t = taskOf(f.taskId); if (t?.unit) return t.unit; if (f.unit) return f.unit;
+  const l = lessonOf(f), u = l?.unit?.trim(); return u && (LM_UNITS[lmN(l.subject)] || []).includes(u) ? l.subject + '|' + u : '';
+}
+const lmFiles = () => (S.rawFiles || S.files || []).filter(f => !f.superseded && lmMath(f.subject));
+const lmGroup = L => { const m = new Map(); for (const f of L) { const k = f.bundle || f.id; m.has(k) ? m.get(k).push(f) : m.set(k, [f]); } return [...m.values()]; }; // 묶음 사진은 활동 하나로 셈
+
+/* --- 올리기: 단원 고르기 --- */
+const lmUp = (subj, type) => { if (!lmOn()) return ''; const v = S.filt.upUnit || ''; return curTask(subj, type)?.unit ? '' : lmKeys(lmPick(subj, S.user.school)).includes(v) ? v : ''; };
+function lmUpHTML(subj, type) {
+  if (!lmOn() || S.user.role !== 'student' || !lmMath(subj)) return ''; const t = curTask(subj, type);
+  return t?.unit ? `<div class="field">🗺️ 단원 <span class="muted" style="font-weight:400">활동에서 정한 단원으로 배움 지도에 켜져요: <b>${esc(lmName(t.unit))}</b></span></div>`
+    : `<label class="field">🗺️ 단원 <span class="muted" style="font-weight:400">(고르면 배움 지도에 불이 켜져요. 나중에 골라도 돼요)</span><select data-change="filt" data-k="upUnit"><option value="">아직 안 고를래요</option>${lmOpts(lmPick(subj, S.user.school), lmUp(subj, type))}</select></label>`;
+}
+{ const _s = selfCheckHTML; selfCheckHTML = (subj, type) => lmUpHTML(subj, type) + _s(subj, type);
+  const _u = upMeta; upMeta = (opt, subj, type) => { const m = _u(opt, subj, type), v = !opt?.board && S.user.role === 'student' && lmUp(subj, type); return v ? { ...m, unit: v } : m; };
+  const _m = moreStu; moreStu = (f, bun) => lmFileCard(f, bun) + _m(f, bun); }
+const lmSel = (f, cls = '') => `<select class="${cls}" data-change="lmSet" data-id="${f.id}" aria-label="단원 고르기"><option value="">단원을 골라 주세요</option>${lmOpts(lmPick(f.subject, S.user.school), f.unit)}</select>`;
+function lmFileCard(f, bun) {
+  if (!lmOn() || !f || !lmMath(f.subject) || S.user.role !== 'student') return ''; const t = taskOf(f.taskId);
+  return `<div class="card stux lmfc"><b>🗺️ 단원</b>${t?.unit ? `<span>${esc(lmName(t.unit))} <span class="muted">(활동에서 정함)</span></span>` : lmSel(f)}${isDocFile(f) || f.archived ? '' : `<button type="button" class="btn sm" data-act="mlFrom" data-id="${f.id}">📐 ${bun?.length > 1 ? '첫 사진에 ' : ''}그래프 겹치기</button>`}</div>`;
+}
+CHANGE.lmSet = async el => { const f = (S.rawFiles || S.files).find(x => x.id === el.dataset.id); if (!f) return; const v = el.value || null, g = f.bundle ? (S.rawFiles || S.files).filter(x => x.bundle === f.bundle && x.owner === f.owner) : [f];
+  try { for (const x of g) await Store.updateFile(x.id, { unit: v }); await reload(); toast(v ? `🗺️ ${lmName(v)}에 불을 켰어요.` : '단원을 비웠어요.'); } catch (e) { toast('단원을 저장하지 못했어요: ' + e.message); render(); } };
+
+/* --- 활동 내기: 단원 정하기 --- */
+{ const _t = taskForm; taskForm = t => { const h = _t(t), subj = t ? t.subject : staffSubject(), sch = t?.school || lmSchool(); if (!lmOn()) return t?.unit ? h.replace('<label class="field">성취기준 (선택', m => `<input type="hidden" name="unit" value="${esc(t.unit)}">` + m) : h; if (!(S.user.role === 'master' && !t) && !lmMath(subj)) return h;
+    const cur = t ? t.unit : S.lmPre; return h.replace('<label class="field">성취기준 (선택', () => `<label class="field">🗺️ 단원 (수학만, 선택) <span class="muted" style="font-weight:400">정하면 낸 학생의 배움 지도에 저절로 켜져요</span><select name="unit"><option value="">정하지 않음</option>${lmOpts(lmPick(lmMath(subj) ? subj : '수학', sch), cur)}</select></label>\n   <label class="field">성취기준 (선택`); }; }
+
+/* --- 지도 화면 --- */
+function lmBands(subs, grade, keep = () => true) {
+  const at = s => s.g.includes(grade) ? grade : Math.min(...s.g), bands = [1, 2, 3].map(g => [g, subs.filter(s => s.g.length && at(s) === g && keep(s, g))]), any = subs.filter(s => !s.g.length);
+  return any.length ? [...bands, [0, any]] : bands;
+}
+function lmHTML(bands, cell, year) {
+  return `<div class="lmyrs">${bands.map(([g, L]) => `<section class="lmyr"><h2>${g ? g + '학년' : '기타'}<small>${g ? year(g) : '학년 없는 과목'}</small></h2><div class="lmsubs">${L.length ? L.map(s => `<div class="lmisl"><h3>${esc(s.n)}</h3><div class="lmlamps">${s.u.map(u => { const k = s.n + '|' + u, [n, lv, t] = cell(k, s, g); return `<button type="button" class="lmlamp l${lv}" data-act="lmSel" data-v="${esc(k)}" aria-pressed="${S.lmSel === k}" aria-label="${esc(u)} ${t}"><i>${n}</i><span>${esc(u)}</span></button>`; }).join('')}</div></div>`).join('') : '<p class="muted">학교 설정에 수학 과목이 아직 없어요.</p>'}</div></section>`).join('')}</div>`;
+}
+function lmPage() { if (!lmOn()) return lmLocked('🗺️', '배움 지도'); return S.user.role === 'student' ? lmStudent() : lmStaff(); }
+function lmStudent() {
+  const u = S.user, gr = +u.grade || 1, subs = lmSubs(u.school), files = lmFiles().filter(f => f.owner === u.id), by = new Map(), none = [];
+  for (const g of lmGroup(files)) { const k = lmUnitOf(g[0]) || g.map(lmUnitOf).find(Boolean) || ''; if (!k) none.push(g); else by.has(k) ? by.get(k).push(g) : by.set(k, [g]); }
+  for (const f of (S.groupFiles || []).filter(f => f.owner !== u.id && lmMath(f.subject) && !f.superseded)) { const k = lmUnitOf(f); if (k) by.has(k) ? by.get(k).push([f]) : by.set(k, [[f]]); }
+  const my = Array.isArray(u.mySubjects) ? u.mySubjects : [], lit = s => s.u.some(x => by.has(s.n + '|' + x)), pickNow = subs.some(s => s.g.includes(gr) && my.includes(s.n));
+  const bands = lmBands(subs, gr, (s, g) => g !== gr || !pickNow || my.includes(s.n) || lit(s)), shown = bands.flatMap(b => b[1]), past = bands.filter(([g]) => g <= gr).flatMap(b => lmKeys(b[1])), on = past.filter(k => by.has(k)).length;
+  const keys = lmKeys(shown); if (!keys.includes(S.lmSel)) S.lmSel = keys.find(k => by.has(k)) || lmKeys(bands.find(b => b[0] === gr)?.[1] || [])[0] || keys[0];
+  const cell = (k) => { const n = by.get(k)?.length || 0; return [n, n > 3 ? 3 : n > 1 ? 2 : n, `활동 ${n}개`]; };
+  const y0 = curYear(), k = S.lmSel, [sn, un] = String(k || '|').split('|'), sub = subs.find(s => s.n === sn), L = (by.get(k) || []).slice().sort((a, b) => b[0].createdAt - a[0].createdAt), later = sub?.g.length && Math.min(...sub.g) > gr;
+  const side = `<p class="muted">${esc(sn)}</p><h2 class="lmt">${esc(un)}</h2>${L.length ? `<div class="lmacts">${L.map(g => `<button type="button" class="lmact" data-act="lmOpen" data-id="${g[0].id}"><img data-file="${g[0].id}" alt="" loading="lazy"><span><b>${esc(g[0].name)}${g.length > 1 ? ` 외 ${g.length - 1}장` : ''}</b><span class="muted">${acYear(g[0].createdAt)}학년도 · ${fmtDate(g[0].createdAt)}${g[0].taskId ? ' · 📌 활동' : ''}</span></span></button>`).join('')}</div>` : `<p class="lmnote">${later ? '앞으로 배울 단원이에요.' : '아직 활동이 없어요. 자료를 올릴 때 이 단원을 고르면 불이 켜져요.'}</p>`}
+    ${later && !L.length ? '' : `<div class="actions"><button type="button" class="btn primary" data-act="lmGo" data-v="${esc(k)}">📷 이 단원 활동 올리기</button><button type="button" class="btn" data-act="lmLab" data-v="${esc(k)}">📐 사진 위 수학</button></div>`}`;
+  const todo = none.length ? `<div class="lmtodo"><b>단원을 아직 안 고른 자료가 ${none.length}개 있어요</b>${S.lmTodo ? `<div class="lmacts">${none.slice(0, 30).map(g => `<div class="lmact"><img data-file="${g[0].id}" alt="" loading="lazy"><span><b>${esc(g[0].name)}</b>${lmSel(g[0])}</span></div>`).join('')}</div>` : ''}<button type="button" class="btn sm" data-act="lmTodo">${S.lmTodo ? '접기' : '단원 고르기'}</button></div>` : '';
+  return pageHead('🗺️', '배움 지도', '3년 동안 남긴 수학 활동이 단원마다 불로 켜져요') + `<div class="lmg"><div class="card"><b class="lmsum">지금까지 배운 단원 ${past.length}개 가운데 ${on}개에 불이 켜졌어요</b>${lmHTML(bands, cell, g => `${y0 - gr + g}학년도${g === gr ? ', 지금' : g > gr ? ', 앞으로' : ''}`)}</div><aside class="card lmside">${side}${todo}</aside></div>`;
+}
+function lmStaff() {
+  const ms = S.user.role === 'master', sch = lmSchool(), subj = ms ? '수학' : S.user.subject, subs = lmPick(subj, sch);
+  const st = (S.users || []).filter(u => u.role === 'student' && u.status !== 'pending' && u.school === sch && matchStudent(u.id)), ids = new Set(st.map(u => u.id)), by = new Map();
+  for (const f of lmFiles()) { const k = lmUnitOf(f); if (!k) continue; for (const o of [f.owner, ...groupMemberIds(f)]) if (ids.has(o)) { if (!by.has(k)) by.set(k, new Set()); by.get(k).add(o); } }
+  const who = s => s.g.length ? st.filter(u => +u.grade >= Math.min(...s.g)) : st, bands = lmBands(subs, +S.filt.sGrade || 0), all = subs.flatMap(s => s.u.map(u => ({ s, u, k: s.n + '|' + u, m: who(s).length, n: by.get(s.n + '|' + u)?.size || 0 }))).filter(x => x.m);
+  const keys = lmKeys(subs); if (!keys.includes(S.lmSel)) S.lmSel = all[0]?.k || keys[0];
+  const cell = (k, s) => { const n = by.get(k)?.size || 0, m = who(s).length, r = m ? n / m : 0; return [n, !n ? 0 : r < .5 ? 1 : r < .85 ? 2 : 3, `${m}명 가운데 ${n}명`]; };
+  const [sn, un] = String(S.lmSel || '|').split('|'), sub = subs.find(s => s.n === sn), has = by.get(S.lmSel) || new Set(), ppl = sub ? who(sub) : [], miss = ppl.filter(u => !has.has(u.id)).sort((a, b) => a.grade - b.grade || a.cls - b.cls || a.num - b.num);
+  const side = `<p class="muted">${esc(sn)}</p><h2 class="lmt">${esc(un)}</h2><p class="lmnote">${ppl.length ? `${ppl.length}명 가운데 <b>${ppl.length - miss.length}명</b>이 이 단원 활동을 남겼어요.` : '이 단원을 배운 학생이 아직 없어요.'}</p>
+   ${miss.length ? `<details><summary>아직 없는 학생 ${miss.length}명</summary><p class="muted">${miss.slice(0, 60).map(u => esc(userName(u.id))).join(', ')}${miss.length > 60 ? ` 외 ${miss.length - 60}명` : ''}</p></details>` : ''}
+   <button type="button" class="btn primary" data-act="lmTask" data-v="${esc(S.lmSel || '')}">📌 이 단원 활동 내기</button>
+   ${all.length ? `<div><b>활동이 적은 단원</b>${all.slice().sort((a, b) => a.n / a.m - b.n / b.m).slice(0, 5).map(x => `<button type="button" class="lmrow" data-act="lmSel" data-v="${esc(x.k)}"><span>${esc(x.s.n)} ${esc(x.u)}</span><b>${x.n}/${x.m}명</b></button>`).join('')}</div>` : ''}`;
+  return pageHead('🗺️', '배움 지도', '학생들의 수학 활동이 어느 단원에 모였는지 봐요') + `<div class="card" style="margin-bottom:12px">${ms ? `<label class="field">학교<select data-change="filt" data-k="lmSch">${opts(schoolOpts(), sch)}</select></label>` : ''}${studentSearch()}</div>
+   <div class="lmg"><div class="card"><b class="lmsum">학생 ${st.length}명 · 동그라미 숫자는 그 단원에 활동을 남긴 학생 수예요</b>${lmHTML(bands, cell, () => '')}</div><aside class="card lmside">${side}</aside></div>`;
+}
+Object.assign(ACT, {
+  lmSel: el => { S.lmSel = el.dataset.v; render(); if (innerWidth < 900) $('.lmside')?.scrollIntoView({ block: 'nearest' }); },
+  lmTodo: () => { S.lmTodo = !S.lmTodo; render(); },
+  lmOpen: el => { const f = S.files.find(x => x.id === el.dataset.id); if (!f) { const r = byId(el.dataset.id); return toast(r && r.owner !== S.user.id ? '모둠 친구가 올린 활동이에요. 올리기·내 파일의 모둠 자료에서 볼 수 있어요.' : `${acYear(r?.createdAt)}학년도 자료예요. 위의 📅 학년도를 바꾸면 열 수 있어요.`); }
+    S.tab = 'files'; S.sel = f.id; S.sub = 'photo'; S.filt.upSubject = f.subject; S.fgOpen = { ...(S.fgOpen || {}), [f.type]: true }; render(); window.scrollTo(0, 0); },
+  lmGo: el => { const n = el.dataset.v.split('|')[0], s = CONFIG.SUBJECTS.includes(n) ? n : CONFIG.SUBJECTS.find(lmGen) || CONFIG.SUBJECTS.find(lmMath); if (!s) return toast('⚙️ 설정에서 수학 과목을 먼저 골라 주세요.'); Object.assign(S.filt, { upSubject: s, upUnit: el.dataset.v, upTask: '' }); S.tab = 'files'; S.sel = null; render(); window.scrollTo(0, 0); },
+  lmLab: el => { mlS().unit = el.dataset.v; S.tab = 'mlab'; render(); window.scrollTo(0, 0); },
+  lmTask: el => { S.lmPre = el.dataset.v; if (S.user.role === 'master') { S.filt.tkSchool = lmSchool(); S.filt.tkSubj = CONFIG.SUBJECTS.find(lmGen) || S.filt.tkSubj; } S.tab = 'tasks'; S.tkView = 'list'; S.tkSel = null; S.tkEdit = ''; render(); window.scrollTo(0, 0); },
+});
+for (const k of ['tkNew', 'tkEdit', 'tkCancel']) { const _a = ACT[k]; ACT[k] = (...a) => { S.lmPre = ''; return _a(...a); }; }
+const lmTeach = () => S.user.role === 'student' || S.user.role === 'master' || (can('subject') && lmMath(S.user.subject));
+HOME_CARDS.splice(HOME_CARDS.findIndex(c => c.tab === 'portfolio'), 0,
+  { tab: 'mlab', icon: '📐', title: '사진 위 수학', short: '사진 위 수학', desc: '내 사진에 그래프를 겹쳐 식을 찾고, 입체도형을 돌리고 자르고 펼쳐요.', roles: ['student', 'teacher', 'master'], can: lmTeach, locked: LM_LOCK },
+  { tab: 'lmap', icon: '🗺️', title: '3년 배움 지도', short: '배움 지도', desc: '수학 활동이 단원마다 불로 켜져요. 어디까지 왔는지 한눈에 봐요.', roles: ['student', 'teacher', 'master'], can: lmTeach, locked: LM_LOCK });
+CARD_CAT.mlab = CARD_CAT.lmap = 's';
+MANUAL.splice(MANUAL.findIndex(m => m.k === 'portfolio'), 0,
+  { k: 'mlab', icon: '📐', t: '사진 위 수학', s: [{ r: 'all', d: '사진 속 곡선이 어떤 식인지 찾아보고, 입체도형을 만져 보는 곳이에요.', h: '사진 위 그래프', l: ['**내 사진 고르기**나 **사진 찍기·올리기**로 사진을 넣어요. 예시 사진으로 먼저 해 봐도 돼요.', '**점 찍어 맞추기**를 누르고 곡선을 따라 점을 3개 넘게 찍으면 가장 잘 맞는 식이 나와요. 막대나 파란 점을 밀어 직접 맞춰도 돼요.', '**초록 자**의 두 끝을 사진 속 물건에 맞추고 실제 길이를 넣으면 높이와 폭이 m로 나와요.', '알아낸 것을 한 줄 적고 **내 파일에 저장**을 누르면 사진, 그래프, 식이 한 장으로 남아요. 선생님은 **그림으로 받기**가 나와요.'] },
+    { r: 'all', h: '입체도형', l: ['그림을 끌면 돌아가요. **자르기**로 단면을, **펼치기**로 전개도를 봐요.'], tip: ['사진은 정면에서 찍어야 식이 잘 맞아요. 비스듬히 찍으면 모양이 달라져요.'] }] },
+  { k: 'lmap', icon: '🗺️', t: '배움 지도', s: [{ r: 'student', d: '3년 동안 남긴 수학 활동을 단원별로 보는 곳이에요.', h: '이렇게 써요', l: ['자료를 올릴 때 **🗺️ 단원**을 고르면 그 단원에 불이 켜져요. 활동이 많을수록 밝아져요.', '선생님이 단원을 정해서 낸 활동은 저절로 켜져요.', '이미 올린 자료는 지도 오른쪽 **단원 고르기**나 파일 아래 **🗺️ 단원**에서 골라요.', '동그라미를 누르면 그 단원의 활동이 나와요.'] },
+    { r: 'staff', d: '학생들의 활동이 어느 단원에 모였는지 보는 곳이에요.', h: '이렇게 써요', l: ['학년·반을 고르면 단원마다 활동을 남긴 학생 수가 나와요.', '동그라미를 누르면 아직 활동이 없는 학생을 볼 수 있고, **이 단원 활동 내기**로 바로 활동을 낼 수 있어요.', '활동을 낼 때 **🗺️ 단원**을 정하면 학생이 고르지 않아도 지도에 켜져요.'], tip: ['학생의 공부 일지는 학생만 볼 수 있어서 여기에 세지 않아요.'] }] });
+if (LM_LOCK) for (const m of MANUAL) if (m.k === 'mlab' || m.k === 'lmap') for (const x of m.s) x.r = 'master'; // 잠긴 동안 설명서도 마스터만
+document.head.insertAdjacentHTML('beforeend', `<style>
+.lmg{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start}.lmsum{font-size:18px}.lmyr{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;padding:16px 0;border-top:1px solid var(--line)}.lmyr:first-child{border:0}.lmyr h2{font-size:20px;margin:0}.lmyr h2 small{display:block;font-size:13px;font-weight:400;color:var(--mute)}
+.lmsubs{display:flex;flex-wrap:wrap;gap:12px;min-width:0}.lmsubs>p{margin:0}.lmisl{background:#F7FAFE;border-radius:18px;padding:12px 14px;flex:1 1 220px;min-width:0}.lmisl h3{margin:0;font-size:16px}.lmlamps{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.lmlamp{border:0;background:none;padding:8px 2px;width:96px;border-radius:14px;font-size:13.5px;line-height:1.3;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:6px;word-break:keep-all}.lmlamp[aria-pressed=true]{background:#DDEBFD}.lmlamp i{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:15px;border:2px dashed #AEBBCB;color:#5F6B78;background:#fff}
+.lmlamp.l1 i{background:#FFF1C9;border:2px solid #EFD27A;color:#6B4E00}.lmlamp.l2 i{background:#FFDB7A;border:2px solid #E8B93A;color:#5A4000}.lmlamp.l3 i{background:#FFC53D;border:2px solid #D99A0B;color:#402D00;box-shadow:0 0 0 6px #FFC53D40}
+.lmside{display:flex;flex-direction:column;gap:12px}.lmside p{margin:0}.lmt{margin:-8px 0 0;font-size:21px}.lmnote{background:var(--blue-bg);border-radius:14px;padding:12px 14px}.lmact{display:flex;gap:10px;align-items:center;width:100%;padding:10px 0;border:0;border-top:1px solid var(--line);background:none;text-align:left;font:inherit;color:inherit}.lmact img{width:62px;height:46px;object-fit:cover;border-radius:9px;background:#EEF3FA;flex:none}.lmact .docthumb{width:62px;height:46px;flex:none;aspect-ratio:auto}.lmact .docthumb>:not(.dti){display:none}.lmact .docthumb .dti{font-size:24px}.lmact>span:last-child{min-width:0;flex:1}.lmact b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lmact .muted{font-size:13px}.lmact select,.lmfc select{width:100%;min-height:40px;border:1px solid var(--line2);border-radius:10px;background:#fff;padding:0 8px}
+.lmtodo{background:#FFF6D6;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}.lmtodo .lmacts{width:100%;max-height:360px;overflow:auto}.lmrow{display:flex;justify-content:space-between;gap:8px;width:100%;min-height:42px;align-items:center;border:0;border-top:1px solid var(--line);background:none;font:inherit;color:inherit;text-align:left;padding:4px 0}.lmrow b{flex:none}
+.lmfc{display:flex;flex-direction:row!important;flex-wrap:wrap;gap:10px;align-items:center}.lmfc select{width:auto;flex:1 1 200px;max-width:340px}
+@media(max-width:900px){.lmg{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){.lmyr{grid-template-columns:minmax(0,1fr);gap:8px}.lmlamp{width:84px}}
+</style>`);
+
+/* ===================================================================
+   📐 사진 위 수학 (2026-12-22): 사진에 그래프를 겹쳐 식을 찾고, 입체도형을 돌리고 자르고 펼침. AI를 쓰지 않고 브라우저에서만 계산
+   저장하면 사진·그래프·식·한 줄 설명이 한 장으로 '내 파일'에 남음(교과·단원 함께)
+   =================================================================== */
+const mlS = () => S.ml ||= { v: 'graph', G: null, D: { b: 'cube', m: 'cut', h: 0, t: 35, u: 55, A: -.6, B: 1.05 }, say: '', unit: '', subj: '', mine: false };
+const mlR = x => { const v = Math.round(x * 100) / 100; return v === 0 ? 0 : v }, mlF = x => String(mlR(x)).replace('-', '−'), mlF3 = x => Math.abs(x) < 1 ? String(Math.round(x * 1000) / 1000 || 0).replace('-', '−') : mlF(x), mlP = x => mlR(x) === 0 ? '' : (x < 0 ? ' − ' : ' + ') + mlF(Math.abs(x)), mlDist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/* --- 예시 그림 --- */
+const mlSky = (a, b) => `<defs><linearGradient id="mlsky" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="800" height="500" fill="url(#mlsky)"/>`, mlArch = x => 400 - 250 * (1 - ((x - 400) / 270) ** 2);
+const ML_EX = {
+  bridge: ['아치 다리', () => { let h = '', d = ''; for (let x = 160; x <= 640; x += 40) h += `<line x1="${x}" x2="${x}" y1="${mlArch(x)}" y2="330" stroke="#5B6B7C" stroke-width="4"/>`; for (let x = 130; x <= 670; x += 10) d += (d ? 'L' : 'M') + x + ' ' + mlArch(x);
+    return mlSky('#9CCBF0', '#E9F4FC') + `<path d="M0 330 130 250 260 320 420 270 600 325 800 240V420H0z" fill="#86AF8C"/><rect y="395" width="800" height="105" fill="#5F9CC4"/><path d="M0 430h800M60 460h300M420 475h330" stroke="#82B6D8" stroke-width="4"/><path d="M60 330h680v18H60z" fill="#B9543C"/>${h}<path d="${d}" fill="none" stroke="#C9402B" stroke-width="15"/><path d="M95 348h60v62H95zM645 348h60v62h-60z" fill="#8A8F96"/>`; }, { k: 'quad', o: [400, 400], m: 27, R: [[130, 440], [670, 440]], a: -.35, p: 1, q: 9 }],
+  fountain: ['분수대', () => { let j = ''; for (const w of [90, 170, 250]) { let d = ''; for (let i = 0; i <= 30; i++) d += (i ? 'L' : 'M') + (400 + i / 30 * w) + ' ' + (400 - (220 - w * .35) * 4 * (i / 30) * (1 - i / 30)); j += `<path d="${d}" fill="none" stroke="#fff" stroke-width="7" opacity=".92"/><path d="${d}" transform="matrix(-1 0 0 1 800 0)" fill="none" stroke="#fff" stroke-width="7" opacity=".92"/>`; }
+    return mlSky('#4F86B8', '#A9CDE6') + `<path d="M0 340q90-90 190-20t200-30 200 20 210-20V400H0z" fill="#4E7F5B"/><rect y="395" width="800" height="105" fill="#C9C2B4"/><ellipse cx="400" cy="425" rx="330" ry="46" fill="#8D877C"/><ellipse cx="400" cy="415" rx="310" ry="36" fill="#7FC0E2"/>${j}<rect x="385" y="385" width="30" height="34" fill="#6B665D"/>`; }, { k: 'quad', o: [400, 400], m: 6, R: [[90, 455], [710, 455]], a: -1, p: 1, q: 1.4 }],
+  wheel: ['대관람차', () => { let s = ''; for (let i = 0; i < 12; i++) { const t = i * Math.PI / 6, x = 400 + 170 * Math.cos(t), y = 220 + 170 * Math.sin(t); s += `<line x1="400" y1="220" x2="${x}" y2="${y}" stroke="#7D8CA0" stroke-width="3"/><rect x="${x - 14}" y="${y}" width="28" height="24" rx="7" fill="${['#E5604D', '#F2B134', '#3E8EDE'][i % 3]}"/>`; }
+    return mlSky('#F2B79B', '#FCE9D6') + `<rect y="420" width="800" height="80" fill="#7C9A78"/><path d="M400 220 300 425M400 220 500 425" stroke="#5E6B7C" stroke-width="12"/>${s}<circle cx="400" cy="220" r="170" fill="none" stroke="#4A5A70" stroke-width="9"/><circle cx="400" cy="220" r="14" fill="#4A5A70"/>`; }, { k: 'circle', o: [400, 420], m: 60, R: [[230, 460], [570, 460]], a: 14, p: 4, q: 24 }],
+};
+const ML_K = { quad: '이차함수', circle: '원', line: '직선', sin: '사인함수' }, ML_L = { quad: [['a', 'a (벌어짐)'], ['p', 'p (좌우)'], ['q', 'q (위아래)']], circle: [['a', 'r (반지름)'], ['p', 'p (좌우)'], ['q', 'q (위아래)']], line: [['a', 'a (기울기)'], ['q', 'b (위아래)']], sin: [['a', 'a (높이)'], ['b', 'b (촘촘함)'], ['p', 'p (좌우)'], ['q', 'q (위아래)']] };
+
+/* --- 그래프 계산. 화면 자리는 너비 800, 높이 G.H (사진 비율), 식의 단위는 m --- */
+function mlLoad(k) { const c = ML_EX[k][2], G = { sc: k, k: c.k, H: 500, o: [...c.o], m: c.m, R: c.R.map(p => [...p]), a: c.a, p: c.p, q: c.q, b: 1, pts: [], dot: false }; G.s = mlDist(...G.R) / G.m; mlS().G = G; }
+const mlY = (G, x) => G.k === 'quad' ? G.a * (x - G.p) ** 2 + G.q : G.k === 'line' ? G.a * x + G.q : G.a * Math.sin(G.b * (x - G.p)) + G.q;
+function mlScale(G, s) { const k = G.s / s; G.p *= k; G.q *= k; if (G.k === 'quad') G.a /= k; else if (G.k !== 'line') G.a *= k; G.b /= k; G.s = s; } // 자를 바꿔도 곡선은 사진의 같은 자리에
+function mlEq(G) { const { a, p, q, b } = G, x = mlR(p) ? `(x${mlP(-p)})` : 'x', y = mlR(q) ? `(y${mlP(-q)})` : 'y', c = mlF3(a) === '1' ? '' : mlF3(a) === '−1' ? '−' : mlF3(a);
+  return G.k === 'quad' ? `y = ${c}${x}²${mlP(q)}` : G.k === 'line' ? `y = ${c}x${mlP(q)}` : G.k === 'circle' ? `${x}² + ${y}² = ${mlF(Math.abs(a))}²` : `y = ${c} sin ${mlF(b) === '1' ? '' : mlF(b)}${x}${mlP(q)}`; }
+function mlMean(G) { const { a, p, q } = G;
+  if (G.k === 'quad') return Math.abs(a) < 1e-6 ? '곡선이 거의 직선이에요.' : `꼭짓점은 (${mlF(p)}, ${mlF(q)})이에요. ` + (a < 0 && q > 0 ? `가장 높은 곳은 기준선에서 ${mlF(q)} m, 기준선에서 벌어진 폭은 ${mlF(2 * Math.sqrt(-q / a))} m예요.` : a > 0 ? '위로 열린 곡선이라 꼭짓점이 가장 낮아요.' : '');
+  if (G.k === 'circle') return `중심은 (${mlF(p)}, ${mlF(q)}), 지름은 ${mlF(2 * Math.abs(a))} m, 가장 높은 곳은 기준선에서 ${mlF(q + Math.abs(a))} m예요.`;
+  if (G.k === 'line') return `오른쪽으로 1 m 갈 때 ${mlF(a)} m만큼 변해요. 기울어진 각은 약 ${mlF(Math.atan(a) * 180 / Math.PI)}°예요.`;
+  return `가운데 높이는 ${mlF(q)} m${G.b ? `, 한 번 되풀이되는 길이는 ${mlF(2 * Math.PI / Math.abs(G.b))} m` : ''}예요.`; }
+function mlSolve(M, v) { const n = v.length; for (let i = 0; i < n; i++) { let p = i; for (let j = i; j < n; j++) if (Math.abs(M[j][i]) > Math.abs(M[p][i])) p = j; [M[i], M[p]] = [M[p], M[i]]; [v[i], v[p]] = [v[p], v[i]]; if (Math.abs(M[i][i]) < 1e-9) return null; for (let j = 0; j < n; j++) if (j !== i) { const k = M[j][i] / M[i][i]; for (let l = i; l < n; l++) M[j][l] -= k * M[i][l]; v[j] -= k * v[i]; } } return v.map((x, i) => x / M[i][i]); }
+function mlFit(G) { // 찍은 점에 가장 가까운 식(최소제곱). 값이 커도 흔들리지 않게 화면 너비를 1로 맞춰 계산
+  const u = 800 / G.s, P = G.pts.map(([x, y]) => [(x - G.o[0]) / 800, (G.o[1] - y) / 800]), B = G.k === 'quad' ? p => [p[0] ** 2, p[0], 1] : G.k === 'line' ? p => [p[0], 1] : p => [p[0], p[1], 1], T = G.k === 'circle' ? p => -(p[0] ** 2 + p[1] ** 2) : p => p[1], n = B([0, 0]).length; if (P.length < n) return;
+  const I = [...Array(n).keys()], c = mlSolve(I.map(i => I.map(j => P.reduce((s, p) => s + B(p)[i] * B(p)[j], 0))), I.map(i => P.reduce((s, p) => s + B(p)[i] * T(p), 0))); if (!c) return;
+  if (G.k === 'quad') { if (Math.abs(c[0]) < 1e-4) return; G.a = c[0] / u; G.p = -c[1] / 2 / c[0] * u; G.q = (c[2] - c[1] ** 2 / 4 / c[0]) * u; } else if (G.k === 'line') { G.a = c[0]; G.q = c[1] * u; } else if (G.k === 'circle') { const p = -c[0] / 2, q = -c[1] / 2; G.p = p * u; G.q = q * u; G.a = Math.sqrt(Math.max(0, p * p + q * q - c[2])) * u; } }
+function mlSvg(G, out) { // out: 저장할 그림(손잡이 빼고)
+  const X = x => G.o[0] + x * G.s, Y = y => G.o[1] - y * G.s, gs = [.1, .2, .5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find(u => u * G.s >= 38) || 1000, i0 = Math.floor(-G.o[0] / G.s / gs), i1 = Math.ceil((800 - G.o[0]) / G.s / gs), j0 = Math.floor((G.o[1] - G.H) / G.s / gs), j1 = Math.ceil(G.o[1] / G.s / gs); let g = '', d = '';
+  for (let i = i0; i <= i1; i++) { const x = X(i * gs); if (x > 0 && x < 800) g += `<path d="M${x} 0V${G.H}" class="gl"/>` + (i ? `<text x="${x}" y="${Math.min(G.H - 6, Math.max(14, G.o[1] + 17))}" text-anchor="middle">${mlF(i * gs)}</text>` : ''); }
+  for (let j = j0; j <= j1; j++) { const y = Y(j * gs); if (y > 0 && y < G.H) g += `<path d="M0 ${y}H800" class="gl"/>` + (j ? `<text x="${Math.max(30, G.o[0] - 7)}" y="${y + 5}" text-anchor="end">${mlF(j * gs)}</text>` : ''); }
+  if (G.k === 'circle') d = `<circle cx="${X(G.p)}" cy="${Y(G.q)}" r="${Math.abs(G.a) * G.s}"/>`; else { let t = ''; for (let px = 0; px <= 800; px += 4) t += (t ? 'L' : 'M') + px + ' ' + Math.max(-3000, Math.min(4000, Y(mlY(G, (px - G.o[0]) / G.s)))).toFixed(1); d = `<path d="${t}"/>`; }
+  const [A, B] = G.R, h = (x, y, k, c, r = 11) => out ? '' : `<circle class="h" data-h="${k}" cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="#fff" stroke-width="3"/>`;
+  return `<style>.mlst .gl{stroke:#fff;opacity:.38}.mlst text{font:600 13px sans-serif;fill:#14263B;paint-order:stroke;stroke:#fff;stroke-opacity:.8;stroke-width:4px}</style>${out ? '' : G.sc ? ML_EX[G.sc][1]() : `<image href="${G.url}" width="800" height="${G.H}"/>`}${g}<path d="M0 ${G.o[1]}H800M${G.o[0]} 0V${G.H}" stroke="#14263B" stroke-width="2.5"/><g fill="none" stroke="#fff" stroke-width="9" opacity=".75">${d}</g><g fill="none" stroke="#1F5FE0" stroke-width="4.5">${d}</g><path d="M${A}L${B}" stroke="#0B7A43" stroke-width="5"/><text x="${(A[0] + B[0]) / 2}" y="${(A[1] + B[1]) / 2 + 22}" text-anchor="middle">${mlF(G.m)} m</text>${h(...A, 'r0', '#0B7A43')}${h(...B, 'r1', '#0B7A43')}${h(...G.o, 'o', '#14263B')}${G.k === 'quad' || G.k === 'circle' ? h(X(G.p), Y(G.q), 'v', '#1F5FE0', 13) : ''}${out ? '' : G.pts.map((p, i) => h(...p, 'd' + i, '#D9480F', 8)).join('')}`;
+}
+/* --- 사진 넣기 --- */
+async function mlPhoto(blob, src) {
+  const u = URL.createObjectURL(blob), im = new Image(); im.src = u; try { await im.decode(); } catch { URL.revokeObjectURL(u); throw new Error('이 사진은 열 수 없어요. JPG나 PNG 사진으로 해 주세요.'); }
+  const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+  const H = Math.round(800 * c.height / c.width), G = { sc: '', k: 'quad', H, url: c.toDataURL('image/jpeg', .88), src, o: [400, H * .8], m: 10, R: [[200, H * .9], [600, H * .9]], b: 1, pts: [], dot: true }; G.s = mlDist(...G.R) / G.m; G.p = 0; G.q = H * .5 / G.s; G.a = -G.q / (250 / G.s) ** 2;
+  const z = mlS(); z.G = G; z.v = 'graph'; z.mine = false; z.say = '';
+}
+
+/* --- 입체도형 --- */
+const ml3 = { s: (a, b) => a.map((x, i) => x - b[i]), d: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], c: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], n: a => { const l = Math.hypot(...a) || 1; return a.map(x => x / l); } };
+const mlNor = q => ml3.n(ml3.c(ml3.s(q[1], q[0]), ml3.s(q[2], q[1]))), mlRing = (n, r, z, o) => [...Array(n)].map((_, i) => [r * Math.cos(o + i * 2 * Math.PI / n), r * Math.sin(o + i * 2 * Math.PI / n), z]);
+const mlPrism = (n, r, h, o, chain) => { const a = mlRing(n, r, -h, o), b = mlRing(n, r, h, o), F = [[...a].reverse()], par = [-1]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; F.push([a[i], a[j], b[j], b[i]]); par.push(chain && i ? i : 0); } F.push(b); par.push(chain ? Math.ceil(n / 2) : 1); return { F, par }; }, mlPyr = (n, r, h, o) => { const a = mlRing(n, r, -h, o), t = [0, 0, h]; return { F: [[...a].reverse(), ...a.map((p, i) => [p, a[(i + 1) % n], t])], par: [-1, ...a.map(() => 0)] }; };
+const ML_B = { cube: ['정육면체', mlPrism(4, Math.SQRT2, 1, Math.PI / 4)], tri: ['삼각기둥', mlPrism(3, 1.35, 1.1, Math.PI / 2)], hex: ['육각기둥', mlPrism(6, 1.2, 1, 0)], pyr: ['사각뿔', mlPyr(4, 1.6, 1.05, Math.PI / 4)], tet: ['삼각뿔', mlPyr(3, 1.5, 1.05, Math.PI / 2)], cyl: ['원기둥', mlPrism(40, 1, 1.15, 0, 1)] };
+function mlUnfold(F, par, t) { // 면마다 이어진 모서리를 축으로 돌려 바닥면과 나란하게
+  const T = [], tr = i => T[i] ||= i === 0 ? p => p : (() => { const P = F[par[i]], q = F[i], e = q.filter(a => P.some(b => Math.hypot(...ml3.s(a, b)) < 1e-6)), n1 = mlNor(q), n2 = mlNor(P), ax = ml3.n(ml3.c(n1, n2)), an = Math.acos(Math.max(-1, Math.min(1, ml3.d(n1, n2)))) * t, o = e[0], up = tr(par[i]), c = Math.cos(an), s = Math.sin(an); return p => { const v = ml3.s(p, o), k = ml3.c(ax, v), d = ml3.d(ax, v) * (1 - c); return up(v.map((x, j) => x * c + k[j] * s + ax[j] * d + o[j])); }; })(); return F.map((q, i) => q.map(tr(i))); }
+function mlSolid(D) {
+  const { F, par } = ML_B[D.b][1], round = D.b === 'cyl', net = D.m === 'net', B = net ? D.B * (1 - .75 * D.u / 100) : D.B, rot = p => { const x = p[0] * Math.cos(D.A) - p[1] * Math.sin(D.A), y = p[0] * Math.sin(D.A) + p[1] * Math.cos(D.A); return [x, -p[2] * Math.sin(B) - y * Math.cos(B), p[2] * Math.cos(B) - y * Math.sin(B)]; }; let P = [], msg = '';
+  if (net) { P = mlUnfold(F, par, D.u / 100).map(q => ({ q, c: '#7DB3F2', o: .88 })); msg = D.u > 98 ? `다 펼친 모습이 전개도예요. 면은 ${round ? '원 2개와 직사각형 1개' : F.length + '개'}예요.` : '끝까지 밀면 전개도가 돼요.'; }
+  else { const a = D.t * Math.PI / 180, n = [Math.sin(a) * .8, Math.sin(a) * .6, Math.cos(a)], sd = p => ml3.d(p, n) - D.h, C = [];
+    for (const q of F) { const lo = [], hi = []; q.forEach((p, i) => { const r = q[(i + 1) % q.length], x = sd(p), y = sd(r); (x <= 0 ? lo : hi).push(p); if (Math.abs(x) < 1e-9) C.push(p); if (x * y < 0) { const k = x / (x - y), m = p.map((v, j) => v + (r[j] - v) * k); lo.push(m); hi.push(m); C.push(m); } }); if (lo.length > 2) P.push({ q: lo, c: '#7DB3F2', o: 1, cull: 1 }); if (hi.length > 2) P.push({ q: hi, c: '#7DB3F2', o: .1, ghost: 1 }); }
+    const U = C.filter((p, i) => C.findIndex(q => Math.hypot(...ml3.s(p, q)) < 1e-4) === i);
+    if (U.length > 2) { const c = [0, 1, 2].map(j => U.reduce((s, p) => s + p[j], 0) / U.length), e = ml3.n(ml3.s(U[0], c)), g = ml3.c(n, e), an = p => Math.atan2(ml3.d(ml3.s(p, c), g), ml3.d(ml3.s(p, c), e)); U.sort((p, q) => an(p) - an(q)); P.push({ q: U, c: '#FF8A4C', o: 1, cull: 1, top: 1 });
+      const nm = round ? (D.t < 1 ? '원' : F[41].every(p => sd(p) > 0) && F[0].every(p => sd(p) < 0) ? '타원' : D.t > 89 ? '직사각형' : '타원의 일부') : ['', '', '', '삼각형', '사각형', '오각형', '육각형', '칠각형', '팔각형'][U.length]; msg = `잘린 면은 ${nm}이에요. 높이와 기울기를 바꾸면 모양이 달라져요.`; } else msg = '칼이 도형에 닿지 않았어요. 높이를 바꿔 보세요.'; }
+  const k = net ? 82 - D.u * .28 : 118, Z = P.map(o => { const v = o.q.map(rot); return { ...o, v, z: v.reduce((s, p) => s + p[2], 0) / v.length, n: mlNor(v.map(p => [p[0], -p[1], p[2]])) }; }).filter(o => !o.cull || o.n[2] > 0).sort((a, b) => net ? a.z - b.z : (!!b.ghost - !!a.ghost) || a.z - b.z);
+  let cx = 0, cy = 0; if (net) { const L = Z.flatMap(o => o.v), mm = i => (Math.min(...L.map(p => p[i])) + Math.max(...L.map(p => p[i]))) / 2; cx = mm(0); cy = mm(1); }
+  const mix = (c, l) => '#' + [1, 3, 5].map(i => Math.round(Math.min(255, parseInt(c.slice(i, i + 2), 16) * l)).toString(16).padStart(2, '0')).join('');
+  return { msg, svg: '<rect width="800" height="500" fill="#EEF5FD"/>' + (net ? '' : '<ellipse cx="400" cy="425" rx="190" ry="24" fill="#D5E3F3"/>') + Z.map(o => `<polygon points="${o.v.map(p => (400 + (p[0] - cx) * k).toFixed(1) + ',' + (240 + (p[1] - cy) * k).toFixed(1)).join(' ')}" fill="${o.top ? o.c : mix(o.c, .78 + .34 * Math.abs(o.n[2] * .6 + o.n[1] * .5))}" fill-opacity="${o.o}" stroke="${o.top ? '#B4430F' : '#1D4F91'}" stroke-width="${round && !o.top ? (net ? 0 : .4) : 2}" stroke-linejoin="round"${o.ghost ? ` stroke-dasharray="6 5" stroke-opacity="${round ? .25 : .6}"` : ''}/>`).join('') };
+}
+
+/* --- 화면 --- */
+const mlPill = (act, L, cur) => `<div class="pills">${L.map(([v, t]) => `<button type="button" class="pill${v === cur ? ' on' : ''}" data-act="${act}" data-v="${v}" aria-pressed="${v === cur}">${t}</button>`).join('')}</div>`;
+const mlMine = () => S.user.role === 'student' ? lmFiles().filter(f => f.owner === S.user.id && !isDocFile(f) && !f.archived).sort((a, b) => b.createdAt - a.createdAt) : [];
+const mlLim = (k, t, [a, b], v) => { const s = 10 ** Math.floor(Math.log10((b - a) / 500)), n = x => Math.round(x / s) * s; return mlRow('mlg_' + k, t, n(a), n(b), s, v); }; // 막대 한 칸을 0.01처럼 딱 떨어지게
+const mlRow = (id, t, a, b, s, v) => `<label class="mlsl"><span>${t}</span><input type="range" id="${id}" min="${a}" max="${b}" step="${s}" value="${v}"><output id="${id}o"></output></label>`;
+function mlSaveHTML(z) {
+  if (S.user.role !== 'student') return '<button type="button" class="btn primary" data-act="mlSave">⬇️ 그림으로 받기</button>';
+  const ss = CONFIG.SUBJECTS.filter(lmMath); if (!ss.length) return '<p class="muted">저장하려면 ⚙️ 설정에서 수학 과목을 골라 주세요. <button type="button" class="linkbtn" data-act="tab" data-v="mysubj" style="color:var(--blue)">설정으로 가기</button></p>';
+  if (!ss.includes(z.subj)) z.subj = ss.find(s => z.unit && z.unit.split('|')[0] === s) || ss.find(lmGen) || ss[0]; const subs = lmPick(z.subj, S.user.school); if (!lmKeys(subs).includes(z.unit)) z.unit = '';
+  return `${ss.length > 1 ? `<label class="field">교과<select data-change="mlSet" data-k="subj">${opts(ss.map(s => [s, s]), z.subj)}</select></label>` : ''}<label class="field">🗺️ 단원 <span class="muted" style="font-weight:400">(고르면 배움 지도에 켜져요)</span><select data-change="mlSet" data-k="unit"><option value="">아직 안 고를래요</option>${lmOpts(subs, z.unit)}</select></label><button type="button" class="btn primary" data-act="mlSave">💾 내 파일에 저장</button>`;
+}
+function mlPage() {
+  if (!lmOn()) return lmLocked('📐', '사진 위 수학');
+  const z = mlS(), G = z.G || (mlLoad('bridge'), z.G), D = z.D, st = S.user.role === 'student', head = pageHead('📐', '사진 위 수학', '사진 속에서 식을 찾고, 입체도형을 만져 봐요') + `<div style="margin-bottom:12px">${mlPill('mlView', [['graph', '📈 사진 위 그래프'], ['solid', '🧊 입체도형']], z.v)}</div>`;
+  const say = `<label class="field">내가 알아낸 것 (안 써도 돼요)<input id="mlSay" maxlength="200" value="${esc(z.say)}" placeholder="${z.v === 'graph' ? '예) 아치가 넓어지면 a가 0에 가까워진다' : '예) 비스듬히 자르면 단면이 길어진다'}"></label>`;
+  if (z.v === 'solid') { const cut = D.m === 'cut';
+    return head + `<div class="mlg"><div class="card mlcol">${mlPill('mlBody', Object.entries(ML_B).map(([k, v]) => [k, v[0]]), D.b)}<svg class="mlst" id="mlSd" viewBox="0 0 800 500" role="img" aria-label="돌려 보는 입체도형"></svg><span class="muted">그림을 끌면 어느 쪽으로든 돌아가요.</span></div>
+     <div class="card mlcol"><b class="mlh">${ML_B[D.b][0]}</b>${mlPill('mlMode', [['cut', '자르기'], ['net', '펼치기']], D.m)}<div>${cut ? mlRow('mld_h', '칼 높이', -1.6, 1.6, .02, D.h) + mlRow('mld_t', '칼 기울기', 0, 90, 1, D.t) : mlRow('mld_u', '펼치기', 0, 100, 1, D.u)}</div><p class="lmnote" id="mlMsg"></p>${st ? say : ''}${mlSaveHTML(z)}</div></div>`; }
+  const mine = z.mine ? mlMine() : [], V = 500 / G.s, am = G.k === 'quad' ? Math.max(16 / V, Math.abs(G.a) * 1.5) : G.k === 'line' ? Math.max(4, Math.abs(G.a) * 1.2) : Math.max(V, Math.abs(G.a) * 1.2), W = Math.max(1.4 * V, Math.abs(G.p) * 1.2, Math.abs(G.q) * 1.2), lim = { a: [G.k === 'circle' ? 0 : -am, am], p: [-W, W], q: [-W, W], b: [0, Math.max(60 / V, G.b * 1.2)] };
+  return head + `<div class="mlg"><div class="card mlcol"><div class="mltop">${mlPill('mlEx', Object.entries(ML_EX).map(([k, v]) => [k, '예시: ' + v[0]]), G.sc)}<div class="actions">${st ? `<button type="button" class="btn${z.mine ? ' primary' : ''}" data-act="mlMine" aria-expanded="${z.mine}">🖼️ 내 사진 고르기</button>` : ''}<label class="btn mlup">📷 사진 찍기·올리기<input type="file" accept="image/*" class="hidden" data-change="mlFile"></label></div></div>
+   ${z.mine ? `<div class="mlmine">${mine.length ? mine.slice(0, 40).map(f => `<button type="button" data-act="mlFrom" data-id="${f.id}" title="${esc(f.name)}"><img data-file="${f.id}" alt="${esc(f.name)}" loading="lazy"></button>`).join('') : '<span class="muted">올린 수학 사진이 아직 없어요. 사진 찍기·올리기로 넣어 보세요.</span>'}</div>` : ''}
+   <svg class="mlst" id="mlSt" viewBox="0 0 800 ${G.H}" role="img" aria-label="사진 위에 겹친 그래프"></svg><div class="actions">${G.k === 'sin' ? '' : `<button type="button" class="btn${G.dot ? ' primary' : ''}" data-act="mlDot" aria-pressed="${G.dot}">🔴 점 찍어 맞추기</button>`}<button type="button" class="btn" data-act="mlUndo" id="mlUndo">↩ 점 하나 지우기</button><span class="muted" id="mlHint"></span></div></div>
+   <div class="card mlcol"><b class="mlh">어떤 식일까요?</b>${mlPill('mlKind', Object.entries(ML_K), G.k)}<div class="mleq" id="mlEq"></div><div>${ML_L[G.k].map(([k, t]) => mlLim(k, t, lim[k], G[k])).join('')}</div>
+   <label class="mllen"><span>초록 자의 실제 길이</span><input type="number" id="mlLen" min="0.01" max="100000" step="any" inputmode="decimal" value="${mlR(G.m)}"><span>m</span></label><p class="lmnote" id="mlMsg"></p>${st ? say : ''}${mlSaveHTML(z)}</div></div>`;
+}
+function mlDraw() {
+  const z = mlS(), G = z.G, D = z.D, st = $('#mlSt'), sd = $('#mlSd');
+  if (sd) { const r = mlSolid(D); sd.innerHTML = r.svg; $('#mlMsg').textContent = r.msg; for (const [k, u] of [['h', ''], ['t', '°'], ['u', '%']]) { const e = $('#mld_' + k + 'o'); if (e) e.textContent = mlF(D[k]) + u; } return; }
+  if (!st) return; st.innerHTML = mlSvg(G); $('#mlEq').textContent = mlEq(G); $('#mlMsg').textContent = mlMean(G); const need = G.k === 'line' ? 2 : 3; $('#mlUndo').hidden = !G.pts.length;
+  $('#mlHint').textContent = G.dot && G.k !== 'sin' ? (G.pts.length < need ? `사진 속 곡선을 따라 점을 ${need}개 넘게 찍어 주세요. (${G.pts.length}개)` : `점 ${G.pts.length}개에 가장 잘 맞는 식이에요.`) : '파란 점은 그래프, 검은 점은 기준점, 초록 점은 자예요. 끌어 보세요.';
+  for (const [k] of ML_L[G.k]) { const e = $('#mlg_' + k); if (!e) continue; if (document.activeElement !== e || G.live) { if (G[k] > +e.max) e.max = G[k] * 1.2; if (G[k] < +e.min) e.min = G[k] * 1.2; e.value = G[k]; } $('#mlg_' + k + 'o').textContent = (k === 'a' ? mlF3 : mlF)(G[k]); }
+}
+function mlMount() {
+  const z = mlS(), G = z.G, D = z.D, st = $('#mlSt'), sd = $('#mlSd'); if (!st && !sd) return; mlDraw();
+  const say = $('#mlSay'); if (say) say.oninput = () => { z.say = say.value; };
+  if (sd) { for (const k of ['h', 't', 'u']) { const e = $('#mld_' + k); if (e) e.oninput = () => { D[k] = +e.value; mlDraw(); }; } let l = null; sd.onpointerdown = e => { l = [e.clientX, e.clientY]; sd.setPointerCapture(e.pointerId); }; sd.onpointermove = e => { if (!l) return; D.A -= (e.clientX - l[0]) * .01; D.B = Math.max(-.2, Math.min(3.1, D.B - (e.clientY - l[1]) * .01)); l = [e.clientX, e.clientY]; mlDraw(); }; sd.onpointerup = sd.onpointercancel = () => { l = null; }; return; }
+  for (const [k] of ML_L[G.k]) { const e = $('#mlg_' + k); e.oninput = () => { G[k] = +e.value; mlDraw(); }; }
+  $('#mlLen').oninput = e => { const v = +e.target.value; if (v > 0 && v <= 1e5) { G.m = v; mlScale(G, mlDist(...G.R) / v); G.live = 1; mlDraw(); G.live = 0; } }; $('#mlLen').onchange = () => render();
+  let h = null; const at = e => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(st.getScreenCTM().inverse()); return [p.x, p.y]; };
+  st.onpointerdown = e => { const P = at(e), r = 26 * 800 / Math.max(300, st.getBoundingClientRect().width) * (innerWidth < 700 ? .8 : 1); h = null; let b = G.dot ? r * .55 : r; for (const c of st.querySelectorAll('.h')) { const d = mlDist(P, [+c.getAttribute('cx'), +c.getAttribute('cy')]); if (d < b && !(G.dot && c.dataset.h === 'v')) { b = d; h = c.dataset.h; } }
+    if (!h && G.dot && G.k !== 'sin') { G.pts.push(P); mlFit(G); G.live = 1; mlDraw(); G.live = 0; } if (h) { st.setPointerCapture(e.pointerId); e.preventDefault(); } };
+  st.onpointermove = e => { if (!h) return; const q = at(e), P = [Math.max(4, Math.min(796, q[0])), Math.max(4, Math.min(G.H - 4, q[1]))];
+    if (h === 'o') { const dx = (P[0] - G.o[0]) / G.s, dy = (G.o[1] - P[1]) / G.s; if (G.k === 'line') G.q += G.a * dx - dy; else { G.p -= dx; G.q -= dy; } G.o = P; } else if (h === 'v') { G.p = (P[0] - G.o[0]) / G.s; G.q = (G.o[1] - P[1]) / G.s; } else if (h[0] === 'r') { const o = G.R[+h[1]]; G.R[+h[1]] = P; mlDist(...G.R) > 20 ? mlScale(G, mlDist(...G.R) / G.m) : G.R[+h[1]] = o; } else { G.pts[+h.slice(1)] = P; mlFit(G); } G.live = 1; mlDraw(); G.live = 0; };
+  st.onpointerup = st.onpointercancel = () => { h = null; };
+}
+{ const _r = render; render = function (...a) { const r = _r.apply(this, a); if (S.user && S.tab === 'mlab' && lmOn()) mlMount(); return r; }; }
+
+/* --- 저장: 사진(또는 도형) + 식 + 뜻 + 한 줄을 한 장으로 --- */
+const mlImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('그림을 만들지 못했어요.')); i.src = src; });
+async function mlShot(z) {
+  const G = z.G, solid = z.v === 'solid', H = solid ? 500 : G.H, k = 2, r = solid ? mlSolid(z.D) : null, wrap = s => mlImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" class="mlst" width="${800 * k}" height="${H * k}" viewBox="0 0 800 ${H}">${s}</svg>`));
+  const c = document.createElement('canvas'), x = c.getContext('2d'), F = (w, s) => `${w} ${s}px "Noto Sans KR","Malgun Gothic",sans-serif`, lines = [], put = (t, font, col, lh) => { x.font = font; let l = ''; for (const w of t.split(/(?<= )/)) { if (l && x.measureText(l + w).width > 730) { lines.push([l, font, col, lh]); l = ''; } l += w; while (x.measureText(l).width > 730) { let i = l.length - 1; while (x.measureText(l.slice(0, i)).width > 730) i--; lines.push([l.slice(0, i), font, col, lh]); l = l.slice(i); } } if (l) lines.push([l, font, col, lh]); };
+  put(solid ? `${ML_B[z.D.b][0]} ${z.D.m === 'cut' ? '자르기' : '펼치기'}` : mlEq(G), F(700, 30), '#D9480F', 42); put(solid ? r.msg : mlMean(G), F(400, 18), '#1B1F24', 27); if (z.say.trim()) put('✍️ ' + z.say.trim(), F(700, 19), '#2466C2', 30);
+  const tH = lines.reduce((s, l) => s + l[3], 0) + 36; c.width = 800 * k; c.height = Math.round((H + tH) * k); x.scale(k, k); x.fillStyle = '#fff'; x.fillRect(0, 0, 800, H + tH);
+  if (solid) x.drawImage(await wrap(r.svg), 0, 0, 800, H); else { x.drawImage(G.sc ? await wrap(ML_EX[G.sc][1]()) : await mlImg(G.url), 0, 0, 800, H); x.drawImage(await wrap(mlSvg(G, 1)), 0, 0, 800, H); }
+  let y = H + 16; for (const [t, f, col, lh] of lines) { x.font = f; x.fillStyle = col; x.textBaseline = 'middle'; x.fillText(t, 34, y + lh / 2); y += lh; }
+  return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('그림을 만들지 못했어요.')), 'image/jpeg', .85));
+}
+Object.assign(ACT, {
+  mlView: el => { const z = mlS(); if (z.v !== el.dataset.v) z.say = ''; z.v = el.dataset.v; render(); }, mlBody: el => { mlS().D.b = el.dataset.v; render(); }, mlMode: el => { mlS().D.m = el.dataset.v; render(); },
+  mlEx: el => { mlLoad(el.dataset.v); render(); }, mlMine: () => { const z = mlS(); z.mine = !z.mine; render(); },
+  mlDot: () => { const G = mlS().G; G.dot = !G.dot; render(); }, mlUndo: () => { const G = mlS().G; G.pts.pop(); mlFit(G); render(); },
+  mlKind: el => { const G = mlS().G, k = el.dataset.v, V = 800 / G.s; if (k === G.k) return; G.k = k; G.a = k === 'quad' ? -8 / V : k === 'line' ? .5 : V / 6; G.b = 6 * Math.PI / V; G.pts.length >= (k === 'line' ? 2 : 3) && k !== 'sin' ? mlFit(G) : 0; render(); },
+  mlFrom: async el => { const f = byId(el.dataset.id); if (!f) return; el.disabled = true; try { const b = await Store.blob(f); if (!b) throw new Error('사진을 불러오지 못했어요.'); await mlPhoto(b, f.id); const z = mlS(); z.unit = lmUnitOf(f) || z.unit; z.subj = f.subject; S.tab = 'mlab'; render(); window.scrollTo(0, 0); } catch (e) { toast(e.message); el.disabled = false; } },
+  mlSave: async el => { const z = mlS(); if (mlSave_.busy) return; mlSave_.busy = true; el.disabled = true; try { await mlSave_(z); } catch (e) { toast('저장하지 못했어요: ' + e.message); } finally { mlSave_.busy = false; if (el.isConnected) el.disabled = false; } },
+});
+async function mlSave_(z) {
+  const b = await mlShot(z), name = (z.v === 'solid' ? `${ML_B[z.D.b][0]} ${z.D.m === 'cut' ? '자르기' : '전개도'}` : `사진 위 ${ML_K[z.G.k]}`) + '.jpg';
+  if (S.user.role !== 'student') { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); return toast('그림을 내려받았어요.'); }
+  if (!navigator.onLine) throw new Error('인터넷이 끊겨 있어요. 연결된 뒤에 다시 눌러 주세요.');
+  await Store.addFile(S.user, { name, subject: z.subj, type: 'inquiry', lessonId: null, ...(z.say.trim() ? { reflection: z.say.trim().slice(0, 200) } : {}), ...(z.unit ? { unit: z.unit } : {}) }, b); z.say = ''; await reload(); toast(`💾 ${z.subj} 내 파일에 저장했어요.${z.unit ? ' 배움 지도에도 불이 켜졌어요.' : ''}`);
+}
+Object.assign(CHANGE, {
+  mlFile: async el => { const f = el.files[0]; if (!f) return; try { await mlPhoto(f, ''); render(); } catch (e) { toast(e.message); } },
+  mlSet: el => { mlS()[el.dataset.k] = el.value; render(); },
+});
+document.head.insertAdjacentHTML('beforeend', `<style>
+.mlg{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}.mlcol{display:flex;flex-direction:column;gap:14px;min-width:0}.mlcol .lmnote{margin:0}.mltop{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}.mlh{font-size:20px}.mlst{display:block;width:100%;max-height:76vh;border-radius:14px;touch-action:none;user-select:none;-webkit-user-select:none;background:#E6EEF7}#mlSd,.mlst .h{cursor:grab}#mlSt{cursor:crosshair}
+.mleq{font:italic 700 25px/1.3 Cambria,Georgia,"Noto Serif KR",serif;color:#C2410C;text-align:center;background:#FFF6F0;border-radius:14px;padding:14px 8px;overflow-wrap:anywhere}.mlsl{display:grid;grid-template-columns:90px minmax(0,1fr) 62px;gap:8px;align-items:center;font-size:15px;min-height:40px}.mlsl input{width:100%;height:32px;accent-color:var(--blue)}.mlsl output{text-align:right;font-weight:700}
+.mllen{display:flex;gap:8px;align-items:center}.mllen span:first-child{flex:none}.mllen input{width:110px;min-height:42px;border:1px solid var(--line2);border-radius:12px;padding:0 12px;font-size:16px}.mlup{display:inline-flex;align-items:center;cursor:pointer}.mlmine{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;min-height:40px}.mlmine button{border:2px solid var(--line2);border-radius:12px;padding:0;background:#fff;flex:none;overflow:hidden}.mlmine img{display:block;width:104px;height:78px;object-fit:cover}
+@media(max-width:900px){.mlg{grid-template-columns:minmax(0,1fr)}.mlst{max-height:62vh}}
+</style>`);
+
+/* ===================================================================
+   🎓 고교학점제 1단계 (2026-12-22 사용자 요청): 수업반 명단(고등학교 학교 관리자) → 학생 '내 시간표', 선생님 '내 수업반'
+   수업반 = 과목·선생님·교실·시간·학생 명단. 한 수업반에 선생님 여러 분 = 함께 가르침(특성화고), 분반(일반고) = 수업반을 따로 만들어 학생을 나눔
+   고등학교에서만 보임. 표 photo_class_groups·photo_class_members, 쓰기는 RPC photo_cg_apply 하나(모두 되거나 모두 안 됨)
+   수업 선택(수강신청)·분반 프로그램은 나중에 '고교학점제 설정' 안에 넣음. 엑셀 칸 이름은 CG_X에서만 고치면 됨
+   =================================================================== */
+const CG_X = { gs: '수업반', ms: '명단', g: { name: '수업반', grade: '학년', band: '선택 묶음', t: '선생님', room: '교실', slot: '시간' }, m: { id: '아이디', grade: '학년', cls: '반', num: '번호', name: '이름', g: '수업반' } };
+const CG_D = '월화수목금토', cgHigh = n => /고(등학교)?\s*(\(.*\))?$/.test(String(n || '').trim());
+const cgU = u => u.uid || u.id, cgCopy = G => JSON.parse(JSON.stringify(G)), cgCmp = (a, b) => String(a).localeCompare(String(b), 'ko', { numeric: true });
+const cgSlotCmp = (a, b) => cgCmp(a, b), cgClean = (s, n) => String(s ?? '').replace(/[,\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const cgStuCmp = (a, b) => (a.grade - b.grade) || (a.cls - b.cls) || (a.num - b.num) || cgCmp(a.name, b.name);
+const cgNo = u => `${u.grade}-${u.cls}`;
+// 바뀐 것만 골라 서버에 보낼 목록으로
+function cgDiff(a, b) {
+  const A = new Map(a.map(g => [g.id, g])), B = new Set(b.map(g => g.id)), core = g => JSON.stringify([g.name, g.grade, g.band, g.teachers, g.room, [...g.slots].sort()]), out = a.filter(g => !B.has(g.id)).map(g => ({ op: 'del', id: g.id })), rm = [], add = [];
+  for (const g of b) { const o = A.get(g.id); if (!o || core(o) !== core(g)) out.push({ op: 'save', id: g.id, name: g.name, grade: g.grade || null, band: g.band, teachers: g.teachers, room: g.room, slots: g.slots });
+    const was = new Set(o?.m || []), now = new Set(g.m), r = [...was].filter(x => !now.has(x)), n = [...now].filter(x => !was.has(x)); if (r.length) rm.push({ op: 'rm', id: g.id, s: r }); if (n.length) add.push({ op: 'add', id: g.id, s: n }); }
+  return [...out, ...rm, ...add];
+}
+const cgClash = (G, sid, slots, not) => G.filter(x => x.id !== not && x.m.includes(sid) && x.slots.some(s => slots.includes(s)));
+LocalStore.cgLoad = async function (school, term) {
+  const G = (this.data().cg || {})[school + '|' + term] || [], u = S.user, me = cgU(u);
+  if (u.role === 'master' || can('admin')) return cgCopy(G);
+  return cgCopy(u.role === 'student' ? G.filter(g => g.m.includes(me)).map(g => ({ ...g, m: [me] })) : G.filter(g => g.teachers.some(t => t.u === me)));
+};
+LocalStore.cgApply = async function (school, term, ops) {
+  const d = this.data(), k = school + '|' + term, G = cgCopy((d.cg ||= {})[k] || []);
+  for (const o of ops) { const i = G.findIndex(g => g.id === o.id); if (o.op === 'del') { if (i >= 0) G.splice(i, 1); } else if (o.op === 'save') { const { op, ...v } = o; i < 0 ? G.push({ ...v, m: [] }) : Object.assign(G[i], v); } else if (o.op === 'rm') G[i].m = G[i].m.filter(x => !o.s.includes(x)); else G[i].m.push(...o.s); }
+  if (new Set(G.map(g => g.name)).size < G.length) throw new Error('수업반 이름이 겹쳐요.');
+  for (const g of G) for (const s of g.m) if (cgClash(G, s, g.slots, g.id).length) throw new Error('같은 시간에 수업반이 두 개인 학생이 있어요.');
+  d.cg[k] = G; this.save(d);
+};
+SupaStore.cgErr = e => new Error(/photo_cg_|schema cache/i.test(e.message || '') ? '수업반 표가 아직 없어요. 마스터에게 알려 주세요.' : e.message || String(e));
+SupaStore.cgLoad = async function (school, term) { const { data, error } = await this.client().rpc('photo_cg_load', { p_school: school, p_term: term }); if (error) throw this.cgErr(error); return data || []; };
+SupaStore.cgApply = async function (school, term, ops) { const { error } = await this.client().rpc('photo_cg_apply', { p_school: school, p_term: term, p_ops: ops }); if (error) throw this.cgErr(error); };
+
+/* --- 상태: S.cg = {k 사람|학교, term, G 수업반들} --- */
+const cgSchools = () => S.user.role === 'master' ? schoolOpts().filter(([, n]) => cgHigh(n)) : [];
+function cgSchool() { const u = S.user; if (!u) return null; if (u.role === 'master') { const L = cgSchools(), s = L.find(([c]) => c === S.filt?.cgSch) || L[0]; return s ? { code: s[0], name: s[1] } : null; } return u.school && cgHigh(u.schoolName) ? { code: u.school, name: u.schoolName } : null; }
+function cgS() { const k = (S.user.uid || S.user.id) + '|' + (cgSchool()?.code || ''); if (!S.cg || S.cg.k !== k) S.cg = { k, term: txTerm(nzToday()), G: null, err: '', undo: [], sel: '', cls: '', gr: '', q: '', up: null, hist: {}, at: 0, q0: Promise.resolve() }; return S.cg; }
+const cgAdm = () => !!cgSchool() && can('admin');
+const cgMine = () => { if (!S.user || !cgSchool()) return []; const me = cgU(S.user); return (cgS().G || []).filter(g => S.user.role === 'student' ? g.m.includes(me) : g.teachers.some(t => t.u === me)); };
+async function cgLoad() {
+  const sc = cgSchool(); if (!sc) return; const z = cgS(), t = z.term, n = z.n = (z.n || 0) + 1;
+  try { const G = await Store.cgLoad(sc.code, t); if (S.cg !== z || z.n !== n) return; z.G = G; z.err = ''; } catch (e) { if (S.cg !== z || z.n !== n) return; z.G ||= []; z.err = e.message; }
+  z.at = Date.now(); if (!z.G.some(g => g.id === z.sel)) z.sel = ''; if (['home', 'cgset', 'cgs', 'cgt'].includes(S.tab)) render();
+}
+{ const _r = reload; reload = async function () { const go = S.user && ['student', 'teacher'].includes(S.user.role) && cgSchool() && Date.now() - cgS().at > 60e3; if (go) { cgS().at = Date.now(); cgLoad(); } return _r(); }; }
+{ const _lo = ACT.logout; ACT.logout = async (...a) => { await _lo(...a); S.cg = null; }; }
+{ const _t = ACT.tab; ACT.tab = (el, ...a) => { const v = el?.dataset?.v; if (S.user && S.cg && cgSchool()) { const z = cgS(), t = txTerm(nzToday()); if (v !== 'cgset' && z.term !== t) { z.term = t; z.G = null; z.undo = []; z.up = null; cgLoad(); } else if (['cgset', 'cgs', 'cgt'].includes(v) && z.G && !z.busy) cgLoad(); } return _t(el, ...a); }; }
+
+/* --- 글로 바꾸기: 시간·선생님 --- */
+function cgWhen(slots) { const by = {}; [...slots].sort(cgSlotCmp).forEach(s => { const [d, p] = s.split('-').map(Number); (by[d] ||= []).push(p); });
+  return Object.entries(by).map(([d, P]) => { const R = []; P.forEach(p => { const l = R.at(-1); l && l[1] === p - 1 ? l[1] = p : R.push([p, p]); }); return CG_D[d - 1] + R.map(([a, b]) => a === b ? a : `${a}-${b}`).join('·'); }).join(', '); }
+function cgParseWhen(t) { const out = []; let d = 0; for (const w of String(t ?? '').replace(/요일|교시/g, '').replace(/\s*[-~∼～]\s*/g, '-').replace(/([월화수목금토])\s+/g, '$1').split(/[,·/;\s]+/).filter(Boolean)) { const m = /^([월화수목금토]?)(\d{1,2})(?:-(\d{1,2}))?$/.exec(w); if (!m) return null; if (m[1]) d = CG_D.indexOf(m[1]) + 1; const a = +m[2], b = +(m[3] || m[2]); if (!d || a < 1 || b > 12 || b < a) return null; for (let p = a; p <= b; p++) out.push(`${d}-${p}`); } return [...new Set(out)].sort(cgSlotCmp); }
+const cgTs = g => g.teachers.map(t => t.n).join(', ');
+const cgStu = () => { const sc = cgSchool()?.code; return (S.users || []).filter(u => u.role === 'student' && u.school === sc && u.grade && u.cls && (u.status || 'active') === 'active').sort(cgStuCmp); };
+const cgTea = () => { const sc = cgSchool()?.code; return (S.users || []).filter(u => u.role === 'teacher' && u.school === sc && (u.status || 'active') === 'active').sort((a, b) => cgCmp(a.name, b.name)); };
+const cgTerms = () => { const t = txTerm(nzToday()), y = +t.slice(0, 4), n = t.endsWith('1') ? [y + '-2'] : [y + 1 + '-1']; return [...n, t, t.endsWith('1') ? y - 1 + '-2' : y + '-1']; };
+const cgTermN = t => `${t.slice(0, 4)}학년도 ${txTermName(t)}`;
+const cgColor = (G, g) => 'cgc' + ([...new Set(G.map(x => x.band || ''))].sort(cgCmp).indexOf(g.band || '') % 5);
+
+/* --- 고치기: 화면을 먼저 바꾸고 서버에 차례로 보냄. 안 되면 서버 것으로 되돌림 --- */
+function cgDo(label, fn, part) {
+  const z = cgS(), was = cgCopy(z.G), sc = cgSchool(), term = z.term; const r = fn(z.G); if (r === false) { z.G = was; return false; }
+  const ops = cgDiff(was, z.G); if (!ops.length) return false; if (label) z.undo = [...z.undo.slice(-19), { label, G: was }];
+  z.busy = (z.busy || 0) + 1; cgDraw(part);
+  z.q0 = z.q0.then(async () => { if (z.fail) return; try { await Store.cgApply(sc.code, term, ops); } catch (e) { z.fail = e.message || '저장하지 못했어요.'; } }).then(async () => { z.busy--; if (z.busy || S.cg !== z) return; if (z.fail) { toast('저장하지 못했어요. ' + z.fail); z.fail = ''; z.undo = []; await cgLoad(); } else cgDraw('top'); });
+  return true;
+}
+const cgSel = () => { const z = cgS(); return z.G?.find(g => g.id === z.sel); };
+const cgNewName = (G, b) => { let n = b, i = 2; while (G.some(g => g.name === n)) n = `${b} ${i++}`; return n; };
+// 확인할 것: 선택 묶음에 빠진 학생, 같은 시간에 두 수업반을 맡은 선생님, 시간·선생님이 빈 수업반
+function cgCheck(G) {
+  const out = [], stu = cgStu(), bands = {}; G.forEach(g => { if (g.band && g.grade) (bands[g.grade + '|' + g.band] ||= []).push(g); });
+  for (const k in bands) { const L = bands[k], gr = +k.split('|')[0], inn = new Set(L.flatMap(g => g.m)), cls = new Set(stu.filter(u => inn.has(cgU(u)) && +u.grade === gr).map(cgNo)), miss = stu.filter(u => +u.grade === gr && cls.has(cgNo(u)) && !inn.has(cgU(u)));
+    if (miss.length) out.push(`<b>${gr}학년 ${esc(k.slice(k.indexOf('|') + 1))}</b> 묶음에 빠진 학생 ${miss.length}명: ${miss.slice(0, 12).map(u => `${cgNo(u)} ${esc(u.name)}`).join(', ')}${miss.length > 12 ? ' …' : ''}`); }
+  const T = {}; G.forEach(g => g.teachers.forEach(t => g.slots.forEach(s => { const e = T[(t.u || t.n) + '|' + s] ||= { n: t.n, s, g: [] }; e.g.push(g.name); }))); const tc = new Map(); Object.values(T).filter(e => e.g.length > 1).forEach(e => { const k = e.n + '|' + e.g.join(', '); (tc.get(k) || tc.set(k, { ...e, S: [] }).get(k)).S.push(e.s); });
+  [...tc.values()].slice(0, 8).forEach(e => out.push(`<b>${esc(e.n)}</b> 선생님이 같은 시간(${cgWhen(e.S)})에 두 수업반: ${esc(e.g.join(', '))}`));
+  const nt = G.filter(g => !g.slots.length); if (nt.length) out.push(`시간을 안 정한 수업반 ${nt.length}개: ${esc(nt.slice(0, 8).map(g => g.name).join(', '))}${nt.length > 8 ? ' …' : ''}`);
+  return out;
+}
+
+/* --- 고교학점제 설정(학교 관리자·마스터) --- */
+function cgSetPage() {
+  const sc = cgSchool(); if (!sc) return `<div class="card"><b style="font-size:18px">🎓 고교학점제 설정</b><p class="muted" style="margin:0">고등학교가 아직 없어요. 고등학교 계정이 생기면 쓸 수 있어요.</p></div>`;
+  const z = cgS(); if (!z.G) { setTimeout(() => S.cg === z && !z.ld && (z.ld = 1, cgLoad().finally(() => z.ld = 0)), 0); return '<div class="card muted">수업반을 받아 오고 있어요…</div>'; }
+  return `<div id="cgRoot"><div id="cgTop">${cgTopHTML()}</div><div class="cgw"><div id="cgList">${cgListHTML()}</div><div id="cgEd">${cgEdHTML()}</div></div></div>`;
+}
+function cgDraw(part) {
+  if (!$('#cgRoot') || S.tab !== 'cgset') return render(); const a = document.activeElement, id = a?.id, v = a?.value, sc = [...document.querySelectorAll('.cgst,.cgl')].map(e => e.scrollTop);
+  $('#cgTop').innerHTML = cgTopHTML(); if (part !== 'top') { $('#cgList').innerHTML = cgListHTML(); if (part !== 'list') $('#cgEd').innerHTML = cgEdHTML(); }
+  document.querySelectorAll('.cgst,.cgl').forEach((e, i) => e.scrollTop = sc[i] || 0); const n = id && document.getElementById(id); if (n && n !== document.activeElement) { n.focus({ preventScroll: true }); if (n.tagName === 'INPUT' && n.type !== 'checkbox' && n.type !== 'file' && id !== 'cgTn') n.value = v; }
+}
+function cgTopHTML() {
+  const z = cgS(), ck = z.G.length ? cgCheck(z.G) : [], u = z.undo.at(-1);
+  return `<div class="card"><div class="cgrow"><b style="font-size:20px">🎓 고교학점제 설정</b>${S.user.role === 'master' ? `<label class="cgin">학교 <select data-change="cgSch">${opts(cgSchools(), cgSchool().code)}</select></label>` : `<span class="chip">🏫 ${esc(cgSchool().name)}</span>`}<label class="cgin">학기 <select data-change="cgTerm">${opts(cgTerms().map(t => [t, cgTermN(t)]), z.term)}</select></label><span class="muted" role="status">${z.busy ? '저장하고 있어요…' : z.G.length ? '고치면 바로 저장돼요.' : ''}</span></div>
+   <div class="pills"><button class="pill on" aria-current="page">수업반 명단</button><button class="pill" disabled>수업 선택 (준비 중)</button><button class="pill" disabled>분반 실행 (준비 중)</button></div>
+   ${z.err ? `<div class="cgwarn">${esc(z.err)} <button class="btn sm" data-act="cgRe">다시 받기</button></div>` : ''}
+   <div class="actions"><button class="btn primary" data-act="cgNew">➕ 수업반 만들기</button><button class="btn" data-act="cgTpl">📥 엑셀 받기 (${z.G.length ? '지금 명단' : '양식'})</button><label class="btn" style="display:inline-flex;align-items:center">📤 엑셀 올리기<input type="file" accept=".xlsx,.xls" class="hidden" data-change="cgFile"></label>${u ? `<button class="btn" data-act="cgUndo">↩ 되돌리기: ${esc(u.label)}</button>` : ''}</div>
+   ${ck.length ? `<details class="cgwarn" ${z.ckOpen === false ? '' : 'open'}><summary data-act="cgCk">확인할 것 ${ck.length}가지</summary><ul>${ck.map(x => `<li>${x}</li>`).join('')}</ul></details>` : ''}</div>${cgUpHTML()}`;
+}
+function cgListHTML() {
+  const z = cgS(); if (!z.G.length) return `<div class="card"><b>아직 수업반이 없어요.</b><p class="muted" style="margin:0">학교 시간표 프로그램에서 만든 결과를 엑셀로 올리거나 하나씩 만들어 주세요.</p><p class="muted" style="margin:0"><b>함께 가르치는 수업</b>은 수업반 하나에 선생님을 여러 분 넣고, <b>나눠서 가르치는 분반</b>은 수업반을 따로 만들어 학생을 나눠요.</p></div>`;
+  const by = {}; [...z.G].sort((a, b) => (a.grade || 9) - (b.grade || 9) || cgCmp(a.band || '힣', b.band || '힣') || cgCmp(a.name, b.name)).forEach(g => (by[`${g.grade ? g.grade + '학년' : '여러 학년'}${g.band ? ' · ' + g.band : ''}`] ||= []).push(g));
+  return `<div class="cgl">${Object.entries(by).map(([k, L]) => `<h3>${esc(k)}</h3>${L.map(g => `<button class="cgi${g.id === z.sel ? ' on' : ''}" data-act="cgSel" data-id="${esc(g.id)}"><i class="cgdot ${cgColor(z.G, g)}"></i><span><b>${esc(g.name)}</b><small>${esc(cgTs(g) || '선생님 미정')} · ${esc(cgWhen(g.slots) || '시간 미정')}</small></span><b>${g.m.length}명</b></button>`).join('')}`).join('')}</div>`;
+}
+function cgEdHTML() {
+  const z = cgS(), g = cgSel(); if (!g) return z.G.length ? '<div class="card muted">왼쪽에서 수업반을 누르면 여기에서 고칠 수 있어요.</div>' : '';
+  const all = cgStu(), by = new Map(all.map(u => [cgU(u), u])), mem = g.m.map(id => by.get(id) || { id, gone: 1, grade: 9, cls: 0, num: 0, name: '학교를 옮겼거나 없는 학생' }).sort(cgStuCmp), inn = new Set(g.m), grs = [...new Set(all.map(u => +u.grade))].sort(), gr = +(z.gr || g.grade || grs[0] || 1), cs = [...new Set(all.filter(u => +u.grade === gr).map(u => +u.cls))].sort((a, b) => a - b), cl = cs.includes(+z.cls) ? +z.cls : cs[0], q = z.q.trim();
+  const pool = all.filter(u => !inn.has(cgU(u)) && (q ? u.name.includes(q) || String(u.id).includes(q) : +u.grade === gr && +u.cls === cl)).slice(0, 60), at = new Map(); z.G.forEach(x => { if (x !== g && x.slots.some(s => g.slots.includes(s))) x.m.forEach(m => at.set(m, [...(at.get(m) || []), x.name])); });
+  const maxP = Math.max(7, ...g.slots.map(s => +s.split('-')[1])), nd = g.slots.some(s => s[0] === '6') ? 6 : 5, tea = cgTea().filter(t => !g.teachers.some(x => x.u === cgU(t)));
+  return `<div class="card"><div class="cgrow"><b style="font-size:18px" id="cgH">${esc(g.name)}</b><span class="actions" style="margin-left:auto"><button class="btn sm" data-act="cgDup" title="이름·묶음·시간이 같은 수업반을 하나 더 만들어요">✂️ 분반 하나 더</button><button class="btn sm danger" data-act="cgDel">🗑 지우기</button></span></div>
+   <div class="cgf"><label class="field">수업반 이름<input id="cgFn" data-change="cgF" data-k="name" maxlength="40" value="${esc(g.name)}"></label><label class="field">학년<select id="cgFg" data-change="cgF" data-k="grade">${opts([['', '여러 학년'], ['1', '1학년'], ['2', '2학년'], ['3', '3학년']], g.grade ? String(g.grade) : '')}</select></label><label class="field">교실<input id="cgFr" data-change="cgF" data-k="room" maxlength="30" value="${esc(g.room)}" placeholder="예: 과학실"></label><label class="field">선택 묶음<input id="cgFb" data-change="cgF" data-k="band" maxlength="20" list="cgBands" value="${esc(g.band)}" placeholder="예: 선택 A (없으면 비움)"><datalist id="cgBands">${[...new Set(z.G.map(x => x.band).filter(Boolean))].map(b => `<option value="${esc(b)}">`).join('')}</datalist></label></div>
+   <div><b>선생님 ${g.teachers.length ? g.teachers.length + '명' : ''}</b> <span class="muted">함께 가르치면 여러 분을 넣고, 나눠서 가르치면 '분반 하나 더'로 수업반을 따로 만들어요.</span><div class="cgrow cgts">${g.teachers.map((t, i) => `<span class="chip">${esc(t.n)}${t.u ? '' : ' (계정 없음)'}<button data-act="cgTdel" data-i="${i}" aria-label="${esc(t.n)} 선생님 빼기">✕</button></span>`).join('')}<select id="cgTs" data-change="cgTadd" aria-label="선생님 넣기"><option value="">＋ 선생님 고르기</option>${tea.map(t => `<option value="${esc(cgU(t))}">${esc(t.name)}${t.subject ? ` (${esc(t.subject)})` : ''}</option>`).join('')}</select><input id="cgTn" data-change="cgTname" maxlength="20" placeholder="계정이 없으면 이름 쓰고 Enter" aria-label="계정 없는 선생님 이름"></div></div>
+   <div><b>수업 시간</b> <span class="muted">${esc(cgWhen(g.slots) || '칸을 눌러 정해 주세요')}</span><table class="nztt cgtm"><thead><tr><th style="width:26px"></th>${[...CG_D].slice(0, nd).map(d => `<th>${d}</th>`).join('')}</tr></thead><tbody>${Array.from({ length: maxP }, (_, p) => `<tr><th>${p + 1}</th>${Array.from({ length: nd }, (_, d) => { const s = `${d + 1}-${p + 1}`, on = g.slots.includes(s); return `<td><button id="cgT${s}" data-act="cgSlot" data-v="${s}" class="${on ? 'on' : ''}" aria-pressed="${on}" aria-label="${CG_D[d]} ${p + 1}교시">${on ? '✓' : ''}</button></td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
+   <div class="cg2"><div><b>이 수업반 학생 ${g.m.length}명</b><div class="cgst">${mem.map(u => `<button class="cgs" data-act="cgOut" data-id="${esc(cgU(u))}"><i>${u.gone ? '' : cgNo(u)}</i><span>${u.gone ? '' : esc(u.num) + '번 '}${esc(u.name)}</span><em>빼기</em></button>`).join('') || '<p class="muted">아직 학생이 없어요. 학생 넣기에서 넣어 주세요.</p>'}</div></div>
+   <div><b>학생 넣기</b><div class="cgrow" style="margin:6px 0"><select id="cgGr" data-change="cgPick" data-k="gr" aria-label="학년">${opts(grs.map(x => [String(x), x + '학년']), String(gr))}</select><select id="cgCl" data-change="cgPick" data-k="cls" aria-label="반">${opts(cs.map(x => [String(x), x + '반']), String(cl))}</select><input id="cgQ" data-change="cgPick" data-k="q" value="${esc(z.q)}" placeholder="이름 찾고 Enter" aria-label="학생 이름 찾기">${!q && pool.length ? `<button class="btn sm" data-act="cgAll">${gr}-${cl} 모두 넣기</button>` : ''}</div>
+   <div class="cgst">${pool.map(u => { const c = at.get(cgU(u)); return `<button class="cgs" data-act="cgIn" data-id="${esc(cgU(u))}"><i>${cgNo(u)}</i><span>${esc(u.num)}번 ${esc(u.name)}${c ? `<small>지금 ${esc([...new Set(c)].join(', '))}</small>` : ''}</span><em>${c ? '옮기기' : '넣기'}</em></button>`; }).join('') || `<p class="muted">${!all.length ? '우리 학교 학생 계정이 아직 없어요. 학생 계정 만들기에서 먼저 만들어 주세요.' : q ? '찾는 학생이 없거나 이미 들어 있어요.' : '이 반 학생은 모두 들어 있어요.'}</p>`}</div></div></div></div>`;
+}
+Object.assign(CHANGE, {
+  cgSch: el => { S.filt.cgSch = el.value; S.cg = null; render(); },
+  cgTerm: async el => { const z = cgS(); await z.q0; z.term = el.value; z.G = null; z.undo = []; z.sel = ''; z.up = null; z.n = (z.n || 0) + 1; render(); },
+  cgPick: el => { const z = cgS(); z[el.dataset.k] = el.value; if (el.dataset.k === 'gr') z.cls = ''; if (el.dataset.k !== 'q') z.q = ''; cgDraw(); },
+  cgF: el => { const g = cgSel(), k = el.dataset.k; if (!g) return; const v = k === 'grade' ? +el.value || null : cgClean(el.value, +el.maxLength || 40);
+    if (k === 'name') { if (!v) { el.value = g.name; return toast('수업반 이름을 써 주세요.'); } if (cgS().G.some(x => x !== g && x.name === v)) { el.value = g.name; return toast('같은 이름의 수업반이 이미 있어요.'); } }
+    if (k !== 'grade') el.value = v; cgDo({ name: '이름', grade: '학년', room: '교실', band: '선택 묶음' }[k] + ' 바꾸기', () => { cgSel()[k] = v; }, 'list'); if (k === 'name') $('#cgH').textContent = v; },
+  cgTadd: el => { const t = cgTea().find(x => cgU(x) === el.value); if (t) cgAddT({ u: cgU(t), n: t.name.slice(0, 20) }); },
+  cgTname: el => { const n = cgClean(el.value.replace(/[/·、]/g, ' '), 20); el.value = ''; if (!n) return; const s = cgTea().filter(t => t.name === n); if (cgAddT(s.length === 1 ? { u: cgU(s[0]), n } : { u: null, n })) $('#cgTn')?.focus({ preventScroll: true }); },
+  cgFile: async el => { const f = el.files[0]; el.value = ''; if (!f) return; const z = cgS(); try { await loadScript(DOC_LIB.xlsx); await z.q0; z.up = cgRead(window.XLSX.read(await f.arrayBuffer(), { type: 'array' })); cgDraw('top'); $('#cgUp')?.scrollIntoView({ block: 'nearest' }); } catch (e) { toast('엑셀을 읽지 못했어요. ' + (e.message || e)); } },
+});
+function cgAddT(t) { const g = cgSel(); if (!g) return; if (g.teachers.some(x => x.u ? x.u === t.u : x.n === t.n)) return toast('이미 들어 있어요.'); if (g.teachers.length >= 10) return toast('선생님은 10명까지 넣을 수 있어요.'); return cgDo('선생님 넣기', () => { cgSel().teachers.push(t); }); }
+Object.assign(ACT, {
+  cgRe: () => { cgS().G = null; render(); }, cgCk: () => { const z = cgS(); z.ckOpen = z.ckOpen === false; },
+  cgSel: el => { const z = cgS(); z.sel = el.dataset.id; z.q = ''; z.gr = ''; z.cls = ''; cgDraw(); if (innerWidth <= 900) $('#cgEd').scrollIntoView({ behavior: 'smooth' }); },
+  cgNew: () => { const z = cgS(), id = crypto.randomUUID(), s = cgSel(); z.sel = id; cgDo('수업반 만들기', G => { G.push({ id, name: cgNewName(G, '새 수업반'), grade: s?.grade || null, band: s?.band || '', teachers: [], room: '', slots: [], m: [] }); }); const i = $('#cgFn'); i?.scrollIntoView({ block: 'center' }); i?.focus(); i?.select(); },
+  cgDup: () => { const z = cgS(), o = cgSel(), id = crypto.randomUUID(); if (!o) return; z.sel = id; cgDo('분반 만들기', G => { G.push({ id, name: cgNewName(G, o.name.slice(0, 36)), grade: o.grade, band: o.band, teachers: [], room: '', slots: [...o.slots], m: [] }); }); toast('분반을 만들었어요. 학생 옆 옮기기를 누르면 이쪽으로 와요.'); },
+  cgDel: el => { const g = cgSel(); if (!g || !armed(el, '한 번 더 누르면 지워요')) return; cgDo(`'${g.name}' 지우기`, G => { G.splice(G.findIndex(x => x.id === g.id), 1); }); },
+  cgUndo: () => { const z = cgS(), u = z.undo.pop(); if (!u) return; cgDo('', () => { z.G = u.G; }); if (!z.G.some(g => g.id === z.sel)) z.sel = ''; cgDraw(); },
+  cgTdel: el => cgDo('선생님 빼기', () => { cgSel().teachers.splice(+el.dataset.i, 1); }),
+  cgSlot: el => { const z = cgS(), g = cgSel(), v = el.dataset.v; if (!g) return; if (!g.slots.includes(v)) { const c = g.m.map(m => cgClash(z.G, m, [v], g.id)).filter(x => x.length); if (c.length) return toast(`학생 ${c.length}명이 이 시간에 '${c[0][0].name}'에 있어서 켤 수 없어요.`); }
+    cgDo('시간 바꾸기', () => { const x = cgSel(); x.slots = x.slots.includes(v) ? x.slots.filter(s => s !== v) : [...x.slots, v].sort(cgSlotCmp); }); },
+  cgOut: el => cgDo('학생 빼기', () => { const g = cgSel(); g.m = g.m.filter(x => x !== el.dataset.id); }),
+  cgIn: el => cgDo('학생 넣기', G => { const g = cgSel(), id = el.dataset.id; cgClash(G, id, g.slots, g.id).forEach(x => { x.m = x.m.filter(m => m !== id); }); g.m.push(id); }),
+  cgAll: () => { const z = cgS(), g = cgSel(), gr = $('#cgGr').value, cl = $('#cgCl').value, L = cgStu().filter(u => String(u.grade) === gr && String(u.cls) === cl && !g.m.includes(cgU(u))).map(cgU), ok = L.filter(id => !cgClash(z.G, id, g.slots, g.id).length), n = L.length - ok.length;
+    if (ok.length) cgDo(`${gr}-${cl} 모두 넣기`, () => { cgSel().m.push(...ok); }); toast(`${ok.length}명을 넣었어요.${n ? ` ${n}명은 같은 시간에 다른 수업반이 있어서 그대로 뒀어요.` : ''}`); },
+  cgUpNo: () => { cgS().up = null; cgDraw('top'); },
+  cgUpGo: () => { const z = cgS(), up = z.up; if (!up) return; z.up = null; z.sel = ''; cgDo('엑셀 올리기', () => { z.G = cgPlan(z.G, up).G; }); toast('엑셀 내용을 넣었어요. 틀리면 되돌리기를 누르세요.'); },
+  cgTpl: async () => { const z = cgS(); try { await loadScript(DOC_LIB.xlsx); const X = window.XLSX, g = CG_X.g, m = CG_X.m, of = new Map(); z.G.forEach(x => x.m.forEach(id => of.set(id, [...(of.get(id) || []), x.name])));
+      const gr = z.G.length ? [...z.G].sort((a, b) => (a.grade || 9) - (b.grade || 9) || cgCmp(a.band, b.band) || cgCmp(a.name, b.name)).map(x => [x.name, x.grade || '', x.band, cgTs(x), x.room, cgWhen(x.slots)]) : [['(예) 미술 창작', 2, '선택 A', '김선생', '미술실', '화3, 목2'], ['(예) CNC밀링 1반', 2, '', '이선생, 박선생', '실습1실', '월1-4, 금1-4']];
+      const wb = X.utils.book_new(), add = (h, rows, w, n) => { const ws = X.utils.aoa_to_sheet([h, ...rows]); ws['!cols'] = w.map(wch => ({ wch })); X.utils.book_append_sheet(wb, ws, n); };
+      add([g.name, g.grade, g.band, g.t, g.room, g.slot], gr, [24, 6, 12, 24, 14, 24], CG_X.gs); add([m.id, m.grade, m.cls, m.num, m.name, m.g], cgStu().map(u => [u.id, u.grade, u.cls, u.num, u.name, (of.get(cgU(u)) || []).join(', ')]), [14, 6, 6, 6, 12, 50], CG_X.ms);
+      add(['쓰는 방법'], [[`'${CG_X.gs}' 장: 수업반마다 한 줄. 선생님이 함께 가르치면 쉼표로 여러 분을 써요.`], ['나눠서 가르치는 분반은 수업반을 따로 만들어요. 예: 수학 1분반, 수학 2분반'], ['시간은 월1-4, 금1-4처럼 써요. 선택 묶음은 같은 시간에 골라 듣는 과목끼리 같은 이름을 써요.'], [`'${CG_X.ms}' 장: 학생마다 한 줄. 듣는 수업반 이름을 쉼표로 이어서 써요.`], ['한 반 전체가 들으면 학년과 반을 쓰고 이름에 전체라고 쓴 줄을 하나 넣어도 돼요.'], ['엑셀에 없는 학생과 수업반은 지우지 않고 그대로 둬요. 같은 시간에 다른 수업반이 있던 학생은 옮겨요.']], [90], '안내'); X.writeFile(wb, `수업반_${z.term}.xlsx`); } catch (e) { toast('엑셀을 만들지 못했어요. ' + (e.message || e)); } },
+});
+// 엑셀 읽기 → {gs 수업반 줄, ms 학생 줄, bad 확인할 줄}
+function cgRead(wb) {
+  const X = window.XLSX, nz = c => String(c ?? '').replace(/\s/g, ''), bad = [], gs = [], ms = [], seen = new Set();
+  const sheet = (n, H, need) => { const s = wb.SheetNames.find(x => nz(x) === nz(n)); if (!s) return null; const a = X.utils.sheet_to_json(wb.Sheets[s], { header: 1, raw: false, defval: '' }), h = a.findIndex(r => need.every(k => r.some(c => nz(c) === nz(H[k])))); if (h < 0) throw new Error(`'${n}' 장에 ${need.map(k => `'${H[k]}'`).join(', ')} 칸이 있어야 해요.`);
+    const ix = Object.fromEntries(Object.keys(H).map(k => [k, a[h].findIndex(c => nz(c) === nz(H[k]))])); return a.slice(h + 1).map((r, i) => ({ row: h + i + 2, v: Object.fromEntries(Object.keys(H).map(k => [k, ix[k] < 0 ? null : String(r[ix[k]] ?? '').trim()])) })).filter(r => Object.values(r.v).some(Boolean)); };
+  const A = sheet(CG_X.gs, CG_X.g, ['name']), B = sheet(CG_X.ms, CG_X.m, ['g']); if (!A && !B) throw new Error(`'${CG_X.gs}' 장이나 '${CG_X.ms}' 장이 있어야 해요.`);
+  const tea = cgTea(), stu = cgStu(), have = new Set(cgS().G.map(g => g.name));
+  for (const { row, v } of A || []) { if (/^\(예\)/.test(v.name)) continue; const no = m => bad.push(`${CG_X.gs} ${row}번째 줄: ${m}`), name = cgClean(v.name, 99); if (!name) { no('수업반 이름이 없어요'); continue; } if (name.length > 40) { no('수업반 이름이 40자를 넘어요'); continue; } if (seen.has(name)) { no(`'${name}' 이름이 두 번 나와요`); continue; }
+    const g = { name }; if (v.grade !== null) { const n = v.grade.replace(/학년/, ''); if (n && !/^[123]$/.test(n)) { no('학년은 1·2·3으로 써 주세요'); continue; } g.grade = +n || null; }
+    if (v.band !== null) g.band = cgClean(v.band, 20); if (v.room !== null) g.room = cgClean(v.room, 30);
+    if (v.slot !== null) { const s = cgParseWhen(v.slot); if (!s) { no(`시간 '${v.slot}'을 읽지 못했어요. 월1-4, 금1-4처럼 써 주세요`); continue; } g.slots = s; }
+    if (v.t !== null) { g.teachers = []; for (const n of [...new Set(v.t.split(/[,、/·\n]+/).map(x => cgClean(x, 20)).filter(Boolean))].slice(0, 10)) { const m = tea.filter(t => t.name === n); g.teachers.push({ u: m.length === 1 ? cgU(m[0]) : null, n }); if (m.length !== 1) (g.nt ||= []).push(n); } }
+    seen.add(name); gs.push(g); }
+  const at = new Map(stu.map(u => [`${+u.grade}|${+u.cls}|${+u.num}`, u])), byId = new Map(stu.map(u => [String(u.id).toLowerCase(), u]));
+  for (const { row, v } of B || []) { const names = [...new Set((v.g || '').split(/[,、\n]+/).map(x => cgClean(x, 99)).filter(Boolean))]; if (!names.length) continue; const no = m => bad.push(`${CG_X.ms} ${row}번째 줄: ${m}`), nn = x => +String(x || '').replace(/학년|반|번/g, '');
+    const un = names.filter(n => !seen.has(n) && !have.has(n)); if (un.length) { no(`수업반 '${un.join(', ')}'이(가) 없어요`); continue; }
+    if (!v.id && v.name === '전체') { const L = stu.filter(u => +u.grade === nn(v.grade) && +u.cls === nn(v.cls)); if (!L.length) no('그 반 학생이 없어요'); else ms.push({ row, ids: L.map(cgU), names }); continue; }
+    const u = v.id ? byId.get(v.id.toLowerCase()) : at.get(`${nn(v.grade)}|${nn(v.cls)}|${nn(v.num)}`); if (!u) { no(`${v.id || `${v.grade}-${v.cls}-${v.num}`} ${v.name || ''} 학생 계정을 찾지 못했어요`); continue; } if (v.name && v.name !== u.name) { no(`이름이 달라요 (엑셀 ${v.name}, 계정 ${u.name})`); continue; }
+    ms.push({ row, ids: [cgU(u)], names }); }
+  return { gs, ms, bad };
+}
+// 지금 수업반에 엑셀을 얹은 결과. 같은 시간에 두 수업반이 되는 학생은 건너뜀
+function cgPlan(G0, up) {
+  const G = cgCopy(G0), by = new Map(G.map(g => [g.name, g])), bad = [], st = { add: 0, mv: 0, ng: 0, ug: 0 }, U = new Map(cgStu().map(u => [cgU(u), u])), nm = id => { const u = U.get(id); return u ? `${cgNo(u)} ${u.name}` : '학생'; };
+  for (const { nt, ...v } of up.gs) { const g = by.get(v.name); if (!g) { const n = { id: crypto.randomUUID(), grade: null, band: '', teachers: [], room: '', slots: [], ...v, m: [] }; G.push(n); by.set(v.name, n); st.ng++; } else { const b = JSON.stringify(g); Object.assign(g, v); if (JSON.stringify(g) !== b) st.ug++; } }
+  const want = new Map(); up.ms.forEach(({ ids, names }) => ids.forEach(id => { const w = want.get(id) || want.set(id, new Set()).get(id); names.forEach(n => w.add(n)); }));
+  for (const [id, w] of want) { const L = [...w].map(n => by.get(n)), s = L.flatMap(g => g.slots); if (new Set(s).size < s.length) { bad.push(`${nm(id)}: 엑셀에서 같은 시간에 수업반이 두 개예요 (${[...w].join(', ')})`); continue; }
+    const was = new Set(G.filter(g => g.m.includes(id))); let mv = 0; for (const x of was) if (!L.includes(x) && x.slots.some(t => s.includes(t))) { x.m = x.m.filter(m => m !== id); mv = 1; } const n = L.filter(g => !was.has(g)); n.forEach(g => g.m.push(id)); if (mv) st.mv++; else if (n.length) st.add++; }
+  // 수업 시간이 바뀌어서 명단에 없는 학생이 겹치게 되면 시간을 바꾸지 않음
+  for (const g of G) for (const id of g.m) { const c = cgClash(G, id, g.slots, g.id); if (!c.length) continue; const o = G0.find(x => x.id === g.id), w = [g, ...c].find(x => { const p = G0.find(y => y.id === x.id); return p && JSON.stringify(p.slots) !== JSON.stringify(x.slots); }); if (!w) { g.m = g.m.filter(x => x !== id); bad.push(`${nm(id)}: '${g.name}'와 '${c[0].name}' 시간이 겹쳐요`); continue; } return { G, st, bad, stop: `'${w.name}' 시간을 바꾸면 ${nm(id)} 학생의 다른 수업반('${(w === g ? c[0] : g).name}')과 겹쳐요. 명단 장에 이 학생 줄을 넣거나 시간을 고쳐 주세요.` }; }
+  return { G, st, bad };
+}
+function cgUpHTML() {
+  const z = cgS(), up = z.up; if (!up) return ''; const p = cgPlan(z.G, up), bad = [...up.bad, ...p.bad], nt = [...new Set(up.gs.flatMap(g => g.nt || []))], ch = cgDiff(z.G, p.G).length;
+  return `<div class="card" id="cgUp" style="margin-top:12px"><b style="font-size:17px">📤 엑셀 확인</b><div>새 수업반 <b>${p.st.ng}개</b>, 고치는 수업반 <b>${p.st.ug}개</b>, 넣는 학생 <b>${p.st.add}명</b>, 옮기는 학생 <b>${p.st.mv}명</b></div>
+   ${p.stop ? `<div class="cgwarn">${esc(p.stop)}</div>` : ''}${nt.length ? `<div class="muted">계정을 찾지 못해 이름만 넣는 선생님 ${nt.length}명: ${esc(nt.slice(0, 15).join(', '))}${nt.length > 15 ? ' …' : ''}. 이 선생님 화면에는 '내 수업반'이 안 보여요.</div>` : ''}
+   ${bad.length ? `<div class="cgwarn"><b>넣지 않는 줄 ${bad.length}개</b><ul>${bad.slice(0, 30).map(b => `<li>${esc(b)}</li>`).join('')}${bad.length > 30 ? `<li>그 밖에 ${bad.length - 30}개</li>` : ''}</ul></div>` : ''}
+   <div class="actions">${ch && !p.stop ? '<button class="btn primary" data-act="cgUpGo">✔ 이대로 넣기</button>' : ''}<button class="btn" data-act="cgUpNo">${ch ? '취소' : '닫기'}</button>${ch ? '' : '<span class="muted">바뀌는 것이 없어요.</span>'}</div></div>`;
+}
+
+/* --- 학생: 나이스 반 시간표 위에 내 수업반을 얹음. 쉬는 날·시험·행사, 그 주에 바뀐 교시는 나이스 그대로 --- */
+const cgTmine = () => LS.get('photo-site.cgTT') !== 'class';
+async function cgHist(sc, gc, wk, k) {
+  const z = cgS(); if (z.hist[k]) return; z.hist[k] = { D: null };
+  try { const r = await Store.account({ action: 'neis', school_code: sc.code, what: ['time'], from: nzAdd(wk, -35), to: nzAdd(wk, 5), grade: gc.grade, class_no: gc.cls, year: nzAY(wk) }); z.hist[k] = { D: swMap(r.time || []), ok: r.hasKey !== false }; } catch { z.hist[k] = { D: null, bad: 1 }; }
+  if (S.cg === z && ['home', 'cgs'].includes(S.tab)) render();
+}
+function cgOver(h) {
+  const u = S.user, L = u?.role === 'student' ? cgMine() : []; if (!h || !L.length || nzState().gcPick) return h;
+  const z = nzState(), sc = nzSchool(), gc = nzGC(), r = z.tt[nzTTKey()], on = cgTmine(), t = document.createElement('template'); t.innerHTML = h; const tb = t.content.querySelector('.nztt'), root = t.content.firstElementChild; if (!root) return h;
+  const bar = `<div class="pills cgsw"><button class="pill${on ? ' on' : ''}" data-act="cgTT" data-v="mine" aria-pressed="${on}">🎓 내 시간표</button><button class="pill${on ? '' : ' on'}" data-act="cgTT" data-v="class" aria-pressed="${!on}">🏫 우리 반</button></div>`;
+  root.querySelector('.nznav')?.insertAdjacentHTML('beforebegin', bar); if (!on || !tb || !r) return t.innerHTML;
+  const term = txTerm(z.wk), sameT = term === cgS().term, hk = `${sc.code}|${gc.grade}|${gc.cls}|${z.wk}`, H = cgS().hist[hk]; if (!H) setTimeout(() => cgHist(sc, gc, z.wk, hk), 0);
+  const D = swMap(r.time || []); let miss = 0, chg = 0;
+  if (sameT) for (let d = 0; d < 6; d++) { const date = nzAdd(z.wk, d), day = D[date], w = H?.D ? swDay(H.D, date) : null; if (!day || day.off || day.exam) continue;
+    for (const g of L) for (const s of g.slots) { const [a, p] = s.split('-').map(Number); if (a !== d + 1) continue; const x = day.P[p], td = tb.tBodies[0].rows[p - 1]?.cells[d + 1]; if (!td || !x || x.ev || swClub(x.n)) continue;
+      if (w?.ch.some(c => c.p === p)) { td.classList.add('cgch'); td.insertAdjacentHTML('beforeend', '<small>바뀜</small>'); chg++; continue; }
+      td.className += ' ' + cgColor(L, g); td.title = `${g.name}${g.room ? ' · ' + g.room : ''}${g.teachers.length ? ' · ' + cgTs(g) : ''}`; td.innerHTML = `${esc(g.name)}${g.room ? `<small>${esc(g.room)}</small>` : ''}`; } }
+  const note = root.lastElementChild, msg = !sameT ? '이 주는 학기가 달라서 반 시간표를 보여 줘요.' : `색칠한 칸이 내 수업반이에요.${chg ? " '바뀜' 칸은 이번 주에 반 시간표가 달라진 곳이라 선생님께 확인해 주세요." : ''}${H?.bad ? ' 바뀐 수업은 확인하지 못했어요.' : ''}`; (note?.matches('button') ? note.previousElementSibling : note)?.insertAdjacentHTML('beforebegin', `<div class="muted" style="font-size:12px">${msg}</div>`);
+  return t.innerHTML;
+}
+{ const _h = nzWeekHTML; nzWeekHTML = function () { return cgOver(_h()); }; }
+{ const _l = nzLoadTT; nzLoadTT = async function (...a) { await _l(...a); if (S.tab === 'cgs') render(); }; }
+ACT.cgTT = el => { LS.set('photo-site.cgTT', el.dataset.v); render(); };
+const cgGrid = (L, by) => { const maxP = Math.max(7, ...L.flatMap(g => g.slots.map(s => +s.split('-')[1]))), nd = L.some(g => g.slots.some(s => s[0] === '6')) ? 6 : 5; return `<table class="nztt cgbig"><thead><tr><th style="width:26px"></th>${[...CG_D].slice(0, nd).map(d => `<th>${d}</th>`).join('')}</tr></thead><tbody>${Array.from({ length: maxP }, (_, p) => `<tr><th>${p + 1}</th>${Array.from({ length: nd }, (_, d) => { const G = L.filter(g => g.slots.includes(`${d + 1}-${p + 1}`)); return `<td class="${G[0] ? cgColor(L, G[0]) : ''}">${G.map(g => `${esc(g.name)}<small>${esc(by(g))}</small>`).join('')}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`; };
+function cgStuPage() {
+  const L = [...cgMine()].sort((a, b) => cgCmp(a.slots[0] || '9', b.slots[0] || '9')); if (!L.length) return '<div class="card muted">아직 들어 있는 수업반이 없어요.</div>';
+  return `<div class="cgpg">${nzWeekHTML()}<div class="card"><b style="font-size:17px">📚 내 수업반 ${L.length}개</b><span class="muted">${cgTermN(cgS().term)}</span>${L.map(g => `<div class="cgmy"><i class="cgdot ${cgColor(L, g)}"></i><div><b>${esc(g.name)}</b><small>${[g.teachers.length ? cgTs(g) + ' 선생님' : '', g.room, cgWhen(g.slots)].filter(Boolean).map(esc).join(' · ')}</small></div></div>`).join('')}<span class="muted">내 수업반이 다르면 학교 관리자 선생님께 말씀드려 주세요.</span></div></div>`;
+}
+/* --- 선생님: 내 수업반 --- */
+function cgTeaPage() {
+  const L = [...cgMine()].sort((a, b) => cgCmp(a.name, b.name)); if (!L.length) return '<div class="card muted">아직 맡은 수업반이 없어요.</div>';
+  const z = cgS(), g = L.find(x => x.id === z.tsel) || L[0], me = cgU(S.user), by = new Map(cgStu().map(u => [cgU(u), u])), M = g.m.map(id => by.get(id)).filter(Boolean).sort(cgStuCmp), co = g.teachers.filter(t => t.u !== me).map(t => t.n);
+  return `<div class="cgpg"><div class="card"><div class="cgrow"><b style="font-size:20px">👥 내 수업반</b><span class="muted">${cgTermN(z.term)}</span></div>${cgGrid(L, x => x.room)}</div>
+   <div class="card"><div class="pills">${L.map(x => `<button class="pill${x === g ? ' on' : ''}" data-act="cgTsel" data-id="${esc(x.id)}">${esc(x.name)} ${x.m.length}</button>`).join('')}</div><b style="font-size:17px">${esc(g.name)} 학생 ${M.length}명</b><span class="muted">${[cgWhen(g.slots), g.room, co.length ? `${co.join(', ')} 선생님과 함께` : ''].filter(Boolean).map(esc).join(' · ')}</span>
+   ${M.length ? `<div class="scroll cgros"><table class="t"><thead><tr><th>반</th><th>번호</th><th>이름</th></tr></thead><tbody>${M.map(u => `<tr><td>${cgNo(u)}</td><td>${esc(u.num)}</td><td>${esc(u.name)}</td></tr>`).join('')}</tbody></table></div>` : '<span class="muted">아직 학생이 없어요.</span>'}<span class="muted">명단은 학교 관리자가 고쳐요. 출결과 성적은 나이스에 넣어 주세요.</span></div></div>`;
+}
+ACT.cgTsel = el => { cgS().tsel = el.dataset.id; render(); };
+HOME_CARDS.splice(HOME_CARDS.findIndex(c => c.tab === 'journal'), 0, { tab: 'cgs', icon: '🎓', title: '내 시간표', short: '내 시간표', desc: '내가 듣는 수업반과 교실이 들어간 한 주 시간표를 봐요.', roles: ['student'], can: () => cgMine().length > 0 });
+HOME_CARDS.splice(HOME_CARDS.findIndex(c => c.tab === 'swap'), 0, { tab: 'cgt', icon: '👥', title: '내 수업반', short: '내 수업반', desc: '여러 반 학생이 섞인 내 수업반 명단과 시간을 봐요.', roles: ['teacher'], can: () => cgMine().length > 0 });
+HOME_CARDS.splice(HOME_CARDS.findIndex(c => c.tab === 'mkstu') + 1, 0, { tab: 'cgset', icon: '🎓', title: '고교학점제 설정', short: '고교학점제', desc: '수업반마다 선생님·교실·시간을 정하고 학생을 넣어요. 학생마다 시간표가 달라져요.', roles: ['teacher', 'master'], can: () => cgAdm() });
+Object.assign(CARD_CAT, { cgs: 's', cgt: 't', cgset: 'a' });
+MANUAL.push({ k: 'cgs', icon: '🎓', t: '내 시간표', s: [{ hs: 1, r: 'student', d: '고등학교에서 과목을 골라 들을 때, 내가 듣는 수업만 모은 시간표예요. 학교가 수업반 명단을 넣으면 보여요.', h: '이렇게 써요', l: ['**색칠한 칸**이 내 수업반이에요. 교실도 함께 나와요.', '**우리 반**을 누르면 반 시간표로 바뀌어요. 홈의 **한 주 시간표**에서도 바꿀 수 있어요.', "그 주에 바뀐 수업은 **'바뀜'**으로 보여요. 선생님께 확인해 주세요."], tip: ['내 수업반이 다르면 학교 관리자 선생님께 말씀드려 주세요.'] }] },
+  { k: 'cgt', icon: '👥', t: '내 수업반', s: [{ hs: 1, r: 'staff', d: '여러 반 학생이 섞여 듣는 내 수업반의 명단과 시간표예요. 고등학교에서 학교 관리자가 수업반에 나를 넣으면 보여요.', h: '이렇게 써요', l: ['위 시간표에서 내 수업 시간과 교실을 봐요.', '수업반 이름을 누르면 그 수업반 학생 명단이 나와요.', '명단을 고치는 것은 학교 관리자가 해요.'] }] },
+  { k: 'cgset', icon: '🎓', t: '고교학점제 설정', s: [{ hs: 1, r: 'staff', d: '고등학교 학교 관리자가 수업반을 만들고 학생을 넣는 곳이에요. 학생마다 자기 시간표를 보게 돼요.', h: '엑셀로 한꺼번에 넣기', l: ['**엑셀 받기**를 눌러요. 우리 학교 학생이 이미 들어 있어요.', '**수업반** 장에 이름·선생님·교실·시간을 써요. 시간은 **월1-4, 금1-4**처럼 써요.', '**명단** 장에 학생이 듣는 수업반 이름을 쉼표로 이어서 써요.', '**엑셀 올리기**를 누르고 확인한 뒤 **이대로 넣기**를 눌러요.'] },
+    { hs: 1, r: 'staff', h: '함께 가르치기와 분반', l: ['두 선생님이 **함께** 가르치면 수업반 하나에 선생님을 두 분 넣어요.', '**나눠서** 가르치면 **분반 하나 더**를 누르고, 학생 옆 **옮기기**로 나눠요.', '반 전체가 들으면 **모두 넣기**를 눌러요.', '잘못 고치면 **되돌리기**를 눌러요.'], tip: ['같은 시간에 한 학생을 두 수업반에 넣을 수 없어요. 저절로 옮겨져요.', '**선택 묶음**에 같은 이름을 쓰면 빠진 학생을 찾아 줘요.'] }] });
+document.head.insertAdjacentHTML('beforeend', `<style>
+#cgRoot{display:flex;flex-direction:column;gap:14px}.wrap:has(#cgRoot),.wrap:has(.cgpg){max-width:1400px}.cgrow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.cgw{display:grid;grid-template-columns:minmax(250px,330px) minmax(0,1fr);gap:14px;align-items:start}.cgl{display:flex;flex-direction:column;gap:7px;max-height:78vh;overflow:auto;padding:2px}.cgl h3{margin:8px 0 0;font-size:14px;color:var(--ink2)}
+.cgi{display:flex;gap:10px;align-items:center;text-align:left;border:1px solid var(--line2);border-radius:12px;background:#fff;padding:9px 12px;font:inherit;color:inherit;cursor:pointer}.cgi span{flex:1;min-width:0}.cgi small,.cgi span b{display:block;overflow-wrap:anywhere}.cgi small{color:var(--mute);font-size:12.5px}.cgi>b{white-space:nowrap}.cgi.on{border-color:var(--blue);background:var(--blue-bg);box-shadow:inset 0 0 0 1px var(--blue)}.cgdot{width:14px;height:14px;border-radius:4px;border:1px solid #0002;flex:none}
+.cgc0{background:#E4F7E7!important}.cgc1{background:#FFDFEC!important}.cgc2{background:#F0EAFF!important}.cgc3{background:#FFE9DC!important}.cgc4{background:#DDF1FB!important}.nztt td small{display:block;font-size:11px;color:#3D4A5C;font-weight:400}.nztt td.cgch{background:#FFF0EE}.nztt td.cgch small{color:#B42318;font-weight:700}
+.cgwarn{background:#FFF6D6;border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.6}.cgwarn summary{font-weight:700;cursor:pointer}.cgwarn ul{margin:6px 0 0;padding-left:20px}.cgf{display:grid;grid-template-columns:2fr 1fr 1fr 1.4fr;gap:10px}.cgf input,.cgf select{width:100%;min-width:0}#cgRoot .cgrow select,#cgRoot .cgrow input{height:42px;border:1px solid var(--line2);border-radius:10px;padding:0 10px;background:#fff;font:inherit;max-width:100%;min-width:0}.cgts{margin-top:8px}.cgts .chip{display:inline-flex;align-items:center;gap:4px;font-size:14px;padding:3px 6px 3px 12px;background:var(--blue-bg);color:var(--ink)}.cgts .chip button{border:0;background:none;cursor:pointer;width:28px;height:28px;font-size:13px}#cgTn{width:250px}
+.cgtm{max-width:560px;margin-top:8px}.cgtm td{padding:0!important;height:34px}.cgtm button{width:100%;height:34px;border:0;background:#fff;cursor:pointer;font-size:15px}.cgtm button:hover{background:var(--blue-bg)}.cgtm button.on{background:var(--blue);color:#fff;font-weight:700}.cg2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.cgst{display:flex;flex-direction:column;gap:5px;max-height:430px;overflow:auto;padding:2px;margin-top:6px}
+.cgs{display:flex;align-items:center;gap:8px;border:1px solid var(--line2);border-radius:10px;background:#fff;padding:4px 10px;min-height:42px;text-align:left;font:inherit;color:inherit;cursor:pointer;flex:none}.cgs:hover{border-color:var(--blue)}.cgs i{font-style:normal;color:var(--mute);font-size:13px;width:38px;flex:none}.cgs span{flex:1;min-width:0}.cgs small{display:block;color:var(--mute);font-size:12.5px}.cgs em{font-style:normal;color:var(--blue);font-weight:700;white-space:nowrap}
+.cgpg{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:14px;align-items:start}.cgpg .nzside{position:static;margin:0}.cgpg .nztt{font-size:14px}.cgpg .nztt td{height:46px}.cgpg .nztt td small{font-size:12.5px}.cgmy{display:flex;gap:10px;align-items:flex-start;border-top:1px solid var(--line);padding-top:10px}.cgmy .cgdot{margin-top:4px}.cgmy small{display:block;color:var(--mute);font-size:13.5px}.cgsw{margin:0!important;gap:6px}.nzside .cgsw .pill{min-height:32px;height:32px;padding:0 12px;font-size:13px}.cgros{max-height:560px;overflow:auto}
+@media(max-width:900px){.cgw,.cgpg{grid-template-columns:minmax(0,1fr)}.cgl{max-height:330px}#cgEd{scroll-margin-top:110px}}@media(max-width:640px){.cg2,.cgf{grid-template-columns:minmax(0,1fr)}.cgpg .nztt{font-size:12.5px}.cgpg .nztt td small{font-size:11px}#cgTn{width:100%}.nzside .cgsw .pill{min-height:40px}}
 </style>`);
 
 (async function start() {

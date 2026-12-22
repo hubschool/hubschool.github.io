@@ -7157,7 +7157,7 @@ const txS = () => S.tx ||= { mode: '', wk: nzWeekStart(nzToday()), weeks: {}, a:
 const txTerm = d => { const md = +d.slice(4), y = +d.slice(0, 4); return md >= 301 && md < 816 ? y + '-1' : (md < 301 ? y - 1 : y) + '-2'; };
 const txTermName = t => t.slice(-1) + '학기';
 const txWkName = wk => `${+wk.slice(4, 6)}월 ${Math.ceil(+wk.slice(6, 8) / 7)}주`; // 그 달의 몇 번째 월요일인지
-const txMD = d => +d.slice(4, 6) + '/' + +d.slice(6, 8), txCls = c => c[0] + '-' + +c.slice(1), txD = d => (nzDate(d).getUTCDay() + 6) % 7;
+const txMD = d => +d.slice(4, 6) + '/' + +d.slice(6, 8), txCls = c => c[0] + '-' + (+c.slice(1) || c.slice(1)), txD = d => (nzDate(d).getUTCDay() + 6) % 7;
 const txSay = l => `${txMD(l.date)}(${TX_DN[l.d]}) ${l.p}교시 ${txCls(l.c)} ${l.n || l.s}`;
 const txBase = wk => txS().data?.[txTerm(wk)] || null;
 const txAdmin = () => S.user.role === 'master' || can('admin');
@@ -7277,7 +7277,7 @@ function txHTML() {
   if (!z.data) return '<div class="card muted">시간표를 불러오고 있어요…</div>';
   if (z.err) return `<div class="card">${esc(z.err)} <button class="btn sm" data-act="txReload">다시 받기</button></div>`;
   const up = txAdmin() ? txUpHTML() : '';
-  if (!B) return `<div class="card"><b>${esc(txTermName(txTerm(z.wk)))} 선생님 시간표가 아직 없어요.</b><span class="muted">${txAdmin() ? '아래에서 선생님별 주간시간표 엑셀을 한 번 올리면, 그 뒤로는 나이스 자료로 주마다 저절로 바뀌어요.' : '학교 관리자가 선생님별 주간시간표를 올리면 쓸 수 있어요.'}</span>${z.wk !== nzWeekStart(nzToday()) ? '<div><button class="btn sm" data-act="txNow">이번 주로</button></div>' : ''}</div>${up}`;
+  if (!B) return `<div class="card"><b>${esc(txTermName(txTerm(z.wk)))} 선생님 시간표가 아직 없어요.</b><span class="muted">${txAdmin() ? '아래에서 나이스 시간표로 한 번 만들거나 엑셀을 올리면, 그 뒤로는 나이스 자료로 주마다 저절로 바뀌어요.' : '학교 관리자가 선생님별 주간시간표를 올리면 쓸 수 있어요.'}</span>${z.wk !== nzWeekStart(nzToday()) ? '<div><button class="btn sm" data-act="txNow">이번 주로</button></div>' : ''}</div>${up}`;
   const names = B.t.map(x => x[0]), who = `<label class="txme">선생님 <select data-change="txMe"><option value="">이름 고르기</option>${names.map(n => `<option${n === z.me ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
   if (!z.mode) return `<div class="card">${who}<div class="txpick"><button type="button" data-act="txMode" data-v="swap"${z.me ? '' : ' disabled'}><b>🔄 수업 교체</b>같은 반을 가르치는 선생님과 수업 시간을 서로 바꿔요.</button><button type="button" data-act="txMode" data-v="cover"${z.me ? '' : ' disabled'}><b>🙋 보강</b>그 시간에 수업이 없는 선생님이 대신 들어가요.</button></div>${z.me ? '' : '<span class="muted">먼저 내 이름을 골라 주세요.</span>'}${z.plan.length ? `<span class="muted">만들던 계획서에 ${z.plan.length}건이 있어요.</span>` : ''}</div>${txTTHTML()}${up}`;
   return `<div class="txhead"><button class="btn" data-act="txMode" data-v="">← 뒤로</button><div class="pills" style="margin:0"><button class="pill${z.mode === 'swap' ? ' on' : ''}" data-act="txMode" data-v="swap">🔄 수업 교체</button><button class="pill${z.mode === 'cover' ? ' on' : ''}" data-act="txMode" data-v="cover">🙋 보강</button></div>${who}</div><div class="card txask">${txAsk()}</div>${txTTHTML()}${txPlanHTML()}`;
@@ -7342,7 +7342,7 @@ function txPlanHTML() {
 /* --- 선생님 시간표 엑셀 올리기(학교 관리자·마스터) --- */
 function txUpHTML() {
   const z = txS(), u = z.up, term = txTerm(z.wk);
-  return `<details class="card"${u || !txBase(z.wk) ? ' open' : ''}><summary style="cursor:pointer;font-weight:700">🗂️ 선생님 시간표 올리기 (학교 관리자)</summary><div style="display:flex;flex-direction:column;gap:10px;margin-top:10px"><span class="muted">선생님별 주간시간표 엑셀을 학기마다 한 번 올려요. 첫 줄에 요일, 다음 줄에 교시, 왼쪽에 선생님 이름이 있는 표면 돼요. 같은 학교 선생님만 볼 수 있어요.</span>
+  return `<details class="card"${u ? ' open' : ''}><summary style="cursor:pointer;font-weight:700">🗂️ 엑셀로 선생님 시간표 올리기 (학교 관리자)</summary><div style="display:flex;flex-direction:column;gap:10px;margin-top:10px"><span class="muted">선생님별 주간시간표 엑셀을 학기마다 한 번 올려요. 첫 줄에 요일, 다음 줄에 교시, 왼쪽에 선생님 이름이 있는 표면 돼요. 같은 학교 선생님만 볼 수 있어요.</span>
    <input type="file" accept=".xlsx,.xls" data-change="txFile" aria-label="선생님 시간표 엑셀">${u ? (u.err ? `<span class="txwarn">${esc(u.err)}</span>` : `<div class="txsum"><span><b>${esc(term.slice(0, 4))}학년도 ${txTermName(term)}</b> 선생님 ${u.t.length}명, 수업 ${u.t.reduce((a, x) => a + x[1].length, 0)}칸을 찾았어요.${u.bad.length ? `<br>엑셀에 적힌 시수와 다른 선생님: ${esc(u.bad.join(', '))}` : ''}</span><button class="btn primary" data-act="txUpSave">${txBase(z.wk) ? '이 시간표로 바꾸기' : '저장하기'}</button></div>`) : ''}</div></details>`;
 }
 function txParse(A) {
@@ -7623,6 +7623,114 @@ Object.assign(ACT, {
 const NEED_SUBJ = ['board', 'list', 'tasks', 'sheet', 'record'];
 { const _t = ACT.tab; ACT.tab = el => { const u = S.user; if (u?.role === 'teacher' && !tSubjects(u).length && NEED_SUBJ.includes(el.dataset.v) && !(el.dataset.v === 'record' && can('record'))) return toast(wantOf(u) ? '학교 관리자 선생님이 과목을 확인하면 쓸 수 있어요.' : '담당 과목이 정해지면 쓸 수 있어요.'); S.biForce = false; return _t(el); }; }
 document.head.insertAdjacentHTML('beforeend', '<style>.wantrow{display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.wantrow>span:first-child{flex:1 1 240px}</style>');
+
+/* ===================================================================
+   🏫 나이스 시간표로 선생님 시간표 만들기 (2026-12-22 사용자 요청): 처음엔 교사 1·교사 2…, 학교 관리자가 눌러서 이름을 넣고 저장
+   나이스에는 누가 가르치는지가 없어서 과목별로 시간이 겹치지 않게 나눈 짐작임. 관리자가 수업을 옮겨 맞춤. 저장은 엑셀과 같은 photo_teacher_tt
+   =================================================================== */
+const TX_CLUB = /자율|동아리|봉사|진로활동|진로 활동|창의적|창체|학급|조회|종례|채플/, TX_EVT = /고사|시험|평가$|행사|체험|방학|휴업|입소|재량|졸업|수련|축제|개교/;
+const txAnon = n => /^교사 \d+$/.test(n);
+// 한 과목의 수업들을 겹치지 않게 k명에게 나눔: 가장 적은 사람 수로, 학년이 덜 섞이고 시수가 고르게
+function txSplit(U) {
+  const tot = U.reduce((a, u) => a + u.L.length, 0), at = {}; U.forEach(u => u.L.forEach(([d, p]) => at[d + '|' + p] = (at[d + '|' + p] || 0) + 1));
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, ov = (a, b) => a.L.some(x => b.L.some(y => x[0] === y[0] && x[1] === y[1])), X = new Map(U.map(u => [u, U.filter(v => v !== u && ov(u, v))]));
+  for (let k = Math.max(1, Math.ceil(tot / 20), ...Object.values(at)); k < U.length; k++) {
+    let best = null;
+    for (let n = 0; n < 150; n++) {
+      const G = Array.from({ length: k }, () => ({ u: [], h: 0 })), O = U.map((u, i) => [u, X.get(u).length * 3 + u.L.length + rnd() * 6 - i * .01]).sort((a, b) => b[1] - a[1]); let ok = true;
+      for (const [u] of O) { const f = G.filter(g => (!g.h || g.h + u.L.length <= 22) && !g.u.some(v => X.get(u).includes(v))); if (!f.length) { ok = false; break; }
+        const g = f.map(g => [g, (g.u.some(v => v.c[0] === u.c[0]) ? 0 : g.u.length ? 9 : 4) + g.h * .4 + rnd()]).sort((a, b) => a[1] - b[1])[0][0]; g.u.push(u); g.h += u.L.length; }
+      if (!ok || G.some(g => !g.u.length)) continue; const s = G.reduce((a, g) => a + (g.h - tot / k) ** 2 / 8 + new Set(g.u.map(u => u.c[0])).size * 10, 0); if (!best || s < best.s) best = { s, G };
+    }
+    if (best) return best.G.map(g => g.u);
+  }
+  return U.map(u => [u]);
+}
+// 여러 주의 나이스 줄 → {cols, real, t}. 같은 칸에 가장 자주 나온 과목을 씀
+function txGuess(rows, elem) {
+  const day = {}, V = {}, club = new Set();
+  for (const x of rows) { const n = txName(x.subject); if (n) (day[x.date] ||= new Set()).add(n); }
+  for (const x of rows) { const raw = txName(x.subject), n = neisSubjName(x.subject), d = txD(x.date), p = +x.period, c = x.grade + String(x.cls).padStart(2, '0'); if (!raw || d > 4 || !(p >= 1 && p <= 12) || day[x.date].size < 2) continue;
+    if (TX_CLUB.test(raw)) { club.add(raw); continue; } if (!n || TX_EVT.test(n)) continue; const v = (V[c + '|' + d + '|' + p] ||= {}); v[n] = (v[n] || 0) + 1; }
+  const U = {}, cols = [0, 0, 0, 0, 0]; let cells = 0;
+  for (const k in V) { const [c, d, p] = k.split('|'), n = Object.entries(V[k]).sort((a, b) => b[1] - a[1])[0][0]; cells++; cols[d] = Math.max(cols[d], +p); const u = (U[c + '|' + n] ||= { c, s: n, L: [] }); u.L.push([+d, +p, c, n]); }
+  if (!cells) return null; const G = {}, L = Object.values(U).sort((a, b) => a.c.localeCompare(b.c, 'ko', { numeric: true })); L.forEach(u => (G[elem ? u.c : u.s] ||= []).push(u));
+  const T = Object.keys(G).sort((a, b) => elem ? a.localeCompare(b) : G[a][0].c[0] - G[b][0].c[0] || a.localeCompare(b, 'ko')).flatMap(k => elem ? [G[k]] : txSplit(G[k]).sort((a, b) => a[0].c.localeCompare(b[0].c)));
+  const mx = cols.map(k => k || 1); return { cols: mx, real: [...mx], t: T.map((us, i) => ['교사 ' + (i + 1), us.flatMap(u => u.L)]), club: [...club] };
+}
+// 고친 시간표를 다시 만들 때: 같은 반·과목을 가장 많이 맡았던 선생님 이름을 이어 붙임
+function txCarry(g, old) {
+  if (!old) return 0; const key = L => new Map(L.map(l => [l[2] + '|' + l[3], 0])), O = old.t.filter(([n]) => !txAnon(n)).map(([n, L]) => { const m = key(L); L.forEach(l => m.set(l[2] + '|' + l[3], m.get(l[2] + '|' + l[3]) + 1)); return { n, m }; }), P = [];
+  g.t.forEach((x, i) => O.forEach(o => { const s = x[1].filter(l => o.m.has(l[2] + '|' + l[3])).length; if (s * 2 > x[1].length) P.push([s, i, o.n]); })); const ui = new Set(), un = new Set();
+  for (const [, i, n] of P.sort((a, b) => b[0] - a[0])) if (!ui.has(i) && !un.has(n)) { g.t[i][0] = n; ui.add(i); un.add(n); } return ui.size;
+}
+async function txFromNeis() {
+  const z = txS(), sc = nzSchool(), term = txTerm(z.wk), gs = Array.from({ length: sbMaxG(sc.name) }, (_, i) => i + 1), get = async (a, b) => { const R = await Promise.all(gs.map(g => Store.account({ action: 'neis', school_code: sc.code, what: ['timeAll'], grade: g, from: a, to: b }))); return { school: R[0]?.school, rows: R.flatMap(r => r.timeAll || []).filter(x => txTerm(x.date) === term) }; };
+  let rows = [], school = null; // 이 주를 끝으로 네 주씩 거슬러 올라가며, 두 주 넘게 모이면 멈춤. 학기 초라 없으면 앞으로 두 주
+  for (let i = 0, e = nzAdd(z.wk, 4); i < 5 && txTerm(e) === term; i++, e = nzAdd(e, -28)) { const r = await get(nzAdd(e, -25), e); school ||= r.school; rows = rows.concat(r.rows); if (new Set(rows.map(x => x.date)).size >= 10) break; }
+  if (!rows.length) rows = (await get(nzAdd(z.wk, 7), nzAdd(z.wk, 18))).rows;
+  if (!school) throw new Error('나이스에서 이 학교를 찾지 못했어요.');
+  const g = rows.length ? txGuess(rows, /초등/.test(school.kind || sc.name)) : null; if (!g) throw new Error(`나이스에 ${txTermName(term)} 시간표가 아직 없어요.`);
+  return { term, g, kept: txCarry(g, txBase(z.wk)) };
+}
+/* --- 이름 넣기·수업 옮기기 화면 --- */
+const txEdOpen = (term, B, x = {}) => { txS().ed = { term, cols: [...B.cols], real: [...B.real], T: B.t.map(([n, L]) => ({ n, L: L.map(l => [...l]) })), cur: 0, sel: new Set(), dirty: false, ...x }; };
+const txEdSum = t => { const m = new Map(); t.L.forEach(l => m.set(l[3], (m.get(l[3]) || 0) + 1)); return [...m].sort((a, b) => b[1] - a[1]).map(x => x[0]); };
+const txEdCls = t => [...new Set(t.L.map(l => l[2]))].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true })).map(txCls).join(' ');
+const txEdBtn = (t, i, on) => `<button type="button" class="txn${on ? ' on' : ''}${txAnon(t.n) || !t.n.trim() ? '' : ' named'}" data-act="txEdPick" data-i="${i}" aria-pressed="${on}"><b>${esc(t.n || '이름 없음')}</b><small>${esc(txEdSum(t).slice(0, 2).join(', ') || '수업 없음')} · ${t.L.length}시간</small><small>${esc(txEdCls(t))}</small></button>`;
+function txEdHTML() {
+  const e = txS().ed, t = e.T[e.cur], named = e.T.filter(x => !txAnon(x.n) && x.n.trim()).length, at = new Map(t.L.map((l, i) => [l[0] + '|' + l[1], [l, i]])), U = new Map(); t.L.forEach((l, i) => { const k = l[2] + '|' + l[3]; U.has(k) ? U.get(k).push(i) : U.set(k, [i]); });
+  const acc = [...new Set((S.users || []).filter(u => u.role === 'teacher' && u.status !== 'pending' && u.school === nzSchool()?.code).map(u => u.name))].filter(n => !e.T.some(x => x.n === n)).sort((a, b) => a.localeCompare(b, 'ko')), rowsN = Math.max(...e.cols);
+  return `<div class="card txed"><div class="txwk"><b>✏️ 선생님 이름 넣기 · ${esc(e.term.slice(0, 4))}학년도 ${txTermName(e.term)}</b><span class="muted" id="txEdN">${e.T.length}명 가운데 ${named}명 이름 넣음</span><span class="actions" style="margin-left:auto"><button type="button" class="btn primary" data-act="txEdSave">💾 저장</button><button type="button" class="btn" data-act="txEdClose">닫기</button></span></div>
+   ${e.gen ? `<span class="txwarn">나이스에는 누가 가르치는지가 없어서, 과목마다 시간이 겹치지 않게 나눈 <b>짐작</b>이에요. 한 과목을 여러 선생님이 가르치면 실제와 다를 수 있으니, 이름을 넣으면서 수업을 옮겨 맞춰 주세요.${e.kept ? ` 전에 넣은 이름 ${e.kept}명은 이어 왔어요.` : ''}${e.club?.length ? ` ${esc(e.club.slice(0, 4).join(', '))}은(는) 뺐어요.` : ''}</span>` : ''}
+   <span class="muted">왼쪽에서 선생님을 누르고 이름을 써요. 한 분이 여러 과목을 가르쳐서 나뉘어 있으면 <b>같은 이름</b>을 쓰세요. 하나로 합쳐져요. 저장해야 사이트에 반영돼요. 이름을 다 넣지 않고 저장했다가 나중에 이어서 해도 돼요.</span>
+   <div class="txedw"><div class="txns">${e.T.map((x, i) => txEdBtn(x, i, i === e.cur)).join('')}<button type="button" class="btn sm" data-act="txEdNew">＋ 선생님 추가</button></div>
+   <div class="txedr"><div class="txform"><label>선생님 이름<input id="txEdName" list="txEdAcc" maxlength="20" autocomplete="off" value="${esc(txAnon(t.n) ? '' : t.n)}" placeholder="${esc(t.n)}"></label><datalist id="txEdAcc">${acc.map(n => `<option>${esc(n)}</option>`).join('')}</datalist><button type="button" class="btn" data-act="txEdNext">다음 선생님 →</button>${t.L.length ? '' : '<button type="button" class="btn danger" data-act="txEdDel">이 선생님 빼기</button>'}</div>
+   <div class="txus">${[...U].map(([k, I]) => { const [c, s] = k.split('|'), on = I.every(i => e.sel.has(i)); return `<button type="button" class="pill${on ? ' on' : ''}" data-act="txEdUnit" data-k="${esc(k)}" aria-pressed="${on}">${on ? '✓ ' : ''}${esc(txCls(c))} ${esc(s)} <small>${I.length}시간</small></button>`; }).join('') || '<span class="muted">맡은 수업이 없어요. 다른 선생님 수업을 옮겨 오세요.</span>'}</div>
+   ${t.L.length ? e.sel.size ? `<div class="txsum"><span>고른 수업 <b>${e.sel.size}시간</b>을</span><select id="txEdTo" aria-label="옮길 선생님"><option value="">선생님 고르기</option><option value="new">＋ 새 선생님</option>${e.T.map((x, i) => i === e.cur ? '' : `<option value="${i}">${esc(x.n)} (${esc(txEdSum(x)[0] || '수업 없음')} ${x.L.length}시간)</option>`).join('')}</select><button type="button" class="btn primary" data-act="txEdMove">옮기기</button><button type="button" class="btn" data-act="txEdMove" data-copy="1" title="두 선생님이 같은 수업에 함께 들어가요">함께 가르치기로 넣기</button></div>` : '<span class="muted">이 선생님 수업이 아니면 위의 반·과목이나 시간표 칸을 눌러 다른 선생님에게 옮겨요.</span>' : ''}
+   <div class="txscroll"><table class="txtt txmini"><thead><tr><th class="no"></th>${TX_DN.map(n => `<th>${n}</th>`).join('')}</tr></thead><tbody>${Array.from({ length: rowsN }, (_, r) => `<tr><th class="no">${r + 1}</th>${TX_DN.map((_, d) => { const v = at.get(d + '|' + (r + 1)); return `<td class="${r + 1 > e.real[d] ? 'off' : v && e.sel.has(v[1]) ? 'sel' : ''}">${v ? `<button type="button" data-act="txEdCell" data-i="${v[1]}" aria-pressed="${e.sel.has(v[1])}"><b>${esc(txCls(v[0][2]))}</b><span>${esc(v[0][3])}</span></button>` : ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
+   </div></div></div>`;
+}
+{ const _h = txHTML; txHTML = function () { const z = txS(); return z.ed && txAdmin() && z.data ? txEdHTML() : _h(); }; }
+{ const _u = txUpHTML; txUpHTML = function () { const z = txS(), B = txBase(z.wk), an = B ? B.t.filter(x => txAnon(x[0])).length : 0;
+    return `<div class="card" id="txNeis"><b>🏫 선생님 시간표 관리 (학교 관리자)</b>${B ? `<span class="muted">선생님이 바뀌면 이름과 수업을 고쳐요.${an ? ` 아직 이름이 없는 선생님이 <b>${an}명</b> 있어요.` : ''}</span>` : '<span class="muted">나이스 시간표로 전체 선생님 시간표를 만들어요. 나이스에는 선생님 이름이 없어서 처음에는 교사 1, 교사 2…로 나와요. 하나씩 눌러 이름을 넣고 저장해 주세요.</span>'}<div class="actions">${B ? '<button type="button" class="btn primary" data-act="txEdOpen">✏️ 이름·수업 고치기</button>' : ''}<button type="button" class="btn${B ? '' : ' primary'}" data-act="txMake">${B ? '나이스에서 새로 만들기' : '나이스 시간표로 만들기'}</button></div></div>` + _u(); }; }
+const txEdRe = () => { const y = $('.txns')?.scrollTop || 0; txDraw(); const n = $('.txns'); if (n) n.scrollTop = y; };
+const txEdFix = e => e.T.forEach((t, i) => { if (!t.n.trim()) t.n = t.was || txEdAnon(e, i); }), txEdAnon = (e, me) => { return '교사 ' + (1 + Math.max(0, ...e.T.map((t, i) => i !== me && txAnon(t.n) ? +t.n.slice(3) : 0))); };
+// 같은 이름을 두 번 쓰면 한 선생님으로 합침(과목마다 따로 나뉜 선생님). 같은 시간에 다른 수업이 있으면 합치지 않고 알림
+function txEdMerge(e) {
+  for (let i = 0; i < e.T.length; i++) { const t = e.T[i], j = e.T.findIndex((x, k) => k > i && x.n.trim() === t.n.trim()); if (j < 0) continue;
+    const o = e.T[j], at = new Map(t.L.map(l => [l[0] + '|' + l[1], l])), x = o.L.filter(l => { const m = at.get(l[0] + '|' + l[1]); return m && (m[2] !== l[2] || m[3] !== l[3]); });
+    if (x.length) { toast(`'${t.n}' 이름이 두 번 있는데 ${x.slice(0, 3).map(l => TX_DN[l[0]] + ' ' + l[1] + '교시').join(', ')} 수업이 겹쳐서 합칠 수 없어요. 같은 분이면 겹치는 수업을 먼저 다른 선생님에게 옮기고, 다른 분이면 '${t.n}(수학)'처럼 구별해 주세요.`); return false; }
+    const c = e.T[e.cur]; t.L.push(...o.L.filter(l => !at.has(l[0] + '|' + l[1]))); e.T.splice(j, 1); e.cur = c === o ? i : e.T.indexOf(c); e.sel = new Set(); e.dirty = true; toast(`${t.n} 선생님으로 합쳤어요. 주 ${t.L.length}시간이에요.`); i--; }
+  return true;
+}
+const txEdGo = i => { const e = txS().ed, to = e.T[i]; txEdFix(e); if (!txEdMerge(e)) return; i = e.T.indexOf(to); if (i < 0) i = e.cur; e.cur = i; e.sel = new Set(); txEdRe(); if (innerWidth > 760) $('#txEdName')?.focus(); else $('.txedr')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+Object.assign(ACT, {
+  txMake: async el => { const z = txS(); if (txBase(z.wk) && !armed(el, '지금 시간표 대신 새로 만들까요? 한 번 더')) return; el.disabled = true; el.textContent = '나이스에서 받아 오는 중… (10초쯤)';
+    try { const r = await txFromNeis(); if (S.tx !== z) return; txEdOpen(r.term, r.g, { gen: 1, dirty: true, kept: r.kept, club: r.g.club }); txDraw(); window.scrollTo(0, 0); toast(`선생님 ${r.g.t.length}명으로 나눴어요. 아직 저장하지 않았어요.`); } catch (e) { toast(e.message || '만들지 못했어요.'); if (S.tx === z) txDraw(); } },
+  txEdOpen: () => { const z = txS(); txEdOpen(txTerm(z.wk), txBase(z.wk)); txDraw(); window.scrollTo(0, 0); },
+  txEdClose: el => { const z = txS(); if (z.ed?.dirty && !armed(el, '저장하지 않고 닫을까요? 한 번 더')) return; z.ed = null; txDraw(); },
+  txEdPick: el => txEdGo(+el.dataset.i),
+  txEdNext: () => { const e = txS().ed, r = e.T.slice(e.cur + 1).findIndex(t => txAnon(t.n)); txEdGo(r < 0 ? (e.cur + 1) % e.T.length : e.cur + 1 + r); $('.txn.on')?.scrollIntoView({ block: 'nearest' }); },
+  txEdNew: () => { const e = txS().ed; e.T.push({ n: txEdAnon(e, -1), L: [] }); e.dirty = true; txEdGo(e.T.length - 1); },
+  txEdDel: () => { const e = txS().ed; if (e.T.length < 2) return; e.T.splice(e.cur, 1); e.dirty = true; txEdGo(Math.min(e.cur, e.T.length - 1)); },
+  txEdCell: el => { const s = txS().ed.sel, i = +el.dataset.i; s.has(i) ? s.delete(i) : s.add(i); txEdRe(); },
+  txEdUnit: el => { const e = txS().ed, I = e.T[e.cur].L.flatMap((l, i) => l[2] + '|' + l[3] === el.dataset.k ? [i] : []), on = I.every(i => e.sel.has(i)); I.forEach(i => on ? e.sel.delete(i) : e.sel.add(i)); txEdRe(); },
+  txEdMove: el => { const e = txS().ed, v = $('#txEdTo')?.value; if (!v) return toast('옮길 선생님을 골라 주세요.'); const from = e.T[e.cur], L = from.L.filter((_, i) => e.sel.has(i)), to = v === 'new' ? { n: txEdAnon(e, -1), L: [] } : e.T[+v];
+    const x = L.filter(l => to.L.some(m => m[0] === l[0] && m[1] === l[1])); if (x.length) return toast(`${to.n} 선생님은 ${x.slice(0, 3).map(l => TX_DN[l[0]] + ' ' + l[1] + '교시').join(', ')}에 다른 수업이 있어요. 그 수업을 먼저 옮겨 주세요.`);
+    if (v === 'new') e.T.push(to); to.L.push(...L.map(l => [...l])); if (!el.dataset.copy) from.L = from.L.filter((_, i) => !e.sel.has(i)); e.sel = new Set(); e.dirty = true; txEdRe(); toast(`${to.n}에게 ${L.length}시간을 ${el.dataset.copy ? '함께 넣었어요' : '옮겼어요'}.`); },
+  txEdSave: async el => { const z = txS(), e = z.ed; txEdFix(e); if (!txEdMerge(e)) return; const T = e.T.filter(t => t.L.length); if (!T.length) { txEdRe(); return toast('저장할 수업이 없어요.'); }
+    el.disabled = true; const an = T.filter(t => txAnon(t.n)).length; try { await txSaveBase(e.term, { cols: e.cols, real: e.real, t: T.map(t => [t.n.trim(), [...t.L].sort((a, b) => a[0] - b[0] || a[1] - b[1])]) }); const wk = z.wk; S.tx = null; txS().wk = wk; render(); toast(`선생님 시간표를 저장했어요.${an ? ` 아직 이름이 없는 선생님 ${an}명은 '이름·수업 고치기'에서 이어서 넣어요.` : ''}`); } catch (x) { el.disabled = false; toast('저장하지 못했어요: ' + x.message); } },
+});
+document.addEventListener('input', ev => { const e = S.tx?.ed; if (!e || ev.target.id !== 'txEdName') return; const t = e.T[e.cur], v = ev.target.value.replace(/\s+/g, ' ').trimStart(); if (!t.was && txAnon(t.n)) t.was = t.n; t.n = v.trim() || t.was || ''; e.dirty = true; const b = $('.txn.on'); if (b) b.outerHTML = txEdBtn(t, e.cur, true); $('#txEdN').textContent = `${e.T.length}명 가운데 ${e.T.filter(x => !txAnon(x.n) && x.n.trim()).length}명 이름 넣음`; });
+document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing && ev.target.id === 'txEdName') { ev.preventDefault(); ACT.txEdNext(); } });
+addEventListener('beforeunload', e => { if (S.tx?.ed?.dirty) { e.preventDefault(); e.returnValue = ''; } });
+{ const m = MANUAL.find(x => x.k === 'swap'); if (m) m.s.splice(1, 0, { r: 'staff', h: '나이스로 선생님 시간표 만들기 (학교 관리자)', l: ['**🏫 선생님 시간표 관리**에서 **나이스 시간표로 만들기**를 눌러요. 나이스에는 이름이 없어서 **교사 1, 교사 2…**로 나와요.', '교사 1을 누르고 이름을 쓴 뒤 **다음 선생님**(또는 Enter)으로 이어서 넣어요. **저장**을 누르면 사이트에 반영돼요.', '한 선생님이 여러 과목을 가르치면 과목마다 따로 나와요. **같은 이름**을 쓰면 하나로 합쳐져요.', '수업이 실제와 다르면 반·과목이나 시간표 칸을 누르고 다른 선생님에게 **옮기기**를 눌러요.', '선생님이 바뀌면 **✏️ 이름·수업 고치기**에서 고치고 저장해요.'], tip: ['한 과목을 여러 선생님이 가르치면 누가 어느 반인지 나이스로는 알 수 없어서 짐작으로 나눠요. 꼭 확인해 주세요.'] }); }
+document.head.insertAdjacentHTML('beforeend', `<style>
+.txedw{display:grid;grid-template-columns:minmax(240px,330px) minmax(0,1fr);gap:16px;align-items:start}.txns{display:flex;flex-direction:column;gap:6px;max-height:640px;overflow:auto;padding:2px}.txn{text-align:left;border:1px solid var(--line2);border-radius:10px;background:#fff;padding:7px 12px;line-height:1.35}.txn b,.txn small{display:block}.txn small{color:var(--mute);font-size:12px}.txn.named{border-color:#86D9A0;background:#F3FCF5}.txn.on{outline:2px solid var(--blue);background:var(--blue-bg)}
+.txedr{display:flex;flex-direction:column;gap:12px;min-width:0;scroll-margin-top:110px}.txus{display:flex;flex-wrap:wrap;gap:6px}.txmini.txtt{min-width:420px;max-width:720px}.txmini.txtt td.sel{background:#22C55E}#txEdTo{height:40px;border:1px solid var(--line2);border-radius:10px;padding:0 10px;background:#fff;max-width:100%}#txEdName{font-size:17px;font-weight:700;min-width:180px}.txtt td span{max-width:100%;overflow:hidden;text-overflow:clip;white-space:nowrap}.txmini.txtt td span{white-space:normal}.txedr .txform{align-items:flex-end}
+@media(max-width:760px){.txedw{grid-template-columns:minmax(0,1fr)}.txns{max-height:260px}}
+</style>`);
 
 (async function start() {
   if (CONFIG.MODE === 'supabase' && !window.supabase) { $('#app').innerHTML = '<div class="login"><div class="card">Supabase 프로그램을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.<button class="btn" data-act="clearSetup">테스트 모드로 돌아가기</button></div></div>'; return; }

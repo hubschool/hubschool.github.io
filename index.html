@@ -1396,7 +1396,7 @@ function loginView() {
    ${who}
    ${codeRow('signup')}
    ${T ? verifyBox() : ''}
-   <div class="field">아이디 (영문, 숫자, _ 4~20자)<div style="display:flex;gap:6px"><input name="username" autocomplete="username" style="flex:1;min-width:0" value="${esc(S.acc.username || '')}" data-enter="idCheck"><button type="button" class="btn" data-act="idCheck">중복 확인</button></div>
+   <div class="field">아이디 (영문, 숫자, _ 6~20자)<div style="display:flex;gap:6px"><input name="username" autocomplete="username" style="flex:1;min-width:0" value="${esc(S.acc.username || '')}" data-enter="idCheck"><button type="button" class="btn" data-act="idCheck">중복 확인</button></div>
     <span id="idMsg" class="muted" style="margin:0">${S.acc.idOk && S.acc.idOk === S.acc.username ? '<b style="color:var(--green)">쓸 수 있는 아이디예요.</b>' : ''}</span></div>
    <label class="field">비밀번호 (8자 이상)<input name="pw" type="password" autocomplete="new-password"></label>
    <label class="field">비밀번호 확인<input name="pw2" type="password" autocomplete="new-password"></label>
@@ -2145,7 +2145,7 @@ const ACT = {
   idCheck: async el => {
     const f = el.closest('form'), id = f.username.value.trim(), msg = $('#idMsg', f), show = (t, ok) => { msg.innerHTML = ok ? `<b style="color:var(--green)">${t}</b>` : `<span style="color:var(--red)">${t}</span>`; };
     S.acc.idOk = '';
-    if (!/^[A-Za-z0-9_]{4,20}$/.test(id)) return show('아이디는 영문, 숫자, _ 로 4~20자여야 해요.');
+    if (!/^[A-Za-z0-9_]{6,20}$/.test(id)) return show('아이디는 영문, 숫자, _ 로 6~20자여야 해요.');
     msg.textContent = '확인하는 중…';
     try { const r = await Store.account({ action: 'checkId', username: id }); if (f.username.value.trim() !== id) return; if (r.available) { S.acc.idOk = id; S.acc.username = id; show('쓸 수 있는 아이디예요.', true); } else show('이미 쓰고 있는 아이디예요. 다른 아이디를 넣어 주세요.'); }
     catch (e) { show(e.message); }
@@ -2280,7 +2280,7 @@ const SUBMIT = {
     const d = keepAcc(form), err = $('#loginErr', form); err.textContent = ''; const T = S.acc.role === 'teacher';
     const miss = !S.acc.school ? '학교' : (!T && !d.grade) ? '학년' : (!T && !d.class_no) ? '반' : (!T && !d.number) ? '번호' : !d.name.trim() ? '이름' : (T && !d.subject) ? '과목' : !d.email.trim() ? '이메일' : !d.code ? '인증번호' : !d.username.trim() ? '아이디' : '';
     if (miss) { err.textContent = miss + (miss === '학교' ? '를 검색해서 골라 주세요.' : '을(를) 넣어 주세요.'); return; }
-    if (!/^[A-Za-z0-9_]{4,20}$/.test(d.username.trim())) { err.textContent = '아이디는 영문, 숫자, _ 로 4~20자여야 해요.'; return; }
+    if (!/^[A-Za-z0-9_]{6,20}$/.test(d.username.trim())) { err.textContent = '아이디는 영문, 숫자, _ 로 6~20자여야 해요.'; return; }
     if (S.acc.idOk !== d.username.trim()) { err.textContent = '아이디 옆의 "중복 확인"을 눌러 주세요.'; return; }
     if (d.pw.length < 8) { err.textContent = '비밀번호는 8자 이상이어야 해요.'; return; }
     if (d.pw !== d.pw2) { err.textContent = '비밀번호 확인이 맞지 않아요.'; return; }

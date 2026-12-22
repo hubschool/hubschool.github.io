@@ -930,8 +930,7 @@ const SupaStore = {
   async admin(body) { const { data, error } = await this.client().functions.invoke('admin-users', { body }); if (error) throw new Error('계정 관리 기능(admin-users)을 부르지 못했어요: ' + error.message); if (data?.error) throw new Error(data.error); return data; },
   async currentUser() { const { data } = await this.client().auth.getSession(); if (!data.session) return null; try { const m = await this.member(data.session.user.id); m.first = !!data.session.user.user_metadata?.first; m.mustPw = !!data.session.user.user_metadata?.mustpw; return this.me = m; } catch { return null; } },
   async users() {
-    const { data } = await this.client().from('photo_members').select('*');
-    const { data: cs } = await this.client().from('photo_contacts').select('*'); // 본인과 마스터만 읽힘
+    const [{ data }, { data: cs }] = await Promise.all(['photo_members', 'photo_contacts'].map(t => sbAll((a, b) => this.client().from(t).select('*').order('user_id').range(a, b)))); // 본인과 마스터만 읽힘
     const c = Object.fromEntries((cs || []).map(x => [x.user_id, x]));
     return (data || []).map(m => ({ id: m.username, uid: m.user_id, role: m.role, name: m.name, grade: m.grade, cls: m.class_no, num: m.number, subject: m.subject, school: m.school_code, schoolName: m.school_name, perms: m.perms || null, scope: m.scope || null, mySubjects: m.my_subjects || null, verify: m.verify_method || '', status: m.status || 'active', email: c[m.user_id]?.email || '', consentAt: c[m.user_id]?.consent_at || null, createdAt: m.created_at }));
   },
@@ -986,8 +985,8 @@ const SupaStore = {
   async toggleLike(id, on) { const t = this.client().from('photo_likes'); const { error } = on ? await t.insert({ file_id: id }) : await t.delete().eq('file_id', id).eq('user_id', S.user.uid); if (error) throw error; },
   async setScore(id, score) { const { error } = await this.client().rpc('photo_set_score', { p_id: id, p_score: score || null }); if (error) throw new Error(/photo_set_score/.test(error.message || '') && /function|find/i.test(error.message || '') ? '점수 저장 칸이 아직 없어요. 관리자가 Supabase에서 migration_score.sql을 실행해야 해요.' : error.message); },
   // 보고서·피드백·점수는 학생이 직접 못 읽게 막혀 있어 photo_file_extras() 함수로 따로 받음 (2026-12-16 migration_hide_private.sql)
-  async listFiles() { const c = this.client(); const [a, x] = await Promise.all([c.from('photo_files').select(FILE_COLS).order('sort_order'), c.rpc('photo_file_extras')]);
-    if (x.error) { const { data, error } = await c.from('photo_files').select('*').order('sort_order'); if (error) throw error; return data.map(r => this.row(r)); } // 아직 SQL을 안 돌린 경우
+  async listFiles() { const c = this.client(); const [a, x] = await Promise.all([sbAll((i, j) => c.from('photo_files').select(FILE_COLS).order('sort_order').order('id').range(i, j)), sbAll((i, j) => c.rpc('photo_file_extras').order('id').range(i, j))]);
+    if (x.error) { const { data, error } = await sbAll((i, j) => c.from('photo_files').select('*').order('sort_order').order('id').range(i, j)); if (error) throw error; return data.map(r => this.row(r)); } // 아직 SQL을 안 돌린 경우
     if (a.error) throw a.error; const ex = new Map((x.data || []).map(e => [e.id, e])); return a.data.map(r => this.row({ ...r, ...(ex.get(r.id) || {}) })); }, // 볼 수 있는 범위는 RLS가 정함
   async addFile(user, meta, blob) {
     const id = crypto.randomUUID(); const path = `${user.uid}/${id}${meta.ext ? '.' + meta.ext : ''}`;
@@ -1016,7 +1015,7 @@ const SupaStore = {
     for (let i = 0; i < need.length; i += 100) { const part = need.slice(i, i + 100); const { data } = await this.client().storage.from(CONFIG.BUCKET).createSignedUrls(part.map(f => f.path), 3600); (data || []).forEach((d, k) => { if (d?.signedUrl) this.urls[part[k].id] = { u: d.signedUrl, exp: Date.now() + 50 * 60000 }; }); }
   },
   libRow(r) { return { id: r.id, school: r.school_code, subject: r.subject, title: r.title, desc: r.description || '', fileName: r.file_name, path: r.storage_path, size: r.size, mime: r.mime, uploader: r.uploader, uploaderName: r.uploader_name, createdAt: Date.parse(r.created_at), sortOrder: r.sort_order ?? -Date.parse(r.created_at) / 1000 }; },
-  async libList() { const { data, error } = await this.client().from('photo_library').select('*').order('created_at', { ascending: false }); if (error) throw error; return data.map(r => this.libRow(r)); },
+  async libList() { const { data, error } = await sbAll((i, j) => this.client().from('photo_library').select('*').order('created_at', { ascending: false }).order('id').range(i, j)); if (error) throw error; return data.map(r => this.libRow(r)); },
   async libAdd(user, meta, file) {
     const id = crypto.randomUUID(), ext = (file.name.match(/\.([A-Za-z0-9]{1,8})$/) || [])[1] || 'bin', path = `${user.uid}/${id}.${ext.toLowerCase()}`;
     const up = await this.client().storage.from('library').upload(path, file, { contentType: file.type || 'application/octet-stream' });
@@ -1653,7 +1652,7 @@ function studentSearch() {
   const grades = [...new Set(st.map(u => u.grade))].sort((a, b) => a - b), classes = [...new Set(st.filter(u => !F.sGrade || String(u.grade) === F.sGrade).map(u => u.cls))].sort((a, b) => a - b);
   const on = F.sGrade || F.sCls || F.sNum || F.sName;
   return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;align-items:end">
-   <label class="field">학년<select data-change="filt" data-k="sGrade"><option value="">전체</option>${opts(grades.map(g => [g, g + '학년']), F.sGrade)}</select></label>
+   <label class="field">학년<select data-change="filt" data-k="sGrade"><option value="">전체</option>${opts(grades.filter(Boolean).map(g => [g, g + '학년']), F.sGrade)}</select></label>
    <label class="field">반<select data-change="filt" data-k="sCls"><option value="">전체</option>${opts(classes.map(c => [c, c + '반']), F.sCls)}</select></label>
    <label class="field">번호<input type="number" min="1" inputmode="numeric" data-change="filt" data-k="sNum" value="${esc(F.sNum || '')}" placeholder="번호"></label>
    <label class="field">이름<input data-change="filt" data-k="sName" value="${esc(F.sName || '')}" placeholder="이름"></label>
@@ -1808,7 +1807,7 @@ function lessonsPage() {
 // 가입 승인 대기 목록 (마스터: 학생+교사 / 교사: 같은 학교 학생)
 function pendingBox(pending) {
   if (!pending.length) return '';
-  const who = u => u.role === 'teacher' ? `교사 · ${esc(u.subject || '')}` : `${u.grade}학년 ${u.cls}반 ${u.num}번`;
+  const who = u => u.role === 'teacher' ? `교사 · ${esc(u.subject || '')}` : [u.grade && u.grade + '학년', u.cls && u.cls + '반', u.num && u.num + '번'].filter(Boolean).join(' ') || '학년·반 없음';
   const master = S.user.role === 'master', chk = master || can('admin');
   return `<div class="card" style="border-color:var(--blue);margin-bottom:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:17px">가입 승인 대기 (${pending.length})</b><div class="actions"><button class="btn sm primary" data-act="approve" data-ok="1">모두 승인</button></div></div>
    <div class="scroll"><table class="t"><thead><tr><th>신청일</th>${master ? '<th>학교</th>' : ''}<th>구분</th><th>이름</th><th>아이디</th>${master ? '<th>이메일</th>' : ''}${chk ? '<th>교사 확인</th>' : ''}<th></th></tr></thead><tbody>
@@ -5741,7 +5740,7 @@ const MZ_LOCAL = {
     for (const x of d.mem) if (x.room === room) { x.hidden = false; if (x.user === me.id) x.read = Date.now(); } this.save(d); return m.id; },
   async read(room) { const d = this.d(), m = d.mem.find(x => x.room === room && x.user === S.user.id); if (m && d.msgs.some(x => x.room === room && x.at > m.read)) { m.read = Date.now(); this.save(d); } },
   async mute(room, on) { const d = this.d(), m = d.mem.find(x => x.room === room && x.user === S.user.id); if (m) { m.muted = !!on; this.save(d); } },
-  async del(id) { const d = this.d(), m = d.msgs.find(x => x.id === id); if (!m) return; const r = this.room(d, m.room); if (!(m.sender === S.user.id || r.owner === S.user.id || S.user.role !== 'student')) throw new Error('지울 수 없어요.'); Object.assign(m, { deleted: true, body: '', files: [], poll: null, pin: 0, rx: [] }); this.save(d); },
+  async del(id) { const d = this.d(), m = d.msgs.find(x => x.id === id); if (!m) return; const r = this.room(d, m.room); if (!(m.sender === S.user.id || r.owner === S.user.id || S.user.role !== 'student')) throw new Error('지울 수 없어요.'); Object.assign(m, { deleted: true, body: '', files: [], poll: null, pin: 0, rx: [] }); if (d.msgs.filter(x => x.room === m.room).at(-1) === m) r.lastText = '지운 글이에요.'; this.save(d); },
   async unread() { const d = this.d(), me = S.user.id; let rooms = 0, lastRoom = 0, notes = 0, lastNote = 0;
     for (const m of d.mem.filter(x => x.user === me && !x.hidden)) for (const x of d.msgs.filter(y => y.room === m.room && y.sender !== me && !y.deleted)) { if (x.at > m.read) rooms++; if (!m.muted) lastRoom = Math.max(lastRoom, x.at); }
     for (const t of d.to.filter(x => x.user === me)) { const n = d.notes.find(y => y.id === t.note); if (!n || n.send_at > Date.now()) continue; if (!t.read && t.folder === 'inbox') notes++; lastNote = Math.max(lastNote, n.send_at); }
@@ -5876,10 +5875,10 @@ async function mzLoad(what = ['rooms', 'unread']) {
     if (what.includes('notes')) z.notes = await MZS.notesAll();
     if (what.includes('unread')) z.unread = await MZS.unread();
     z.err = '';
-  } catch (e) { z.err = e.message; if (what.includes('rooms')) z.rooms ||= []; if (what.includes('people')) z.people ||= []; if (what.includes('notes')) z.notes ||= { recv: [], sent: [] }; }
+  } catch (e) { z.err = mzKo(e.message); if (what.includes('rooms')) z.rooms ||= []; if (what.includes('people')) z.people ||= []; if (what.includes('notes')) z.notes ||= { recv: [], sent: [] }; }
 }
 async function mzLoadRoom(id) {
-  const z = mzS(); try { const [m, mem] = await Promise.all([MZS.msgs(id), MZS.members(id), mzExtra(id)]); z.msgs[id] = m; z.mem[id] = mem; await mzMeta(m.flatMap(x => x.files || [])); MZS.read(id).catch(() => { }); const r = (z.rooms || []).find(x => x.id === id); if (r) r.unread = 0; } catch (e) { z.msgs[id] ||= []; toast(e.message); }
+  const z = mzS(); try { const [m, mem] = await Promise.all([MZS.msgs(id), MZS.members(id), mzExtra(id)]); z.msgs[id] = m; z.mem[id] = mem; await mzMeta(m.flatMap(x => x.files || [])); MZS.read(id).catch(() => { }); const r = (z.rooms || []).find(x => x.id === id); if (r) r.unread = 0; } catch (e) { z.msgs[id] ||= []; toast(mzKo(e.message)); }
 }
 async function mzMeta(ids) { const z = mzS(), need = [...new Set(ids)].filter(i => i && !z.meta[i]); if (!need.length) return; for (const f of await MZS.fileMeta(need)) z.meta[f.id] = f; }
 async function mzWhere(force) { const z = mzS(); if (!force && z.where && Date.now() - z.where.t < 60e3) return z.where; try { z.where = { ...(await MZS.where()), t: Date.now() }; } catch (e) { z.where = { atSchool: false, err: e.message, t: Date.now() }; } return z.where; }
@@ -5934,25 +5933,25 @@ function mzPeopleTree({ q = '', pick }) {
   const z = mzS(), P = z.people || [], sel = new Set(pick ? (z.pick || []) : []), has = u => !q || [u.name, u.subject, u.role === 'office' ? '행정실' : '', `${u.grade}-${u.cls}`, `${u.grade}학년 ${u.cls}반`].some(x => String(x || '').toLowerCase().includes(q));
   const dot = u => u.online ? (MZ_ST[u.status] || MZ_ST.online)[0] : '⚫', stT = u => u.online ? (MZ_ST[u.status] || MZ_ST.online)[1] : '접속 안 함';
   const ck = (id, on, extra = '') => pick ? `<input type="checkbox" class="mzck" data-change="mzPickOne" data-id="${esc(id)}"${on ? ' checked' : ''}${extra}>` : '';
-  const row = u => `<div class="mzper${!pick && z.sel === 'per:' + u.id ? ' sel' : ''}" ${pick ? '' : `role="button" tabindex="0" data-act="mzPick" data-k="per:${esc(u.id)}" data-dbl="dm:${esc(u.id)}"`}>${ck(u.id, sel.has(u.id))}<span class="mzdot" title="${esc(stT(u))}">${u.role === 'student' && S.user.role === 'student' ? '' : dot(u)}</span><span>${esc(u.name)}</span><span class="muted">${u.role === 'teacher' ? esc(u.subject || '') : u.role === 'student' ? `${u.grade}-${u.cls}-${u.num}` : u.role === 'office' ? '행정실' : '마스터'}</span>${u.role !== 'student' && u.online && u.status && u.status !== 'online' ? `<span class="mzstt">${esc(stT(u))}</span>` : ''}${!pick && z.sel === 'per:' + u.id ? `<span class="mzact"><button type="button" class="btn sm" data-act="mzDm" data-v="${esc(u.id)}">💬</button><button type="button" class="btn sm" data-act="mzNoteTo" data-v="${esc(u.id)}">✉️</button></span>` : ''}</div>`;
-  const T = P.filter(u => u.role !== 'student' && has(u)).sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name, 'ko'));
+  const row = u => `<div class="mzper${!pick && z.sel === 'per:' + u.id ? ' sel' : ''}" ${pick ? '' : `role="button" tabindex="0" data-act="mzPick" data-k="per:${esc(u.id)}" data-dbl="dm:${esc(u.id)}"`}>${ck(u.id, sel.has(u.id))}<span class="mzdot" title="${esc(stT(u))}">${u.role === 'student' && S.user.role === 'student' ? '' : dot(u)}</span><span>${esc(u.name)}</span><span class="muted">${u.role === 'teacher' ? esc(u.subject || '') : u.role === 'student' ? mzHak(u) : u.role === 'office' ? '행정실' : '마스터'}</span>${u.role !== 'student' && u.online && u.status && u.status !== 'online' ? `<span class="mzstt">${esc(stT(u))}</span>` : ''}${!pick && z.sel === 'per:' + u.id ? `<span class="mzact"><button type="button" class="btn sm" data-act="mzDm" data-v="${esc(u.id)}">💬</button><button type="button" class="btn sm" data-act="mzNoteTo" data-v="${esc(u.id)}">✉️</button></span>` : ''}</div>`;
+  const T = P.filter(u => u.role !== 'student' && has(u)).sort((a, b) => (b.online - a.online) || String(a.name || '').localeCompare(String(b.name || ''), 'ko'));
   const St = P.filter(u => u.role === 'student' && has(u));
-  const g = {}; for (const u of St) ((g[u.grade] = g[u.grade] || {})[u.cls] = g[u.grade][u.cls] || []).push(u);
+  const g = {}; for (const u of St) { const a = u.grade || 99, b = u.cls || 99; ((g[a] = g[a] || {})[b] = g[a][b] || []).push(u); } // 99 = 학년·반이 비어 있음
   const open = z.open || {};
   let h = (S.user.role === 'master' ? `<label class="mzin mzschp">학교 <select data-change="mzSch">${opts(schoolOpts(), mzSch())}</select></label>` : '') + `<details class="mzgrp" open><summary>👩‍🏫 선생님·교직원 <span class="muted">${T.length}</span>${pick && T.length ? `<label class="mzall" title="모두 고르기">${ck('', T.every(u => sel.has(u.id)), ` data-all="${esc(T.map(u => u.id).join(','))}" data-label="선생님 전체"`)}전체</label>` : ''}</summary>${T.map(row).join('') || '<div class="muted mzin">선생님이 없어요.</div>'}</details>`;
   const lockStu = S.user.role === 'student' && !z.cfg?.stu_dm;
   if (lockStu) h += `<div class="mzgrp mzlocked" title="${mzLockTip}" tabindex="0"><span>🎒 친구들 🔒</span><span class="muted">${z.stuN ? z.stuN + '명 · ' : ''}1:1 대화·쪽지</span><span class="mztip">${mzLockTip}</span></div>`;
   for (const gr of Object.keys(g).sort((a, b) => a - b)) {
     const all = Object.values(g[gr]).flat();
-    h += `<details class="mzgrp"${q || open['g' + gr] ? ' open' : ''} data-open="g${gr}"><summary>🎒 ${gr}학년 <span class="muted">${Object.keys(g[gr]).length}반 · ${all.length}명</span></summary>`;
+    h += `<details class="mzgrp"${q || open['g' + gr] ? ' open' : ''} data-open="g${gr}"><summary>🎒 ${gr == 99 ? '학년 없음' : gr + '학년'} <span class="muted">${Object.keys(g[gr]).length}반 · ${all.length}명</span></summary>`;
     for (const c of Object.keys(g[gr]).sort((a, b) => a - b)) { const L = g[gr][c].sort((a, b) => a.num - b.num);
-      h += `<details class="mzgrp mzsub"${q || open[`c${gr}-${c}`] ? ' open' : ''} data-open="c${gr}-${c}"><summary>${pick ? ck('', L.every(u => sel.has(u.id)), ` data-all="${esc(L.map(u => u.id).join(','))}" data-label="${gr}학년 ${c}반 전체"`) : ''}<b>${c}반</b> <span class="muted">${L.length}명</span>${!pick && S.user.role !== 'student' ? ` <button type="button" class="linkbtn mzmini" data-act="mzClassNote" data-v="${esc(L.map(u => u.id).join(','))}" data-label="${gr}학년 ${c}반 전체">✉️ 반 전체에 쪽지</button>` : ''}</summary>${L.map(row).join('')}</details>`; }
+      h += `<details class="mzgrp mzsub"${q || open[`c${gr}-${c}`] ? ' open' : ''} data-open="c${gr}-${c}"><summary>${pick ? ck('', L.every(u => sel.has(u.id)), ` data-all="${esc(L.map(u => u.id).join(','))}" data-label="${gr == 99 ? '학년 없음' : gr + '학년'} ${c == 99 ? '반 없음' : c + '반'} 전체"`) : ''}<b>${c == 99 ? '반 없음' : c + '반'}</b> <span class="muted">${L.length}명</span>${!pick && S.user.role !== 'student' ? ` <button type="button" class="linkbtn mzmini" data-act="mzClassNote" data-v="${esc(L.map(u => u.id).join(','))}" data-label="${gr == 99 ? '학년 없음' : gr + '학년'} ${c == 99 ? '반 없음' : c + '반'} 전체">✉️ 반 전체에 쪽지</button>` : ''}</summary>${L.map(row).join('')}</details>`; }
     h += '</details>';
   }
-  if (pick) { const G = mzGroups(); if (G.length) h += `<details class="mzgrp" open><summary>⭐ 내 그룹</summary>${G.map((x, i) => `<div class="mzper">${ck('', x.ids.every(id => sel.has(id)), ` data-all="${esc(x.ids.join(','))}" data-label="${esc(x.name)}"`)}<span>${esc(x.name)}</span><span class="muted">${x.ids.length}명</span><button type="button" class="linkbtn mzmini" data-act="mzGroupDel" data-v="${i}">빼기</button></div>`).join('')}</details>`; }
+  if (pick) { const G = mzGroups().map(x => ({ ...x, ids: S.user.role === 'master' || !P.length ? x.ids : x.ids.filter(i => P.some(u => u.id === i)) })); if (G.length) h += `<details class="mzgrp" open><summary>⭐ 내 그룹</summary>${G.map((x, i) => `<div class="mzper">${ck('', x.ids.length > 0 && x.ids.every(id => sel.has(id)), ` data-all="${esc(x.ids.join(','))}" data-label="${esc(x.name)}"`)}<span>${esc(x.name)}</span><span class="muted">${x.ids.length}명</span><button type="button" class="linkbtn mzmini" data-act="mzGroupDel" data-v="${i}">빼기</button></div>`).join('')}</details>`; }
   return h;
 }
-const mzGroups = () => { try { return JSON.parse(LS.get('photo-site.mzGroups.' + S.user.id)) || []; } catch { return []; } };
+const mzGroups = () => { try { return JSON.parse(LS.get('photo-site.mzGroups.' + S.user.id)).filter(g => g && g.name && Array.isArray(g.ids)); } catch { return []; } };
 const mzGroupsSave = g => LS.set('photo-site.mzGroups.' + S.user.id, JSON.stringify(g.slice(0, 30)));
 
 /* --- 💬 메신저 탭 --- */
@@ -5967,9 +5966,9 @@ function mzPage() {
   return `<div class="mzwrap${right ? '' : ' two'}${v ? ' has' : ''}">${mzPanelHTML(false)}${center}${right}</div>`;
 }
 // 붙임이 잠긴 까닭: 학교 인터넷 등록 전 / 등록된 인터넷이 아님 / 확인 못 함. 학교 관리자·마스터는 등록 화면으로 바로 감
-function mzNetChip(w) { if (w.err) return `<span class="chip y" title="${esc(w.err)}">⚠️ 학교 인터넷인지 확인하지 못했어요</span>`; const t = w.nets === 0 ? '학교 인터넷 등록 전이에요' : '등록된 학교 인터넷이 아니에요'; return S.user.role === 'master' || can('admin') ? `<button type="button" class="btn sm" data-act="mzGoNet">🔒 ${t} · 등록하러 가기</button>` : `<span class="chip y">🔒 ${t}</span>`; }
+function mzNetChip(w) { if (w.err) return `<span class="chip y" title="${esc(w.err)}">⚠️ 학교 인터넷인지 확인하지 못했어요</span>`; const t = w.nets === 0 ? '학교 인터넷 등록 전이에요' : '등록된 학교 인터넷이 아니에요'; return S.user.role === 'master' || can('admin') ? `<button type="button" class="btn sm" data-act="mzGoNet">🔒 ${t} · 등록하러 가기</button>` : `<span class="chip y" title="지금 주소 ${esc(w.ip || '')}">🔒 ${t}${w.nets && S.user.role !== 'student' ? ` (${esc(w.ip || '')})` : ''}</span>`; }
 ACT.mzGoNet = () => { if (MZ_POP) return toast('원래 창의 ⚙️ 학교 설정 → 💬 메신저에서 등록해 주세요.'); S.ssTab = 'msg'; S.mzAd = null; ACT.tab({ dataset: { v: 'school' } }); };
-function mzWhereChip() { const w = mzS().where; if (!w) return ''; return w.atSchool ? '<span class="chip g">🏫 학교 인터넷 · 붙임 가능</span>' : `<span class="chip y" title="${esc(w.err || '')}">🏠 학교 밖 · 붙임은 학교에서</span>`; }
+function mzWhereChip() { const w = mzS().where; if (!w) return ''; return w.atSchool ? '' : `<span class="chip y" title="${esc(w.err || '')}">🏠 학교 밖 · 붙임은 학교에서</span>`; }
 
 // 대화방
 function mzMsgsHTML(id) {
@@ -5981,7 +5980,7 @@ function mzMsgsHTML(id) {
     const mine = m.sender === me, unread = mem.filter(x => x.id !== m.sender && (x.read || 0) < m.at).length;
     const body = m.deleted ? '<i class="muted">지운 글이에요.</i>' : m.poll ? mzPollHTML(m) : `${m.body ? `<div class="mzbub">${esc(m.body).replace(/\n/g, '<br>').replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')}</div>` : ''}${(m.files || []).map(fid => mzFileCard(fid, mine)).join('')}`;
     h += `<div class="mzm${mine ? ' me' : ''}" data-mid="${m.id}">${mine ? '' : `<span class="mzav sm" aria-hidden="true">${mem.find(x => x.id === m.sender)?.role === 'student' ? '🙂' : '👩‍🏫'}</span>`}<div class="mzbody">${mine ? '' : `<div class="mznm">${esc(m.sender_name || '')} <span class="muted">${esc(mem.find(x => x.id === m.sender)?.label || '')}</span></div>`}${body}${m.deleted ? '' : mzRxHTML(m)}</div>
-      <div class="mzmeta">${unread && !m.deleted ? `<span class="mzrd">${unread}</span>` : ''}<span>${new Date(m.at).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })}</span>${m.deleted ? '' : `<span class="mztools">${mzTools2(m)}${mine || S.user.role !== 'student' ? `<button type="button" class="linkbtn" data-act="mzDel" data-v="${m.id}" title="지우기">🗑</button>` : ''}${mine ? '' : `<button type="button" class="linkbtn" data-act="mzReport" data-k="message" data-v="${m.id}" title="신고">🚨</button>`}</span>`}</div></div>`;
+      <div class="mzmeta">${unread && !m.deleted ? `<span class="mzrd">${unread}</span>` : ''}<span>${new Date(m.at).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })}</span>${m.deleted ? '' : `<span class="mztools">${mzTools2(m)}${mzCanDel(m, mzRoomOf(id), mem) ? `<button type="button" class="linkbtn" data-act="mzDel" data-v="${m.id}" title="지우기">🗑</button>` : ''}${mine ? '' : `<button type="button" class="linkbtn" data-act="mzReport" data-k="message" data-v="${m.id}" title="신고">🚨</button>`}</span>`}</div></div>`;
   }
   return h;
 }
@@ -6014,7 +6013,7 @@ function mzRoomInfo(id) {
   const ppl = new Map((z.people || []).map(u => [u.id, u])), boss = r.owner === me || S.user.role === 'master';
   const files = (z.msgs[id] || []).flatMap(m => m.files || []).reverse();
   return `<div class="card mzinfo"><b>👥 대화 상대 <span class="muted">${mem.length}명</span></b>
-   <div class="mzmem">${mem.sort((a, b) => (b.id === r.owner) - (a.id === r.owner) || a.name.localeCompare(b.name, 'ko')).map(m => { const p = ppl.get(m.id); return `<div class="mzper"><span class="mzdot">${m.role === 'student' && S.user.role === 'student' ? '' : p?.online ? (MZ_ST[p.status] || MZ_ST.online)[0] : '⚫'}</span>${esc(m.name)} <span class="muted">${esc(m.label || '')}</span>${m.id === r.owner ? ' <span class="chip mzc">방장</span>' : ''}${boss && r.kind === 'group' && m.id !== r.owner ? `<button type="button" class="linkbtn mzmini" data-act="mzKick" data-r="${id}" data-v="${esc(m.id)}">내보내기</button>` : ''}</div>`; }).join('')}</div>
+   <div class="mzmem">${mem.sort((a, b) => (b.id === r.owner) - (a.id === r.owner) || String(a.name || '').localeCompare(String(b.name || ''), 'ko')).map(m => { const p = ppl.get(m.id); return `<div class="mzper"><span class="mzdot">${m.role === 'student' && S.user.role === 'student' ? '' : p?.online ? (MZ_ST[p.status] || MZ_ST.online)[0] : '⚫'}</span>${esc(m.name)} <span class="muted">${esc(m.label || '')}</span>${m.id === r.owner ? ' <span class="chip mzc">방장</span>' : ''}${boss && r.kind === 'group' && m.id !== r.owner ? `<button type="button" class="linkbtn mzmini" data-act="mzKick" data-r="${id}" data-v="${esc(m.id)}">내보내기</button>` : ''}</div>`; }).join('')}</div>
    <b>📁 이 방 파일 <span class="muted">${files.length}개</span></b><div class="mzfl">${files.slice(0, 30).map(f => `<button type="button" class="linkbtn" data-act="mzGet" data-v="${f}">${mzFileIcon(z.meta[f]?.name)} ${esc(z.meta[f]?.name || '파일')}</button>`).join('') || '<span class="muted">아직 없어요.</span>'}</div>
    ${boss && r.kind === 'group' ? `<b>⚙️ 방 설정 (방장)</b>
     <label class="chk"><input type="checkbox" data-change="mzRoomOpt" data-k="notice" data-r="${id}"${r.notice_only ? ' checked' : ''}> 선생님만 글쓰기 (공지방)</label>
@@ -6029,7 +6028,7 @@ function mzNoteHTML(id, pop) {
   const z = mzS(), N = z.notes || { recv: [], sent: [] }, n = [...N.recv, ...N.sent].find(x => x.id === id);
   if (!n) { if (!z.notes && !z.nbusy) { z.nbusy = 1; mzLoad(['notes']).then(() => { z.nbusy = 0; mzRedraw(); }); } return `<div class="card mzcenter"><div class="mzempty">${z.notes ? '쪽지를 찾지 못했어요.' : '쪽지를 불러오는 중…'}</div></div>`; }
   if (!n.mine && !n.read_at) { n.read_at = Date.now(); MZS.noteRead(id).then(() => mzLoad(['unread'])).then(mzBadges).catch(() => { }); }
-  mzMeta(n.files || []).then(() => { if (n.files?.some(f => !z.metaShown?.[f])) { z.metaShown = { ...(z.metaShown || {}), ...Object.fromEntries(n.files.map(f => [f, 1])) }; mzRedraw(); } });
+  mzMeta(n.files || []).catch(() => { }).then(() => { if (n.files?.some(f => !z.metaShown?.[f])) { z.metaShown = { ...(z.metaShown || {}), ...Object.fromEntries(n.files.map(f => [f, 1])) }; mzRedraw(); } });
   if (n.mine && n.receipt && !z['to' + id]) { z['to' + id] = 'ld'; MZS.noteTo(id).then(t => { z['to' + id] = t; mzRedraw(); }).catch(() => { }); }
   const T = Array.isArray(z['to' + id]) ? z['to' + id] : null, sched = n.send_at > Date.now();
   return `<div class="card mzcenter mznoteview">
@@ -6126,20 +6125,21 @@ async function mzThumbs(id) { const z = mzS(), w = await mzWhere(); if (!w.atSch
 async function mzAddFiles(ctx, list) {
   const z = mzS(), A = z.att[ctx] = z.att[ctx] || []; const w = await mzWhere(true);
   if (!w.atSchool) return toast('붙임 파일은 학교 인터넷에서만 올릴 수 있어요.');
-  for (const f of list) {
+  for (let f of list) {
+    if (f.name.length > 100) f = new File([f], mzShortName(f.name), { type: f.type });
     if (MZ_BAD.test(f.name)) { toast(`실행 파일은 붙일 수 없어요: ${f.name}`); continue; }
     if (!f.size) { toast(`빈 파일이에요: ${f.name}`); continue; }
     if (f.size > MZ_MAX) { toast(`${f.name}: ${MZ_BIG}`); continue; }
     if (A.length >= 10) { toast('붙임 파일은 한 번에 10개까지예요.'); break; }
     const a = { name: f.name, size: f.size, st: 'up' }; A.push(a); mzAttRedraw(ctx);
-    try { const r = await MZS.upload(f); Object.assign(a, { id: r.id, st: 'ok' }); z.meta[r.id] = { id: r.id, name: f.name, size: f.size, mime: f.type }; } catch (e) { Object.assign(a, { st: 'err', err: e.message }); }
+    try { const r = await MZS.upload(f); Object.assign(a, { id: r.id, st: 'ok' }); z.meta[r.id] = { id: r.id, name: f.name, size: f.size, mime: f.type }; } catch (e) { Object.assign(a, { st: 'err', err: mzKo(e.message) }); }
     mzAttRedraw(ctx);
   }
 }
 async function mzAddFrom(ctx, src, ids) {
   const z = mzS(), A = z.att[ctx] = z.att[ctx] || [];
   for (const id of ids) { if (A.length >= 10) { toast('붙임 파일은 한 번에 10개까지예요.'); break; } const a = { name: '가져오는 중…', st: 'up' }; A.push(a); mzAttRedraw(ctx);
-    try { const r = await MZS.upFrom(src, id); Object.assign(a, { id: r.id, name: r.name, size: r.size, st: 'ok' }); z.meta[r.id] = { id: r.id, name: r.name, size: r.size, mime: r.mime }; } catch (e) { Object.assign(a, { st: 'err', err: e.message, name: '파일' }); }
+    try { const r = await MZS.upFrom(src, id); Object.assign(a, { id: r.id, name: r.name, size: r.size, st: 'ok' }); z.meta[r.id] = { id: r.id, name: r.name, size: r.size, mime: r.mime }; } catch (e) { Object.assign(a, { st: 'err', err: mzKo(e.message), name: '파일' }); }
     mzAttRedraw(ctx); }
 }
 function mzAttRedraw(ctx) { const el = document.querySelector(`[data-mzdrop="${ctx}"] .mzatt`); if (el) el.outerHTML = mzAttBar(ctx, true); else render(); }
@@ -6202,7 +6202,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 const mzSmall = () => innerWidth <= 760 && !mzMini();
 const mzRoomOf = id => (mzS().rooms || []).find(r => r.id === id);
 const mzNoteOf = id => { const N = mzS().notes || { recv: [], sent: [] }; return [...N.recv, ...N.sent].find(n => n.id === id); };
-const mzTry = async (fn, ok) => { try { const r = await fn(); if (ok) toast(ok); return r === undefined ? true : r; } catch (e) { toast(e.message); return null; } };
+const mzTry = async (fn, ok) => { try { const r = await fn(); if (ok) toast(ok); return r === undefined ? true : r; } catch (e) { toast(mzKo(e.message)); return null; } };
 // 글자를 물어보는 작은 창 (취소하면 null)
 function mzAsk(title, o = {}) {
   return new Promise(res => {
@@ -6267,14 +6267,14 @@ Object.assign(ACT, {
   mzReply: async el => {
     const n = mzNoteOf(el.dataset.v); if (!n) return; let ppl = [{ id: n.sender, name: n.sender_name }];
     if (el.dataset.all) { const r = await mzTry(() => MZS.notePeople(n.id)); if (!r) return; ppl = [...ppl, ...r.filter(p => p.id !== mzMe() && p.id !== n.sender)]; }
-    const o = { to: ppl.map(p => p.id), names: Object.fromEntries(ppl.map(p => [p.id, p.name])), subject: (/^답장: /.test(n.subject) ? '' : '답장: ') + n.subject, body: `\n\n----- 받은 쪽지 (${n.sender_name}, ${mzFull(n.send_at)}) -----\n${n.body}`, replyTo: n.id };
+    const o = { to: ppl.map(p => p.id), names: Object.fromEntries(ppl.map(p => [p.id, p.name])), subject: (/^답장: /.test(n.subject) ? '' : '답장: ') + n.subject, body: mzQuote('받은 쪽지', n), replyTo: n.id };
     o.subject = o.subject.slice(0, 120); if (mzWin()) { MZ_POP.t = 'compose'; const z = mzS(); z.cmp = { groups: [], receipt: true, ...o }; z.att.cmp = []; z.view = { t: 'compose' }; render(); } else mzCompose(o);
     const b = $('#mzBody'); if (b) { b.focus(); b.setSelectionRange(0, 0); b.scrollTop = 0; }
   },
   mzFwd: async el => {
     const n = mzNoteOf(el.dataset.v), z = mzS(); if (!n) return; let att = [];
     if (n.files?.length) { const w = await mzWhere(true); if (w.atSchool) { await mzMeta(n.files); att = n.files.filter(f => !z.meta[f]?.archived).map(f => ({ id: f, name: z.meta[f]?.name || '파일', size: z.meta[f]?.size, st: 'ok' })); } else toast('🏠 학교 밖이라 붙임 파일은 빼고 전달해요.'); }
-    const o = { subject: ('전달: ' + n.subject).slice(0, 120), body: `\n\n----- 전달된 쪽지 (${n.sender_name}, ${mzFull(n.send_at)}) -----\n${n.body}`, att };
+    const o = { subject: ('전달: ' + n.subject).slice(0, 120), body: mzQuote('전달된 쪽지', n), att };
     if (mzWin()) { MZ_POP.t = 'compose'; z.cmp = { to: [], groups: [], receipt: true, ...o }; z.att.cmp = att; z.view = { t: 'compose' }; render(); } else mzCompose(o);
   },
   mzNF: async el => { const f = el.dataset.f; if (f === 'gone' && !armed(el, '되돌릴 수 없어요. 한 번 더')) return; if (await mzTry(() => MZS.noteFolder(el.dataset.v, f), { keep: '🗂️ 보관함에 넣었어요.', trash: '🗑️ 휴지통으로 옮겼어요.', gone: '지웠어요.' }[f] || '되돌렸어요.')) { if (mzWin() && f !== 'keep') return window.close(); if (f === 'trash' || f === 'gone') mzS().view = null; await mzLoad(['notes', 'unread']); render(); } },
@@ -6287,13 +6287,13 @@ Object.assign(ACT, {
   },
   mzSendNote: async el => {
     const z = mzS(), c = z.cmp, A = z.att.cmp || []; if (!c || z.sending) return;
-    if (!c.to.length) return toast('오른쪽 목록에서 받는 사람을 골라 주세요.'); if (!c.subject.trim()) { toast('제목을 적어 주세요.'); return $('#mzSub')?.focus(); }
+    if (!c.to.length) return toast('오른쪽 목록에서 받는 사람을 골라 주세요.'); if (mzBlank(c.subject)) { toast('제목을 적어 주세요.'); return $('#mzSub')?.focus(); }
     if (A.some(a => a.st === 'up')) return toast('파일을 올리는 중이에요. 잠시 뒤에 보내 주세요.');
     let at = 0; if (c.sched) { at = Date.parse(c.sendAt || ''); if (!at || at < Date.now() + 30e3) return toast('예약 시각을 지금보다 뒤로 골라 주세요.'); }
     if (c.to.length > 30 && !armed(el, `${c.to.length}명에게 보낼까요? 한 번 더`)) return;
     z.sending = 1; const ok = await mzTry(() => MZS.sendNote({ to: c.to, subject: c.subject, body: c.body, files: A.filter(a => a.st === 'ok').map(a => a.id), important: c.important, noReply: c.noReply, receipt: c.receipt, sendAt: at, toLabel: mzToLabel(c), replyTo: c.replyTo }), at ? `⏰ ${mzFull(at)}에 보낼게요.` : `✉️ ${c.to.length}명에게 보냈어요.`); z.sending = 0; if (!ok) return;
     if (MZ_POP) return setTimeout(() => window.close(), 900);
-    z.seg = 'note'; z.nf = at ? 'sched' : 'sent'; await mzLoad(['notes']); mzCloseView();
+    z.seg = 'note'; z.nf = at ? 'sched' : 'sent'; await mzLoad(['notes']); mzCloseView(); if (S.tab === 'msg' && !mzSmall() && typeof ok === 'string') mzOpenKey('note:' + ok); // 빈 화면 대신 보낸 쪽지를 보여 줌
   },
   mzDraft: () => { const c = mzS().cmp; if (!c) return; LS.set('photo-site.mzDraft.' + S.user.id, JSON.stringify({ ...c, sched: false })); toast('이 기기에 임시 저장했어요. (붙임 파일은 빼고)'); render(); },
   mzDraftLoad: () => { try { mzS().cmp = JSON.parse(LS.get('photo-site.mzDraft.' + S.user.id)); LS.del('photo-site.mzDraft.' + S.user.id); render(); } catch { toast('불러오지 못했어요.'); } },
@@ -6390,7 +6390,7 @@ function ssMsgHTML(code) {
   <div class="card" style="margin-bottom:12px"><b style="font-size:17px">🎒 학생끼리 1:1 대화·쪽지</b><label class="chk"><input type="checkbox" data-change="mzStuDm" data-c="${esc(code)}"${a.cfg?.stu_dm ? ' checked' : ''}${a.cfg ? '' : ' disabled'}> 학생끼리 1:1 대화와 쪽지를 허용해요</label>
    <div class="muted">꺼 두면 학생 화면에는 친구 칸이 🔒로 보이고, 마우스를 올리면 "${mzLockTip}"라고 나와요. 선생님과 학생 사이 대화, 선생님이 만든 단체방은 그대로 돼요.</div></div>
   <div class="card" style="margin-bottom:12px"><b style="font-size:17px">🏫 학교 인터넷 (붙임 파일)</b><div class="muted">붙임 파일은 여기 등록한 인터넷에서만 올리고 받을 수 있어요. 글과 쪽지는 집에서도 돼요. <b>학교에서 이 화면을 열고</b> 등록해 주세요. 교무실과 교실, 무선 인터넷이 서로 다르면 각각 등록해요.</div>
-   ${!n ? '<div class="muted">확인하는 중…</div>' : `<div>지금 쓰는 인터넷 주소 <b>${esc(n.ip || '알 수 없음')}</b> ${n.here ? '<span class="chip g">✅ 등록된 학교 인터넷이에요</span>' : '<span class="chip y">아직 등록 안 됨</span>'}</div>
+   ${!n ? '<div class="muted">확인하는 중…</div>' : `<div>지금 쓰는 인터넷 주소 <b>${esc(n.ip || '알 수 없음')}</b> ${n.here ? '<span class="chip g">✅ 등록된 학교 인터넷이에요</span>' : '<span class="chip y">아직 등록 안 됨</span>'}${!n.here && /^\d+\.\d+\.\d+\.\d+$/.test(n.ip || '') && n.list.some(x => x.cidr.startsWith(n.ip.replace(/\d+$/, ''))) ? '<div class="bad" style="margin-top:6px">⚠️ 학교 인터넷 주소의 끝자리가 바뀌었어요. <b>넓게 등록</b>을 누르면 다시 막히지 않아요.</div>' : ''}</div>
    <div class="actions" style="flex-wrap:wrap"><input id="mzNetL" maxlength="30" placeholder="이름 (예: 교무실, 학교 와이파이)" style="height:38px;max-width:240px" class="mzq"><button type="button" class="btn primary" data-act="mzNetAdd" data-c="${esc(code)}"${n.here ? ' disabled' : ''}>＋ 지금 이 인터넷을 학교로 등록</button><button type="button" class="btn" data-act="mzNetAdd" data-c="${esc(code)}" data-w="1" title="학교 인터넷 주소의 끝자리가 자주 바뀔 때 써요"${n.here ? ' disabled' : ''}>넓게 등록</button></div>
    ${n.list.length ? `<div class="scroll"><table class="t"><thead><tr><th>이름</th><th>주소</th><th>등록</th><th></th></tr></thead><tbody>${n.list.map(x => `<tr><td>${esc(x.label || '학교')}</td><td>${esc(x.cidr)}</td><td>${esc(x.created_by_name || '')} · ${new Date(x.created_at).toLocaleDateString('ko-KR')}</td><td><button type="button" class="btn sm danger" data-act="mzNetDel" data-c="${esc(code)}" data-v="${esc(x.id)}">빼기</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="chip y">등록한 인터넷이 없어서 지금은 아무도 붙임 파일을 쓸 수 없어요.</div>'}`}</div>
   <div class="card"><b style="font-size:17px">🚨 신고 <span class="muted">${R.filter(r => !r.done).length}건 남음</span></b>${R.length ? `<div class="scroll"><table class="t"><thead><tr><th>때</th><th>신고한 사람</th><th>쓴 사람</th><th>내용</th><th>까닭</th><th></th></tr></thead><tbody>${R.map(r => `<tr${r.done ? ' style="opacity:.5"' : ''}><td>${mzFull(r.created_at)}</td><td>${esc(r.reporter_name || '')}</td><td>${esc(r.who || '')}</td><td style="max-width:320px;white-space:pre-wrap;word-break:break-word">${esc((r.snapshot || '').slice(0, 500))}</td><td>${esc(r.reason || '')}</td><td>${r.done ? '✅ 확인함' : `<button type="button" class="btn sm" data-act="mzRepDone" data-v="${esc(r.id)}">확인했어요</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<div class="muted">들어온 신고가 없어요.</div>'}</div>`;
@@ -6983,6 +6983,67 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .mzgrip{flex:none;height:14px;margin:-3px -12px -10px;cursor:ns-resize;touch-action:none;display:flex;align-items:center;justify-content:center}.mzgrip::after{content:"";width:46px;height:5px;border-radius:4px;background:#C5D0DF}.mzgrip:hover::after,.mzgrip:focus-visible::after,.mzhing .mzgrip::after{background:#2466C2;width:70px}.mzhing,.mzhing *{user-select:none;cursor:ns-resize!important}
 .mzuh .homeside .mzhome{flex:none;height:var(--mzH);min-height:250px;max-height:none}
 </style>`);
+
+/* ===================================================================
+   🩹 메신저 오류 고치기 (2026-12-22 버그 조사): 1000줄 넘는 자료, 입력 중 다시 그리기, 긴 글, 빠른 연속 클릭
+   DB: supabase/migration_messenger_fix_1222.sql
+   =================================================================== */
+// Supabase는 한 번에 1000줄까지만 줌 → 다 받을 때까지 나눠 받기. q(시작, 끝)은 순서가 정해진 요청
+async function sbAll(q, max = 50000) { const out = []; for (let i = 0; i < max; i += 1000) { const { data, error } = await q(i, i + 999); if (error) return { data: i ? out : null, error }; out.push(...(data || [])); if ((data || []).length < 1000) break; } return { data: out, error: null }; }
+Object.assign(MZ_SUPA, {
+  async people(school) { const { data, error } = await sbAll((a, b) => this.c().rpc('msg_people', { p_school: school || null }).order('user_id').range(a, b)); if (error) throw new Error(mzKo(error.message)); return data.map(r => ({ id: r.user_id, name: r.name, role: r.role, grade: r.grade, cls: r.cls, num: r.num, subject: r.subject, status: r.status, online: r.online, locked: r.locked })); },
+  async notesAll() { const me = mzMe(), c = this.c();
+    const [a, b, k] = await Promise.all([c.from('msg_notes').select('*,t:msg_note_to!inner(read_at,folder,star,user_id)').eq('t.user_id', me).neq('t.folder', 'gone').lte('send_at', new Date(Date.now() + 60e3).toISOString()).order('send_at', { ascending: false }).limit(1000),
+      c.from('msg_notes').select('*').eq('sender', me).neq('sender_folder', 'gone').order('created_at', { ascending: false }).limit(300), c.rpc('msg_note_counts').limit(1000)]);
+    const er = a.error || b.error; if (er) throw new Error(mzKo(er.message));
+    const cnt = Object.fromEntries((k.data || []).map(x => [x.note_id, x.n_read]));
+    return { recv: (a.data || []).map(n => { const t = (Array.isArray(n.t) ? n.t[0] : n.t) || {}; return { ...this.noteRow(n), mine: false, read_at: t.read_at ? Date.parse(t.read_at) : null, folder: t.folder, star: t.star }; }), sent: (b.data || []).map(n => ({ ...this.noteRow(n), mine: true, folder: n.sender_folder, n_read: cnt[n.id] || 0 })) }; },
+  async fileMeta(ids) { const out = []; for (let i = 0; i < ids.length; i += 100) { const { data } = await this.c().from('msg_files').select('id,name,size,mime,archived_at,owner_name').in('id', ids.slice(i, i + 100)); out.push(...(data || [])); } return out.map(f => ({ ...f, archived: !!f.archived_at })); },
+});
+// 서버가 영어로 돌려준 오류를 우리말로
+function mzKo(m) { m = String(m || '');
+  if (/failed to fetch|networkerror|load failed|network request failed|timeout/i.test(m)) return '인터넷 연결이 끊긴 것 같아요. 연결을 확인하고 다시 해 주세요.';
+  if (/jwt|not authenticated|invalid token/i.test(m)) return '로그인이 끊겼어요. 새로고침해서 다시 로그인해 주세요.';
+  if (/does not exist|schema cache/i.test(m)) return '메신저 DB가 아직 준비되지 않았어요. 마스터에게 알려 주세요.';
+  if (/check constraint|too long/i.test(m)) return '글이 너무 길어요. 줄여서 다시 해 주세요.'; if (/permission denied|row-level security/i.test(m)) return '권한이 없어요.';
+  return /[가-힣]/.test(m) ? m : '잠시 문제가 생겼어요. 다시 해 주세요.' + (m ? ` (${m.slice(0, 80)})` : ''); }
+const mzBlank = s => !String(s || '').replace(/[\s\u00a0\u200b-\u200d\u2060\u3000\ufeff\u3164]/g, '');
+const mzHak = u => [u.grade, u.cls, u.num].filter(x => x != null && x !== '').join('-') || '학년·반 없음';
+const mzQuote = (head, n) => { const h = `\n\n----- ${head} (${n.sender_name}, ${mzFull(n.send_at)}) -----\n`, b = String(n.body || ''), cut = '\n…(뒷부분 줄임)', max = 15000 - h.length; return h + (b.length > max ? b.slice(0, max) + cut : b); }; // 답장 쓸 자리를 남김
+const mzCanDel = (m, r, mem) => m.sender === mzMe() || S.user.role === 'master' || r?.owner === mzMe() || (S.user.role === 'teacher' && r?.kind === 'group' && mem.find(x => x.id === m.sender)?.role === 'student');
+const mzShortName = n => { if (n.length <= 100) return n; const x = (/\.[A-Za-z0-9]{1,8}$/.exec(n) || [''])[0]; return n.slice(0, 100 - x.length) + x; };
+// 글을 쓰거나 목록을 고르는 중이면 화면 전체를 다시 그리지 않음 (한글이 끊기거나 고르는 목록이 닫히지 않게)
+const mzTyping = () => { const a = document.activeElement; return !!a && (a.matches('textarea,select') || (a.matches('input') && !/^(checkbox|radio|button|submit|file)$/.test(a.type))); };
+{ const _d = mzRedraw; mzRedraw = function () {
+    if (S.user && mzTyping() && (document.getElementById('mzPanel') || document.getElementById('mzPick'))) {
+      const z = mzS(), l = document.getElementById('mzList'), p = document.getElementById('mzPick'); if (l) { const t = l.scrollTop; l.innerHTML = mzListHTML(); l.scrollTop = t; mzOpens(l); }
+      if (p) { const t = p.scrollTop; p.innerHTML = mzPeopleTree({ q: (z.q2 || '').trim().toLowerCase(), pick: true }); p.scrollTop = t; mzOpens(p); }
+      const id = MZ_POP?.t === 'room' ? MZ_POP.id : z.view?.t === 'room' ? z.view.id : null; if (id) mzSetMsgs(id); return mzBadges(); }
+    return _d(); }; }
+// 보내기: 누르는 순간 입력칸을 비워서, 보내는 동안 이어 쓴 글이 지워지지 않게 (실패하면 되돌림)
+ACT.mzSend = async el => {
+  const id = el.dataset.v, z = mzS(), ta = $('#mzIn'), raw = ta?.value || '', body = mzBlank(raw) ? '' : raw.trim(), ctx = 'room:' + id, A = z.att[ctx] || [];
+  if (z.sending) return; if (A.some(a => a.st === 'up')) return toast('파일을 올리는 중이에요. 잠시 뒤에 보내 주세요.');
+  const files = A.filter(a => a.st === 'ok').map(a => a.id); if (!body && !files.length) return ta?.focus();
+  if (body.length > 4000) return toast(`한 번에 4,000자까지 보낼 수 있어요. (지금 ${body.length.toLocaleString()}자)`);
+  z.draft ||= {}; const put = v => { z.draft[id] = v; const t = $('#mzIn'); if (t && t.dataset.room === id) { t.value = v; mzGrow(t); } };
+  z.sending = 1; put(''); z.att[ctx] = []; if (A.length) mzAttRedraw(ctx);
+  const ok = await mzTry(() => MZS.send(id, body, files)); z.sending = 0;
+  if (!ok) { const now = z.draft[id]; put(now ? raw + '\n' + now : raw); z.att[ctx] = [...A, ...(z.att[ctx] || [])]; if (A.length) mzAttRedraw(ctx); return; }
+  await Promise.all([mzLoadRoom(id), mzLoad(['rooms'])]); mzRedraw(); const b = $('#mzMsgs'); if (b && mzRoomNow() === id) b.scrollTop = b.scrollHeight; if (mzRoomNow() === id) { const t = $('#mzIn'); if (t && document.activeElement !== t) t.focus(); } mzThumbs(id);
+};
+// 설문을 빠르게 여러 번 눌러도 차례대로 처리
+{ const _v = ACT.mzVote; let q = Promise.resolve(); ACT.mzVote = el => { const d = { dataset: { ...el.dataset } }; return q = q.then(() => _v(d)).catch(() => { }); }; }
+// 보낸 쪽지를 보고 있으면 읽음 표를 새로
+{ const _o = mzOpenKey, _t = mzTick; const fresh = id => { delete mzS()['to' + id]; };
+  mzOpenKey = k => { if (k.startsWith('note:')) fresh(k.slice(5)); return _o(k); };
+  mzTick = async function (...a) { const r = await _t.apply(this, a), z = S.user && mzS(), id = MZ_POP?.t === 'note' ? MZ_POP.id : z?.view?.t === 'note' ? z.view.id : null, n = id && document.visibilityState === 'visible' && mzNoteOf(id);
+    if (n && n.mine && n.receipt && Array.isArray(z['to' + id])) try { const T = await MZS.noteTo(id), k = T.filter(t => t.read_at).length; if (k !== z['to' + id].filter(t => t.read_at).length || T.length !== z['to' + id].length) { z['to' + id] = T; n.n_read = k; mzRedraw(); } } catch { }
+    return r; }; }
+// 쪽지·대화방을 새로 쓸 때마다 사람 목록을 새로 (방금 승인된 사람도 보이게)
+{ const _c = mzCompose, _n = ACT.mzNewRoom, re = () => { if (!mzMini() && mzS().people) mzLoad(['people']).then(mzRedraw); }; mzCompose = o => { const r = _c(o); re(); return r; }; ACT.mzNewRoom = el => { const r = _n(el); re(); return r; }; }
+// 파일을 보내면 오른쪽 '이 방 파일'에도 바로 보이게
+{ const _s = mzSetMsgs; mzSetMsgs = function (id) { _s(id); const i = document.querySelector('.mzinfo'); if (!i || !mzS().mem[id] || i.contains(document.activeElement) || i.querySelector('[data-armed]')) return; const t = i.scrollTop, m = i.querySelector('.mzmem')?.scrollTop; i.outerHTML = mzRoomInfo(id); const n = document.querySelector('.mzinfo'); if (n) { n.scrollTop = t; const k = n.querySelector('.mzmem'); if (k && m) k.scrollTop = m; } }; }
 
 (async function start() {
   if (CONFIG.MODE === 'supabase' && !window.supabase) { $('#app').innerHTML = '<div class="login"><div class="card">Supabase 프로그램을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.<button class="btn" data-act="clearSetup">테스트 모드로 돌아가기</button></div></div>'; return; }

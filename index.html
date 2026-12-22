@@ -6455,7 +6455,7 @@ CARD_CAT.msg = 's';
 { const _hc = homeCards; homeCards = () => _hc().map(c => !c.locked ? c : S.user.role === 'master' ? { ...c, locked: false } : c.tab === 'sheet' ? c : { ...c, icon: '🔒', desc: MZ_LOCK_TXT }); }
 MANUAL.push({ k: 'msg', icon: '💬', t: '메신저', s: [
   { r: MZ_LOCK ? 'master' : 'all', d: '선생님, 학생과 대화하고 쪽지를 주고받는 곳이에요. 글은 어디서나, 붙임 파일은 학교 인터넷에서만 돼요.', h: '대화', l: ['홈 오른쪽이나 **💬 메신저**에서 **👥 사람**을 두 번 누르면 1:1 대화가 새 창으로 열려요.', '**＋ 새 대화방**에서 여러 명을 골라 단체방을 만들어요. **선생님만 글쓰기**를 켜면 공지방이 돼요.', '글 옆 숫자는 아직 안 읽은 사람 수예요.', '목록의 **⋯**(또는 오른쪽 클릭)에서 **채팅방 나가기**, 알림 끄기를 해요. 1:1을 나가면 지난 대화가 내 화면에서만 지워져요.', '**🔔**에서 조용한 시간과 소리를 정해요. 상태를 **수업 중**으로 두면 소리와 창이 꺼져요.'] },
-  { r: MZ_LOCK ? 'master' : 'all', h: '쪽지', l: ['**✉️ 쪽지 쓰기**에서 반 전체나 여러 명을 골라 한꺼번에 보내요.', '붙임은 **내 컴퓨터**, **자료실**, **올린 자료**에서 고르거나 끌어다 놓아요. 한 파일 3MB, 10개까지예요. 더 큰 파일은 정식 오픈하면 보낼 수 있어요.', '보낸 쪽지에서 누가 읽었는지 보고, **안 읽은 사람에게 다시 보내기**를 해요.', '쪽지는 **⋯ → 삭제**나 **☑ 골라서 삭제**로 지워요. 휴지통에서 되살릴 수 있고, 상대방 쪽지함에는 남아요.', '잘못 보낸 쪽지는 **↩️ 회수**로 아직 안 읽은 사람에게서 거둘 수 있어요.', '대화방 글 옆 **😊**로 공감, **📌**로 공지 고정(10개까지), 입력칸 왼쪽 **📊**로 설문을 만들어요.', '홈에서는 메신저 **맨 아래 손잡이**를 위아래로 끌어 길이를 바꿀 수 있어요. 내 화면에만 적용되고, 두 번 누르면 처음 길이로 돌아가요.', '**최적화**를 누르면 메신저만 작은 창으로 떠요. 작은 창의 **🔍 확대**를 누르면 웹페이지로 돌아와요.', '쪽지는 1년 뒤 지워져요. 남길 쪽지는 **🗂️ 보관**에 넣어 주세요.'] },
+  { r: MZ_LOCK ? 'master' : 'all', h: '쪽지', l: ['**✉️ 쪽지 쓰기**에서 반 전체나 여러 명을 골라 한꺼번에 보내요.', '붙임은 **내 컴퓨터**, **자료실**, **올린 자료**에서 고르거나 끌어다 놓아요. 한 파일 3MB, 10개까지예요. 더 큰 파일은 정식 오픈하면 보낼 수 있어요.', '보낸 쪽지에서 누가 읽었는지 보고, **안 읽은 사람에게 다시 보내기**를 해요.', '쪽지는 **⋯ → 삭제**나 **☑ 골라서 삭제**로 지워요. 휴지통에서 되살릴 수 있고, 상대방 쪽지함에는 남아요.', '잘못 보낸 쪽지는 **↩️ 회수**로 아직 안 읽은 사람에게서 거둘 수 있어요.', '대화방 글 옆 **😊**로 공감, **📌**로 공지 고정(10개까지), 입력칸 왼쪽 **📊**로 설문을 만들어요.', '홈에서는 메신저 **맨 아래 손잡이**를 위아래로 끌어 길이를 바꿀 수 있어요. 시간표 크기는 그대로이고 내 화면에만 적용돼요. 손잡이를 두 번 누르면 처음 길이로 돌아가요.', '**최적화**를 누르면 메신저만 작은 창으로 떠요. 작은 창의 **🔍 확대**를 누르면 웹페이지로 돌아와요.', '쪽지는 1년 뒤 지워져요. 남길 쪽지는 **🗂️ 보관**에 넣어 주세요.'] },
   { r: 'master', h: '학교 관리자가 정하는 것', l: ['**⚙️ 학교 설정 → 💬 메신저**에서 학생끼리 1:1을 켜고 끄고, 학교 인터넷을 등록하고, 신고를 확인해요.'] } ] });
 MANUAL.push({ k: 'vault', icon: '🗄️', t: '보관 창고', s: [ { r: 'master', d: '오래된 파일을 학교 컴퓨터로 옮겨 사이트 저장 공간을 비우는 곳이에요.', h: '이렇게 써요', l: ['창고로 쓸 학교 컴퓨터에서 **설치 프로그램 받기**를 누르고, 압축을 풀어 **install.bat**을 두 번 눌러요.', '지난 학년도 학생 자료와 60일 지난 메신저 붙임이 10분마다 저절로 옮겨져요. 기준은 **📏 옮기는 기준**에서 바꿔요.', '창고에 있는 자료를 열면 **📤 꺼내기 신청** 단추가 나와요. 10분쯤 뒤에 다시 볼 수 있어요.'], tip: ['창고 자료는 그 컴퓨터에만 있어요. 가끔 외장 하드에 복사해 두세요.'] } ] });
 addEventListener("resize", () => { if (S.user && S.tab === "msg" && !MZ_POP) mzAfter(); });
@@ -6764,6 +6764,8 @@ function homeSidePlace() {
   const tb = document.querySelector('.topbar'), fb = document.getElementById('sfb'), foot = (fb && fb.offsetHeight ? innerHeight - fb.getBoundingClientRect().top : 0) + 12, y0 = a.parentElement.getBoundingClientRect().top + scrollY;
   const h = Math.max(innerHeight - y0 - foot, Math.min(560, innerHeight - (tb ? tb.offsetHeight : 0) - foot - 10), 320); // 화면이 낮으면 위로 조금 올라가서 고정
   a.style.top = Math.min(y0, innerHeight - foot - h) + 'px'; a.style.height = h + 'px';
+  const mh = mzhGet(), wk = a.querySelector('.nzside'); if (!mh || !a.querySelector('.mzhome')) return; const B = document.body, was = B.classList.contains('mzuh'); B.classList.remove('mzuh'); const wh = wk ? wk.offsetHeight : 0; B.style.setProperty('--wkH', wh + 'px'); if (was) B.classList.add('mzuh');
+  const all = mh + (wk ? wh + 12 : 0); let top = Math.min(y0, innerHeight - foot - all); if (mzhD) top = mzhD.d ??= top; a.style.height = all + 'px'; a.style.top = top + 'px';
 }
 { const _r = render; render = function (...a) { const t = document.querySelector('.homeside .nzside')?.scrollTop, r = _r.apply(this, a); homeSidePlace(); const e = t && document.querySelector('.homeside .nzside'); if (e) e.scrollTop = t; return r; }; }
 addEventListener('resize', homeSidePlace);
@@ -6799,16 +6801,17 @@ function hlPlace() {
   const ed = hlEditing(), cw = box.clientWidth, col = cw / HL_N, sc = ed ? 1 : Math.min(1, Math.max(.8, cw / (L.W || cw)));
   const I = [...box.children].map(el => { const k = el.dataset.b, b = L.b[k], i = el.firstElementChild, c = i.firstElementChild, fold = k === 'wk' && !!LS.get('photo-site.wkFold');
     el.style.left = b.x * col + 'px'; el.style.width = b.w * col - (b.x + b.w < HL_N ? HL_GAP : 0) + 'px'; const z = +((b.z || 1) * sc).toFixed(3); c.style.zoom = z === 1 ? '' : z;
-    const uh = k === 'mz' && !ed ? mzhGet() : 0, fh = uh || (b.h && !fold ? b.h : 0); i.classList.toggle('fix', !!fh); i.style.height = fh ? fh + 'px' : ''; return { k, el, i, x: b.x, w: b.w, s: hlDrag?.k === k ? hlDrag.s : b.y, fh, uh, h: fh || i.offsetHeight, p: !!b.p && !ed }; });
+    const uh = k === 'mz' && !ed ? mzhGet() : 0, fh = b.h && !fold ? b.h : 0; i.classList.toggle('fix', !!fh); i.style.height = fh ? fh + 'px' : ''; return { k, el, i, x: b.x, w: b.w, s: hlDrag?.k === k ? hlDrag.s : b.y, fh, uh, h: fh || i.offsetHeight, p: !!b.p && !ed }; });
   hlStack(I);
   const y0 = box.getBoundingClientRect().top + scrollY, tb = document.querySelector('.topbar')?.offsetHeight || 0, fb = document.getElementById('sfb'), foot = (fb && fb.offsetHeight ? innerHeight - fb.getBoundingClientRect().top : 0) + 12, room = innerHeight - foot - tb - 10;
   // 고정한 칸: 이어진 것끼리 화면에 들어가게 줄이고, 필요한 만큼만 위로 올려 고정
   const seen = new Set(), up = new Map(); for (const a of I) { if (!a.p || seen.has(a)) continue; const g = [a]; seen.add(a); for (let n = 0; n < g.length; n++) for (const b of I) if (b.p && !seen.has(b) && hlHit(g[n], b)) { seen.add(b); g.push(b); }
     const top = Math.min(...g.map(b => b.y)), all = Math.max(...g.map(b => b.y + b.h)) - top, free = g.filter(b => b.fh), fs = free.reduce((s, b) => s + b.h, 0), over = all - Math.max(room, 320);
-    if (over > 0) { if (fs - over >= free.length * 120) { const u = free.find(b => b.uh); if (u) { u.h = Math.min(u.h, fs - over - 120 * (free.length - 1)); u.i.style.height = u.h + 'px'; const o = free.filter(b => b !== u), os = o.reduce((s, b) => s + b.h, 0); for (const b of o) { b.h = Math.floor(b.h * (fs - over - u.h) / os); b.i.style.height = b.h + 'px'; } } else for (const b of free) { b.h = Math.floor(b.h * (fs - over) / fs); b.i.style.height = b.h + 'px'; } } else { g.forEach(b => { b.p = false; }); continue; } }
-    up.set(g, 0); }
+    if (over > 0) { if (fs - over >= free.length * 120) { for (const b of free) { b.h = Math.floor(b.h * (fs - over) / fs); b.i.style.height = b.h + 'px'; } } else { g.forEach(b => { b.p = false; }); continue; } }
+    up.set(g, room); }
+  for (const a of I) if (a.uh) { a.h = a.uh; a.i.classList.add('fix'); a.i.style.height = a.h + 'px'; } // 사용자가 바꾼 메신저 길이. 옆·아래 칸 크기는 그대로
   hlStack(I);
-  for (const g of up.keys()) { const top = Math.min(...g.map(b => b.y)), bot = Math.max(...g.map(b => b.y + b.h)), d = Math.max(0, Math.min(y0 + bot - (innerHeight - foot), y0 + top - tb - 10)); g.forEach(b => { b.st = y0 + b.y - d; }); }
+  for (const [g, rm] of up) { const top = Math.min(...g.map(b => b.y)), bot = Math.max(...g.map(b => b.y + b.h)), long = bot - top > rm + 3 && g.some(b => b.uh), low = y0 + bot - (innerHeight - foot); let d = Math.max(0, long ? low : Math.min(low, y0 + top - tb - 10)); if (mzhD) d = mzhD.d ??= d; g.forEach(b => { b.st = y0 + b.y - d; }); }
   const H = Math.max(0, ...I.map(a => a.y + a.h));
   for (const a of [...I].sort((p, q) => q.y - p.y)) { a.end = H; if (a.p) for (const b of I) if (b !== a && b.y > a.y && hlHit(a, b)) a.end = Math.min(a.end, b.p ? b.end - b.h - HL_GAP : b.y - HL_GAP);
     a.el.style.top = a.y + 'px'; a.el.style.height = (a.p ? Math.max(a.h, a.end - a.y) : a.h) + 'px'; a.i.style.position = a.p ? 'sticky' : 'relative'; a.i.style.top = a.p ? a.st + 'px' : ''; }
@@ -6959,18 +6962,18 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 
 /* ===================================================================
    ↕ 홈 메신저 세로 길이 (2026-12-22): 누구나 아래 손잡이를 끌어 자기 화면의 길이만 바꿈 (이 기기에 계정별로 기억)
-   마스터가 저장한 배치는 그대로, 시간표가 같이 고정돼 있으면 남는 자리에 맞춰 줄고 늘어남
+   마스터가 저장한 배치는 그대로, 시간표는 크기를 바꾸지 않고 메신저 바로 밑으로 따라 움직임 (화면보다 길어지면 아래로 내렸을 때 시간표 끝까지 보이게 고정)
    =================================================================== */
 const MZH_MIN = 250;
 let mzhD = null, mzhLate = false;
 const mzhKey = () => 'photo-site.mzH.' + (S.user?.id || '');
 const mzhGet = () => mzhD ? mzhD.h : S.user ? +LS.get(mzhKey()) || 0 : 0;
 const mzhGrip = home => home && !MZ_POP ? '<div class="mzgrip" data-mzgrip role="separator" aria-orientation="horizontal" tabindex="0" aria-label="메신저 길이 바꾸기 (위아래 화살표 키)" title="끌어서 길이 바꾸기 · 두 번 누르면 처음 길이로"></div>' : '';
-function mzhShow() { const h = mzhGet(); document.body.classList.toggle('mzuh', !!h); document.body.style.setProperty('--mzH', h + 'px'); if (document.getElementById('hl')) hlPlace(); }
+function mzhShow() { const h = mzhGet(); document.body.classList.toggle('mzuh', !!h); document.body.style.setProperty('--mzH', h + 'px'); if (document.getElementById('hl')) hlPlace(); else homeSidePlace(); }
 const mzhNow = () => { const e = document.getElementById('mzPanel'); return e ? Math.round(e.getBoundingClientRect().height) : 0; };
 function mzhSet(h) { if (h) LS.set(mzhKey(), String(Math.max(MZH_MIN, Math.min(1600, Math.round(h))))); else LS.del(mzhKey()); mzhShow(); if (h) { const n = mzhNow(); if (n) LS.set(mzhKey(), String(n)); } }
-document.addEventListener('pointerdown', e => { if (!e.target.closest?.('[data-mzgrip]') || e.button || hlEditing()) return; e.preventDefault(); const h = mzhNow(); mzhD = { y: e.clientY + scrollY, h0: h, h, id: e.pointerId }; document.body.classList.add('mzhing'); });
-document.addEventListener('pointermove', e => { if (!mzhD || e.pointerId !== mzhD.id) return; const h = Math.max(MZH_MIN, Math.min(1600, mzhD.h0 + e.clientY + scrollY - mzhD.y)); if (h === mzhD.h) return; mzhD.h = h; mzhD.mv = 1; mzhShow(); });
+document.addEventListener('pointerdown', e => { if (!e.target.closest?.('[data-mzgrip]') || e.button || hlEditing()) return; e.preventDefault(); const h = mzhNow(); mzhD = { y: e.clientY, h0: h, h, id: e.pointerId }; document.body.classList.add('mzhing'); mzhShow(); });
+document.addEventListener('pointermove', e => { if (!mzhD || e.pointerId !== mzhD.id) return; const h = Math.max(MZH_MIN, Math.min(1600, mzhD.h0 + e.clientY - mzhD.y)); if (h === mzhD.h) return; mzhD.h = h; mzhD.mv = 1; mzhShow(); });
 function mzhDrop(cancel) { const D = mzhD; if (!D) return; mzhD = null; document.body.classList.remove('mzhing'); if (D.mv && !cancel) mzhSet(D.h); else mzhShow(); if (mzhLate) { mzhLate = false; render(); } }
 document.addEventListener('pointerup', () => mzhDrop()); document.addEventListener('pointercancel', () => mzhDrop(true));
 document.addEventListener('dblclick', e => { if (e.target.closest?.('[data-mzgrip]') && !hlEditing()) { mzhSet(0); toast('메신저를 처음 길이로 돌렸어요.'); } });
@@ -6978,8 +6981,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') return mzhDr
 { const _r = render; render = function (...a) { if (mzhD) { mzhLate = true; return; } const r = _r.apply(this, a); mzhShow(); return r; }; }
 document.head.insertAdjacentHTML('beforeend', `<style>
 .mzgrip{flex:none;height:14px;margin:-3px -12px -10px;cursor:ns-resize;touch-action:none;display:flex;align-items:center;justify-content:center}.mzgrip::after{content:"";width:46px;height:5px;border-radius:4px;background:#C5D0DF}.mzgrip:hover::after,.mzgrip:focus-visible::after,.mzhing .mzgrip::after{background:#2466C2;width:70px}.mzhing,.mzhing *{user-select:none;cursor:ns-resize!important}
-.mzuh .homeside .mzhome{flex:none;height:min(var(--mzH),calc(100vh - 450px));min-height:250px;max-height:none}.mzuh .homeside .nzside{flex:0 1 auto;max-height:none}
-@media (max-width:1100px){.mzuh .homeside .mzhome{height:var(--mzH)}}
+.mzuh .homeside .mzhome{flex:none;height:var(--mzH);min-height:250px;max-height:none}
+@media (min-width:1101px){.mzuh .homeside .nzside{flex:none;height:var(--wkH);max-height:none}}
 </style>`);
 
 (async function start() {

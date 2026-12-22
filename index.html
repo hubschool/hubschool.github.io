@@ -5850,8 +5850,8 @@ const MZ_SUPA = {
 const MZS = CONFIG.MODE === 'supabase' ? MZ_SUPA : MZ_LOCAL;
 
 /* ---------- 메신저 화면 ---------- */
-// 2026-12-22 사용자: 확인을 마치고 다시 잠금(마스터만 씀). 정식 출시 때 MZ_LOCK을 false로. 붙임은 정식 출시 전까지 3MB(MZ_MAX와 서버 함수 msg-files의 MAX를 같이 바꿈)
-const MZ_LOCK = true, MZ_LOCK_TXT = '정식 출시 때 사용 가능';
+// 2026-12-22 사용자: 메신저를 모두에게 엶(다시 잠그려면 MZ_LOCK을 true로). 붙임은 정식 출시 전까지 3MB(MZ_MAX와 서버 함수 msg-files의 MAX를 같이 바꿈)
+const MZ_LOCK = false, MZ_LOCK_TXT = '정식 출시 때 사용 가능';
 const mzOk = () => !!S.user && (!MZ_LOCK || S.user.role === 'master');
 const mzStop = z => { if (!z) return; z.stop?.(); z.stop = null; clearInterval(z.tm); clearInterval(z.pt); z.tm = z.pt = null; };
 const mzS = () => { if (S.mz && S.mz.uid === mzMe()) return S.mz; mzStop(S.mz); return S.mz = mzNew(); }; // 다른 사람으로 로그인하면 새로 시작

@@ -12,8 +12,8 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <script src="config.js" onerror="void 0"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous"></script>
 <style>
 :root{--bg:#F6F7F9;--card:#FFFFFF;--line:#E1E5EC;--line2:#C8D0DC;--ink:#1B1F24;--ink2:#3B4350;--mute:#5B6472;--blue:#1D4ED8;--blue-bg:#EEF3FF;--orange:#C2410C;--orange-bg:#FDF0E6;--green:#14532D;--green-bg:#ECFDF3;--red:#B42318}
 *{box-sizing:border-box}
@@ -5687,7 +5687,7 @@ function officeHome() {
    💬 메신저(대화·쪽지) + 학교에서만 붙임 + 보관 창고 (2026-12-21)
    DB: supabase/migration_messenger_1221.sql · 서버 함수: supabase/functions/msg-files
    =================================================================== */
-const MZ_MAX = 3 * 1024 * 1024, MZ_BIG = '3MB까지 · 더 큰 파일은 정식 오픈하면 가능해요', MZ_BAD = /\.(exe|bat|cmd|com|scr|msi|js|jse|vbs|vbe|ps1|psm1|jar|apk|dll|lnk|reg|hta|cpl|msc|wsf)$/i;
+const MZ_MAX = 3 * 1024 * 1024, MZ_BIG = '3MB까지 · 더 큰 파일은 정식 오픈하면 가능해요', MZ_BAD = /\.(exe|bat|cmd|com|scr|pif|msi|msp|mst|js|jse|vbs|vbe|ps1|psm1|psd1|jar|apk|dll|ocx|sys|lnk|url|scf|reg|hta|chm|cpl|msc|ws|wsf|wsh|sct|inf|gadget|appx|msix|appinstaller|application|iso|img|vhd|vhdx|cab|xll|iqy|slk|rdp|one|library-ms|settingcontent-ms|dmg|pkg|deb|rpm|rar|7z|alz|egg|docm|dotm|xlsm|xltm|xlam|xlsb|pptm|potm|ppsm|ppam)$/i;
 const MZ_ST = { online: ['🟢', '온라인'], class: ['🟠', '수업 중'], away: ['⚪', '자리 비움'], meeting: ['🟣', '회의 중'] };
 const mzKey = u => u ? (u.uid || u.id) : '';
 const mzMe = () => mzKey(S.user);
@@ -6127,7 +6127,7 @@ async function mzAddFiles(ctx, list) {
   if (!w.atSchool) return toast('붙임 파일은 학교 인터넷에서만 올릴 수 있어요.');
   for (let f of list) {
     if (f.name.length > 100) f = new File([f], mzShortName(f.name), { type: f.type });
-    if (MZ_BAD.test(f.name)) { toast(`실행 파일은 붙일 수 없어요: ${f.name}`); continue; }
+    if (MZ_BAD.test(f.name)) { toast(/\.(rar|7z|alz|egg)$/i.test(f.name) ? `${f.name}: zip으로 압축해서 보내 주세요.` : /\.\w+m$|xlsb$/i.test(f.name) ? `${f.name}: 매크로 문서는 붙일 수 없어요. xlsx, docx, pptx로 저장해 주세요.` : `실행되는 종류의 파일은 붙일 수 없어요: ${f.name}`); continue; }
     if (!f.size) { toast(`빈 파일이에요: ${f.name}`); continue; }
     if (f.size > MZ_MAX) { toast(`${f.name}: ${MZ_BIG}`); continue; }
     if (A.length >= 10) { toast('붙임 파일은 한 번에 10개까지예요.'); break; }
@@ -6254,7 +6254,7 @@ Object.assign(ACT, {
   mzGet: async el => {
     const id = el.dataset.v, f = mzS().meta[id]; if (f?.archived) return toast('보관 창고에 있는 파일이에요. 대화에서 꺼내기 신청을 눌러 주세요.');
     const r = await mzTry(() => MZS.get([id])); if (!r) return; if (r.away) return toast('🏫 붙임 파일은 학교 인터넷에서만 받을 수 있어요.');
-    const x = r.files?.[0]; if (!x || x.archived) return toast('보관 창고에 있는 파일이에요.'); if (!x.url) return toast('파일을 찾지 못했어요.');
+    const x = r.files?.[0]; if (x?.bad) return toast('🚫 악성 파일로 확인돼서 지운 파일이에요.'); if (x?.wait) return toast('🛡️ 백신 검사 중이에요. 검사가 끝나면 받을 수 있어요.'); if (!x || x.archived) return toast('보관 창고에 있는 파일이에요.'); if (!x.url) return toast('파일을 찾지 못했어요.');
     const a = document.createElement('a'); a.href = x.url; a.download = f?.name || ''; document.body.appendChild(a); a.click(); a.remove();
   },
   mzPop: el => mzPopOpen(el.dataset.v),
@@ -6416,7 +6416,7 @@ function vaultPage() {
    <div class="actions" style="flex-wrap:wrap"><button type="button" class="btn primary" data-act="whZip">⬇️ 설치 프로그램 받기 (.zip)</button><button type="button" class="btn sm" data-act="whRe">새로 고침</button></div>
    <ol class="muted" style="margin:0;padding-left:20px;line-height:1.7"><li>창고로 쓸 학교 컴퓨터(윈도 10·11)에서 이 화면을 열고 <b>설치 프로그램 받기</b>를 눌러요.</li><li>압축을 풀고 <b>install.bat</b>을 두 번 눌러요. 물어보면 <b>예</b>를 눌러요.</li><li>10분마다 저절로 돌아요. 로그인하지 않아도 컴퓨터만 켜져 있으면 돼요. 자료는 D: 드라이브(없으면 C:)의 <b>hubschool-warehouse</b> 폴더에 쌓여요.</li></ol>
    <div class="muted">⚠️ 받은 zip 안에는 창고 열쇠가 들어 있어요. 다른 사람에게 주지 마세요. 새로 받으면 예전 열쇠는 바로 못 쓰게 돼요. 학생 자료가 이 컴퓨터에만 남으니 가끔 외장 하드에 복사해 두세요.</div></div>
-  <div class="card" style="margin-bottom:12px"><b style="font-size:17px">📏 옮기는 기준</b><label class="chk"><input type="checkbox" data-change="whRule" data-k="photos"${r.photos === 'lastyear' ? ' checked' : ''}${v.rules ? '' : ' disabled'}> 지난 학년도 학생 자료를 창고로 옮겨요 (3월 1일 기준)</label>
+  ${whScanHTML()}<div class="card" style="margin-bottom:12px"><b style="font-size:17px">📏 옮기는 기준</b><label class="chk"><input type="checkbox" data-change="whRule" data-k="photos"${r.photos === 'lastyear' ? ' checked' : ''}${v.rules ? '' : ' disabled'}> 지난 학년도 학생 자료를 창고로 옮겨요 (3월 1일 기준)</label>
    <label class="field" style="max-width:320px">메신저 붙임 파일<select data-change="whRule" data-k="msgDays"${v.rules ? '' : ' disabled'}>${opts([[30, '30일 지나면 옮기기'], [60, '60일 지나면 옮기기'], [90, '90일 지나면 옮기기'], [180, '180일 지나면 옮기기'], [0, '옮기지 않기']], r.msgDays ?? 60)}</select></label>
    <div class="muted">쪽지 글은 1년이 지나면 지워져요. 보관함에 넣은 쪽지는 남아요. 꺼낸 파일은 7일 동안 사이트에 있다가 다시 창고로 가요.</div></div>
   <div class="card"><b style="font-size:17px">📤 꺼내기 신청</b>${Q.length ? `<div class="scroll"><table class="t"><thead><tr><th>신청한 때</th><th>파일</th><th>신청한 사람</th><th>상태</th></tr></thead><tbody>${Q.map(x => `<tr><td>${mzFull(x.created_at)}</td><td>${esc(x.name || '')}</td><td>${esc(x.requester_name || '')}</td><td>${x.status === 'wait' ? '<span class="chip y">기다리는 중</span>' : '<span class="chip g">처리함</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="muted">신청이 없어요.</div>'}</div>`;
@@ -6455,7 +6455,7 @@ CARD_CAT.msg = 's';
 { const _hc = homeCards; homeCards = () => _hc().map(c => !c.locked ? c : S.user.role === 'master' ? { ...c, locked: false } : c.tab === 'sheet' ? c : { ...c, icon: '🔒', desc: MZ_LOCK_TXT }); }
 MANUAL.push({ k: 'msg', icon: '💬', t: '메신저', s: [
   { r: MZ_LOCK ? 'master' : 'all', d: '선생님, 학생과 대화하고 쪽지를 주고받는 곳이에요. 글은 어디서나, 붙임 파일은 학교 인터넷에서만 돼요.', h: '대화', l: ['홈 오른쪽이나 **💬 메신저**에서 **👥 사람**을 두 번 누르면 1:1 대화가 새 창으로 열려요.', '**＋ 새 대화방**에서 여러 명을 골라 단체방을 만들어요. **선생님만 글쓰기**를 켜면 공지방이 돼요.', '글 옆 숫자는 아직 안 읽은 사람 수예요.', '목록의 **⋯**(또는 오른쪽 클릭)에서 **채팅방 나가기**, 알림 끄기를 해요. 1:1을 나가면 지난 대화가 내 화면에서만 지워져요.', '**🔔**에서 조용한 시간과 소리를 정해요. 상태를 **수업 중**으로 두면 소리와 창이 꺼져요.'] },
-  { r: MZ_LOCK ? 'master' : 'all', h: '쪽지', l: ['**✉️ 쪽지 쓰기**에서 반 전체나 여러 명을 골라 한꺼번에 보내요.', '붙임은 **내 컴퓨터**, **자료실**, **올린 자료**에서 고르거나 끌어다 놓아요. 한 파일 3MB, 10개까지예요. 더 큰 파일은 정식 오픈하면 보낼 수 있어요.', '보낸 쪽지에서 누가 읽었는지 보고, **안 읽은 사람에게 다시 보내기**를 해요.', '쪽지는 **⋯ → 삭제**나 **☑ 골라서 삭제**로 지워요. 휴지통에서 되살릴 수 있고, 상대방 쪽지함에는 남아요.', '잘못 보낸 쪽지는 **↩️ 회수**로 아직 안 읽은 사람에게서 거둘 수 있어요.', '대화방 글 옆 **😊**로 공감, **📌**로 공지 고정(10개까지), 입력칸 왼쪽 **📊**로 설문을 만들어요.', '홈에서는 메신저 **맨 아래 손잡이**를 위아래로 끌어 길이를 바꿀 수 있어요. 시간표 크기는 그대로이고 내 화면에만 적용돼요. 손잡이를 두 번 누르면 처음 길이로 돌아가요.', '**최적화**를 누르면 메신저만 작은 창으로 떠요. 작은 창의 **🔍 확대**를 누르면 웹페이지로 돌아와요.', '쪽지는 1년 뒤 지워져요. 남길 쪽지는 **🗂️ 보관**에 넣어 주세요.'] },
+  { r: MZ_LOCK ? 'master' : 'all', h: '쪽지', l: ['**✉️ 쪽지 쓰기**에서 반 전체나 여러 명을 골라 한꺼번에 보내요.', '붙임은 **내 컴퓨터**, **자료실**, **올린 자료**에서 고르거나 끌어다 놓아요. 한 파일 3MB, 10개까지예요. 실행 파일, 매크로 문서, 암호를 건 압축은 막아요. 더 큰 파일은 정식 오픈하면 보낼 수 있어요.', '보낸 쪽지에서 누가 읽었는지 보고, **안 읽은 사람에게 다시 보내기**를 해요.', '쪽지는 **⋯ → 삭제**나 **☑ 골라서 삭제**로 지워요. 휴지통에서 되살릴 수 있고, 상대방 쪽지함에는 남아요.', '잘못 보낸 쪽지는 **↩️ 회수**로 아직 안 읽은 사람에게서 거둘 수 있어요.', '대화방 글 옆 **😊**로 공감, **📌**로 공지 고정(10개까지), 입력칸 왼쪽 **📊**로 설문을 만들어요.', '홈에서는 메신저 **맨 아래 손잡이**를 위아래로 끌어 길이를 바꿀 수 있어요. 시간표 크기는 그대로이고 내 화면에만 적용돼요. 손잡이를 두 번 누르면 처음 길이로 돌아가요.', '**최적화**를 누르면 메신저만 작은 창으로 떠요. 작은 창의 **🔍 확대**를 누르면 웹페이지로 돌아와요.', '쪽지는 1년 뒤 지워져요. 남길 쪽지는 **🗂️ 보관**에 넣어 주세요.'] },
   { r: 'master', h: '학교 관리자가 정하는 것', l: ['**⚙️ 학교 설정 → 💬 메신저**에서 학생끼리 1:1을 켜고 끄고, 학교 인터넷을 등록하고, 신고를 확인해요.'] } ] });
 MANUAL.push({ k: 'vault', icon: '🗄️', t: '보관 창고', s: [ { r: 'master', d: '오래된 파일을 학교 컴퓨터로 옮겨 사이트 저장 공간을 비우는 곳이에요.', h: '이렇게 써요', l: ['창고로 쓸 학교 컴퓨터에서 **설치 프로그램 받기**를 누르고, 압축을 풀어 **install.bat**을 두 번 눌러요.', '지난 학년도 학생 자료와 60일 지난 메신저 붙임이 10분마다 저절로 옮겨져요. 기준은 **📏 옮기는 기준**에서 바꿔요.', '창고에 있는 자료를 열면 **📤 꺼내기 신청** 단추가 나와요. 10분쯤 뒤에 다시 볼 수 있어요.'], tip: ['창고 자료는 그 컴퓨터에만 있어요. 가끔 외장 하드에 복사해 두세요.'] } ] });
 addEventListener("resize", () => { if (S.user && S.tab === "msg" && !MZ_POP) mzAfter(); });
@@ -6472,13 +6472,15 @@ const WH_README = `hubschool 보관 창고
 [멈추기] uninstall.bat 을 두 번 누르세요. 모아 둔 자료는 지우지 않습니다.
 [자료 위치] D:\\hubschool-warehouse (D: 가 없으면 C:\\hubschool-warehouse)
   index.csv 는 어떤 파일이 어디 있는지 적은 목록입니다. 지우거나 고치지 마세요.
+[백신 검사] 메신저 붙임 파일을 이 컴퓨터의 윈도 백신(Microsoft Defender)이 검사합니다.
+  다른 백신을 쓰면 윈도 보안 > 바이러스 및 위협 방지 > Microsoft Defender 바이러스 백신 옵션에서 '주기적 검사'를 켜 주세요.
 [기록] C:\\ProgramData\\hubschool-warehouse\\log.txt
 
 config.json 에는 창고 열쇠가 들어 있습니다. 다른 사람에게 주지 마세요.
 `;
 const WH_PS1 = String.raw`# hubschool 보관 창고 (2026-12-22)
-param([switch]$Install, [switch]$Uninstall)
-$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; $Ver = '1.0'
+param([switch]$Install, [switch]$Uninstall, [switch]$Once)
+$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; $Ver = '1.1'
 $TaskName = 'hubschool-warehouse'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
 
@@ -6514,7 +6516,7 @@ if ($Install) {
     $set = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 3)
     Register-ScheduledTask -TaskName $TaskName -Action $act -Trigger $t1, $t2 -Settings $set -User 'S-1-5-18' -RunLevel Highest -Force | Out-Null
     Write-Host '설치했습니다. 지금 한 번 돌려 봅니다...'
-    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Home2 'hub-warehouse.ps1')
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Home2 'hub-warehouse.ps1') -Once
     Get-Content (Join-Path $Home2 'log.txt') -Tail 3 -Encoding UTF8 | ForEach-Object { Write-Host $_ }
     Write-Host ''; Write-Host ('자료 위치: ' + $root); Write-Host '사이트의 보관 창고 화면에서 초록불을 확인해 주세요. 이 압축 파일과 폴더는 지워도 됩니다.'
   } catch { Write-Host ('설치하지 못했습니다: ' + $_.Exception.Message) }
@@ -6545,8 +6547,60 @@ function Safe-Path($rel, $id) {
   if ($full.Length -gt 230) { $ext = [IO.Path]::GetExtension($parts[-1]); $n = [Math]::Min($parts.Count - 1, 2); $full = Join-Path $Root ((@($parts[0..($n - 1)]) + ($id + $ext)) -join '\') }
   $full
 }
+# ---------- 붙임 백신 검사 (윈도 백신 Microsoft Defender) ----------
+$ScanDir = Join-Path $PSScriptRoot 'scan'; $script:Mp = $null; $script:Eng = $null; $script:EngAt = [datetime]::MinValue
+function Run-Mp($path) {
+  $o = & $script:Mp -Scan -ScanType 3 -File $path -DisableRemediation 2>&1 | Out-String
+  @{ code = $LASTEXITCODE; out = $o }
+}
+function Test-Clean { # 깨끗한 파일로 백신이 제대로 도는지 확인
+  $c = Join-Path $ScanDir 'clean.txt'; [IO.File]::WriteAllText($c, 'hubschool clean check'); $r = Run-Mp $c; Remove-Item -LiteralPath $c -Force -ErrorAction SilentlyContinue; $r.code -eq 0
+}
+function Check-Engine {
+  if ($script:Eng -and ((Get-Date) - $script:EngAt).TotalMinutes -lt 30) { return }
+  $script:EngAt = Get-Date; $sig = ''; $msg = ''; $ok = $false
+  try {
+    $null = New-Item -ItemType Directory -Force -Path $ScanDir
+    $list = @(Get-ChildItem (Join-Path $env:ProgramData 'Microsoft\Windows Defender\Platform\*\MpCmdRun.exe') -ErrorAction SilentlyContinue | Sort-Object { try { [version](($_.Directory.Name -split '-')[0]) } catch { [version]'0.0' } } -Descending | ForEach-Object { $_.FullName })
+    $list += Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
+    $script:Mp = $list | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if (-not $script:Mp) { $msg = '윈도 백신을 찾지 못했어요' }
+    else {
+      try { $st = Get-MpComputerStatus -ErrorAction Stop; $sig = $st.AntivirusSignatureLastUpdated.ToString('yyyy-MM-dd HH:mm')
+        if (((Get-Date) - $st.AntivirusSignatureLastUpdated).TotalDays -gt 1) { $null = & $script:Mp -SignatureUpdate 2>&1 } } catch { }
+      $ok = Test-Clean; if (-not $ok) { $msg = '윈도 백신이 꺼져 있거나 다른 백신이 쓰이고 있어요' }
+    }
+  } catch { $msg = $_.Exception.Message }
+  $script:Eng = @{ ok = $ok; sig = $sig; msg = $msg }; if (-not $ok) { Log ('백신 검사 안 됨: ' + $msg) }
+}
+function Scan-Round {
+  Check-Engine
+  $items = @((Api @{ action = 'whScan'; engine = $script:Eng }).items | Where-Object { $_ }); if (-not $items.Count) { return 0 }
+  $res = @()
+  foreach ($it in $items) {
+    $r = 'err'; $note = ''; $f = Join-Path $ScanDir ([guid]::NewGuid().ToString('N') + '.bin')
+    try {
+      $w = New-Object Net.WebClient; $data = $w.DownloadData($it.url); $w.Dispose()
+      if ($it.size -and $data.Length -ne [long]$it.size) { throw '받은 크기가 달라요' }
+      try { [IO.File]::WriteAllBytes($f, $data) } catch { if ($_.Exception.ToString() -match 'virus|바이러스|0x800700E1') { $r = 'bad'; $note = '실시간 감시가 막음' } else { throw } }
+      if ($r -ne 'bad') {
+        $m = Run-Mp $f
+        if ($m.code -eq 0) { if (Test-Path -LiteralPath $f) { $r = 'ok' } else { $r = 'bad'; $note = '실시간 감시가 지움' } }
+        elseif ($m.out -match '\b((?:Virus|Trojan\w*|Worm|Backdoor|Ransom|Exploit|Behavior|HackTool|PUA\w*|Adware|Spyware|Program|Tool|DDoS|PWS|Rogue|SoftwareBundler|Misleading|Phish|Joke|Constructor|VirTool|BrowserModifier|Dialer|MonitoringTool|RemoteAccess|SupportScam|Settings\w*|Spammer|Spoofer|SMS|Email|Possible\w*):[\w./!\-]+)') { $r = 'bad'; $note = $Matches[1] }
+        elseif (-not (Test-Path -LiteralPath $f)) { $r = 'bad'; $note = '실시간 감시가 지움' }
+        elseif (Test-Clean) { $note = '백신이 이 파일을 확인하지 못함' } # 위협 이름이 없으면 지우지 않고 받기만 막음
+        else { $script:Eng = $null; $note = '백신이 답하지 않음' }
+      }
+    } catch { $note = $_.Exception.Message } finally { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
+    if ($r -ne 'ok') { Log ('붙임 검사 ' + $r + ' ' + $it.id + ' ' + $note) }
+    $res += @{ id = $it.id; result = $r; note = $note }
+  }
+  $null = Api @{ action = 'whScanned'; items = @($res) }; $res.Count
+}
 Add-Type -AssemblyName System.Web
+$T0 = Get-Date
 try {
+  try { $null = Scan-Round } catch { Log ('붙임 검사 오류: ' + $_.Exception.Message) }
   if (-not (Test-Path $Index)) { '"kind","id","path","size","name","owner","subject","created_at","saved_at"' | Set-Content $Index -Encoding UTF8 }
   $map = @{}; $bytes = 0L
   foreach ($r in (Import-Csv $Index -Encoding UTF8)) { if (-not $map.ContainsKey($r.kind + '|' + $r.id)) { $bytes += [long]$r.size }; $map[$r.kind + '|' + $r.id] = $r.path }
@@ -6569,6 +6623,7 @@ try {
   # 2) 오래된 파일을 받아 저장. 저장을 확인한 것만 사이트에서 지움
   $saved = 0
   for ($n = 0; $n -lt 40; $n++) {
+    try { $null = Scan-Round } catch { }
     if ((New-Object IO.DriveInfo($Root.Substring(0, 1))).AvailableFreeSpace -lt 2GB) { Log '남은 공간이 2GB보다 적어서 멈췄습니다.'; break }
     $items = @((Api @{ action = 'whList'; limit = 30 }).items | Where-Object { $_ }); if (-not $items.Count) { break }
     $done = @()
@@ -6589,6 +6644,11 @@ try {
     $r = Api @{ action = 'whDone'; items = @($done) }; $saved += [int]$r.archived; if (-not $r.archived) { break }
   }
   Log ('잘 돌았습니다. 새로 저장 ' + $saved + '개, 꺼냄 ' + $back + '개, 모두 ' + $map.Count + '개')
+  # 3) 다음 차례(10분)까지 새 붙임을 20초마다 검사 (밤에는 2분마다)
+  while (-not $Once -and ((Get-Date) - $T0).TotalSeconds -lt 570) {
+    $h = (Get-Date).Hour; Start-Sleep -Seconds $(if ($h -ge 7 -and $h -lt 22) { 20 } else { 120 })
+    try { $null = Scan-Round } catch { Log ('붙임 검사 오류: ' + $_.Exception.Message); Start-Sleep -Seconds 60 }
+  }
 } catch { Log ('오류: ' + $_.Exception.Message); exit 1 } finally { $mx.ReleaseMutex() }
 `;
 document.head.insertAdjacentHTML('beforeend', `<style>
@@ -6998,7 +7058,7 @@ Object.assign(MZ_SUPA, {
     const er = a.error || b.error; if (er) throw new Error(mzKo(er.message));
     const cnt = Object.fromEntries((k.data || []).map(x => [x.note_id, x.n_read]));
     return { recv: (a.data || []).map(n => { const t = (Array.isArray(n.t) ? n.t[0] : n.t) || {}; return { ...this.noteRow(n), mine: false, read_at: t.read_at ? Date.parse(t.read_at) : null, folder: t.folder, star: t.star }; }), sent: (b.data || []).map(n => ({ ...this.noteRow(n), mine: true, folder: n.sender_folder, n_read: cnt[n.id] || 0 })) }; },
-  async fileMeta(ids) { const out = []; for (let i = 0; i < ids.length; i += 100) { const { data } = await this.c().from('msg_files').select('id,name,size,mime,archived_at,owner_name').in('id', ids.slice(i, i + 100)); out.push(...(data || [])); } return out.map(f => ({ ...f, archived: !!f.archived_at })); },
+  async fileMeta(ids) { const out = []; for (let i = 0; i < ids.length; i += 100) { const { data } = await this.c().from('msg_files').select('id,name,size,mime,archived_at,owner_name,scan,scan_note').in('id', ids.slice(i, i + 100)); out.push(...(data || [])); } return out.map(f => ({ ...f, archived: !!f.archived_at })); },
 });
 // 서버가 영어로 돌려준 오류를 우리말로
 function mzKo(m) { m = String(m || '');
@@ -7044,6 +7104,36 @@ ACT.mzSend = async el => {
 { const _c = mzCompose, _n = ACT.mzNewRoom, re = () => { if (!mzMini() && mzS().people) mzLoad(['people']).then(mzRedraw); }; mzCompose = o => { const r = _c(o); re(); return r; }; ACT.mzNewRoom = el => { const r = _n(el); re(); return r; }; }
 // 파일을 보내면 오른쪽 '이 방 파일'에도 바로 보이게
 { const _s = mzSetMsgs; mzSetMsgs = function (id) { _s(id); const i = document.querySelector('.mzinfo'); if (!i || !mzS().mem[id] || i.contains(document.activeElement) || i.querySelector('[data-armed]')) return; const t = i.scrollTop, m = i.querySelector('.mzmem')?.scrollTop; i.outerHTML = mzRoomInfo(id); const n = document.querySelector('.mzinfo'); if (n) { n.scrollTop = t; const k = n.querySelector('.mzmem'); if (k && m) k.scrollTop = m; } }; }
+
+/* ===================================================================
+   🛡️ 붙임 백신 검사 표시 (2026-12-22): 학교 컴퓨터(보관 창고 프로그램)의 윈도 백신이 검사한 것만 받기
+   DB: supabase/migration_security_1222.sql (msg_files.scan) · 함수: msg-files whScan/whScanned
+   =================================================================== */
+const mzScanOn = () => !!mzS().where?.scan?.on;
+const mzScanAgo = s => s ? (Date.now() - Date.parse(s)) / 6e4 : null;
+{ const _f = mzFileCard; mzFileCard = (fid, mine) => { const f = mzS().meta[fid], w = mzS().where;
+    if (f?.scan === 'bad') return `<div class="mzfile lock mzbadf"><span class="mzfi">🚫</span><div><div class="mzfn">${esc(f.name)}</div><div class="muted">악성 파일로 확인돼서 지웠어요${f.scan_note ? ` (${esc(f.scan_note)})` : ''}</div></div></div>`;
+    if (f && !f.archived && w?.atSchool && mzScanOn() && f.scan !== 'ok') { const off = (mzScanAgo(w.scan.seen) ?? 99) > 20; return `<div class="mzfile lock" title="학교 컴퓨터의 백신이 검사하고 있어요"><span class="mzfi">🛡️</span><div><div class="mzfn">${esc(f.name)}</div><div class="muted">${off ? '검사 컴퓨터가 꺼져 있어요. 켜지면 검사해요' : f.scan === 'err' ? '검사하지 못해서 다시 해 보고 있어요' : '백신 검사 중이에요. 1~2분 걸려요'}</div></div></div>`; }
+    return _f(fid, mine); }; }
+// 검사를 기다리는 파일이 화면에 있으면 10초마다 확인
+setInterval(async () => {
+  if (!S.user || !mzOk() || document.visibilityState !== 'visible' || !S.mz || !mzScanOn() || (S.tab !== 'msg' && !MZ_POP)) return;
+  const z = mzS(), id = mzRoomNow(), n = id && mzNoteOf(id), L = [...new Set([...(z.msgs[id] || []).flatMap(m => m.files || []), ...(n?.files || [])])].filter(f => z.meta[f] && !z.meta[f].archived && !['ok', 'bad'].includes(z.meta[f].scan)).slice(-60); if (!L.length) return;
+  try { let ch = 0; for (const f of await MZS.fileMeta(L)) if (f.scan !== z.meta[f.id]?.scan) { z.meta[f.id] = f; ch = 1; } if (ch) { mzRedraw(); if (z.msgs[id]) mzThumbs(id); } } catch { }
+}, 10000);
+// 마스터: 보관 창고 화면의 검사 상태
+MZ_SUPA.scanCfg = async function () { const { data } = await this.c().from('photo_settings').select('value').eq('key', 'msg_scan').maybeSingle(); return data?.value || {}; };
+MZ_SUPA.scanSet = async function (on) { const v = await this.scanCfg(); const { error } = await this.c().from('photo_settings').upsert({ key: 'msg_scan', value: { ...v, on } }); if (error) throw new Error(mzKo(error.message)); };
+Object.assign(MZ_LOCAL, { async scanCfg() { return this.d().scanCfg || {}; }, async scanSet(on) { const d = this.d(); d.scanCfg = { ...(d.scanCfg || {}), on }; this.save(d); } });
+function whScanHTML() {
+  const v = S.vault || {}, c = v.scan; if (!c) { if (!v.scanLd) { v.scanLd = 1; MZS.scanCfg().then(x => { v.scan = x; if (S.tab === 'vault') render(); }).catch(() => { }); } return ''; }
+  const ago = mzScanAgo(c.seen), st = ago === null ? '<span class="chip y">아직 검사하는 컴퓨터가 없어요</span>' : ago > 20 ? '<span class="chip r">🔴 검사 컴퓨터가 꺼져 있는 것 같아요</span>' : !c.ok ? `<span class="chip r">🔴 백신이 돌지 않아요${c.msg ? ': ' + esc(c.msg) : ''}</span>` : '<span class="chip g">🟢 검사하고 있어요</span>';
+  return `<div class="card" style="margin-bottom:12px"><b style="font-size:17px">🛡️ 메신저 붙임 백신 검사</b><div>${st}</div>${c.seen ? `<div class="muted">마지막 연락 ${new Date(c.seen).toLocaleString('ko-KR')}${c.sig ? ` · 백신 업데이트 ${esc(c.sig)}` : ''}</div>` : ''}
+   <label class="chk"><input type="checkbox" data-change="whScanOn"${c.on ? ' checked' : ''}${c.on == null ? ' disabled' : ''}> 백신 검사를 통과한 파일만 받을 수 있게 해요</label>
+   <div class="muted">아래 창고 프로그램을 설치하면 그 컴퓨터의 윈도 백신(Microsoft Defender)이 붙임 파일을 검사해요. 처음 검사가 되면 이 설정이 저절로 켜져요. 컴퓨터가 꺼져 있으면 새 파일은 켜질 때까지 받을 수 없어요. V3 같은 다른 백신을 쓰는 컴퓨터는 윈도 백신이 꺼져 있을 수 있어요.</div></div>`;
+}
+CHANGE.whScanOn = async el => { const on = el.checked; if (await mzTry(() => MZS.scanSet(on), on ? '검사를 통과한 파일만 받을 수 있어요.' : '검사 전 파일도 받을 수 있게 했어요.')) S.vault.scan.on = on; render(); };
+document.head.insertAdjacentHTML('beforeend', '<style>.mzbadf{background:#FDECEA!important;border-color:#F3B8B1!important}</style>');
 
 (async function start() {
   if (CONFIG.MODE === 'supabase' && !window.supabase) { $('#app').innerHTML = '<div class="login"><div class="card">Supabase 프로그램을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.<button class="btn" data-act="clearSetup">테스트 모드로 돌아가기</button></div></div>'; return; }

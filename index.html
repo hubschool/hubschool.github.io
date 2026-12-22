@@ -5471,9 +5471,9 @@ function ssSubjects(code) {
 /* --- 학생 ⚙️ 설정: 내 과목 --- */
 function mySubjPage() {
   const u = S.user, avail = sbForGrade(u.school, u.grade), cur = S.myS || (Array.isArray(u.mySubjects) && u.mySubjects.length ? [...u.mySubjects] : [...avail]);
-  S.myS = cur; const extra = cur.filter(x => !avail.includes(x)), dirty = JSON.stringify(cur) !== JSON.stringify(Array.isArray(u.mySubjects) && u.mySubjects.length ? u.mySubjects : avail);
-  return pageHead('⚙️', '설정', '내가 듣는 과목을 골라요. 고른 과목만 사진 올리기·내 파일에 나와요') + `<div class="card" style="margin-bottom:12px"><b>📚 내 과목 (${cur.length}개)</b> <span class="muted" style="font-size:13px">${esc(u.grade ? u.grade + '학년' : '')} 과목 가운데 누르면 넣고, 한 번 더 누르면 빼요</span>
-    <div class="pills" style="margin-top:10px">${[...avail, ...extra].map(x => `<button type="button" class="pill${cur.includes(x) ? ' on' : ''}" data-act="mySTog" data-v="${esc(x)}" aria-pressed="${cur.includes(x)}">${cur.includes(x) ? '✓ ' : ''}${esc(x)}</button>`).join('') || '<span class="muted">학교 과목이 아직 없어요.</span>'}</div>
+  S.myS = cur; const all = sbItems(u.school), extra = cur.filter(x => !all.some(y => y.n === x)), dirty = JSON.stringify(cur) !== JSON.stringify(Array.isArray(u.mySubjects) && u.mySubjects.length ? u.mySubjects : avail);
+  return pageHead('⚙️', '설정', '내가 듣는 과목을 골라요. 고른 과목만 사진 올리기·내 파일에 나와요') + `<div class="card" style="margin-bottom:12px"><b>📚 내 과목 (${cur.length}개)</b> <span class="muted" style="font-size:13px">누르면 넣고, 한 번 더 누르면 빼요</span>
+    <div style="margin-top:12px">${subjGroups([...all, ...extra.map(n => ({ n }))], cur, 'mySTog') || '<span class="muted">학교 과목이 아직 없어요.</span>'}</div>
     <div class="actions" style="margin-top:12px"><button type="button" class="btn primary" data-act="mySSave" ${dirty && cur.length ? '' : 'disabled'}>💾 저장하기</button>${dirty ? '<button type="button" class="btn" data-act="mySUndo">취소</button>' : ''}${Array.isArray(u.mySubjects) && u.mySubjects.length ? '<button type="button" class="btn" data-act="mySAll">학교 과목 모두 쓰기</button>' : ''}</div>
     <p class="muted" style="font-size:13px;margin:8px 0 0">과목을 빼도 올린 파일은 지워지지 않아요. 다시 넣으면 보여요.</p></div>`;
 }
@@ -6710,27 +6710,28 @@ const biNeed = () => { const u = S.user; return !!u && ['student', 'teacher'].in
 function biState() {
   const u = S.user, y = curYear(); if (S.bi && S.bi.y === y && S.bi.id === u.id) return S.bi;
   const last = u.role === 'student' ? (Array.isArray(u.mySubjects) ? u.mySubjects : []) : (wantOf(u) || tSubjects(u));
-  return S.bi = { y, id: u.id, q: '', all: false, last, sel: (u.role === 'teacher' || !u.infoYear) ? [...last] : [] }; // 새 학년도가 되면 학생은 처음부터 다시 고름. 학교 목록에 없는 예전 과목도 남겨 둠(그 과목 자료가 갑자기 안 보이지 않게)
+  return S.bi = { y, id: u.id, q: '', last, sel: (u.role === 'teacher' || !u.infoYear) ? [...last] : [] }; // 새 학년도가 되면 학생은 처음부터 다시 고름. 학교 목록에 없는 예전 과목도 남겨 둠(그 과목 자료가 갑자기 안 보이지 않게)
+}
+// 학년마다 제목을 달고 줄로 나눔. 여러 학년 과목은 그 학년마다 나오고 함께 켜짐. 학년이 없는 과목(국어·수학 같은 공통 과목)은 맨 아래 '기타 교과' (2026-12-22 사용자 요청: 학생도 모든 학년이 보이게)
+function subjGroups(L, sel, act) {
+  const any = x => !x.g?.length, gs = [...new Set(L.flatMap(x => x.g || []).map(Number))].sort((a, c) => a - c), me = S.user?.role === 'student' ? +S.user.grade : 0;
+  const pill = x => { const on = sel.includes(x.n); return `<button type="button" class="pill${on ? ' on' : ''}" data-act="${act}" data-v="${esc(x.n)}" aria-pressed="${on}">${on ? '✓ ' : ''}${esc(x.n)}</button>`; };
+  return [...gs.map(g => [g + '학년', L.filter(x => !any(x) && x.g.some(y => +y === g)), g === me]), ['기타 교과', L.filter(any)]].filter(([, l]) => l.length)
+    .map(([t, l, my]) => `<section class="bigrp" aria-label="${t} 과목"><h3>${t} <small>${l.length}개${my ? ' · 내 학년' : ''}</small></h3><div class="pills">${l.map(pill).join('')}</div></section>`).join('');
 }
 function biListHTML() {
-  const b = biState(), u = S.user, st = u.role === 'student', q = b.q.trim().toLowerCase(), items = sbItems(u.school), inG = x => !x.g || !u.grade || x.g.includes(+u.grade);
-  let L = items; if (st && !b.all && !q) { L = items.filter(inG); if (!L.length) L = items; }
-  L = L.filter(x => !q || x.n.toLowerCase().includes(q));
-  // 학년마다 제목을 달고 줄로 나눔. 여러 학년 과목은 그 학년마다 나오고 함께 켜짐
-  const pill = x => { const on = b.sel.includes(x.n); return `<button type="button" class="pill${on ? ' on' : ''}" data-act="biTog" data-v="${esc(x.n)}" aria-pressed="${on}">${on ? '✓ ' : ''}${esc(x.n)}</button>`; };
-  const any = x => !x.g?.length, own = st && !b.all && !q && L.some(x => !any(x) && inG(x)), gs = own ? [+u.grade] : [...new Set(L.flatMap(x => x.g || []).map(Number))].sort((a, c) => a - c);
-  return [['모든 학년', L.filter(any)], ...gs.map(g => [g + '학년', L.filter(x => !any(x) && x.g.some(y => +y === g))])].filter(([, l]) => l.length)
-    .map(([t, l]) => `<section class="bigrp" aria-label="${t} 과목"><h3>${t} <small>${l.length}개</small></h3><div class="pills">${l.map(pill).join('')}</div></section>`).join('') || '<span class="muted">찾는 과목이 없어요.</span>';
+  const b = biState(), q = b.q.trim().toLowerCase();
+  return subjGroups(sbItems(S.user.school).filter(x => !q || x.n.toLowerCase().includes(q)), b.sel, 'biTog') || '<span class="muted">찾는 과목이 없어요.</span>';
 }
 const biPickHTML = () => { const b = biState(); return b.sel.length ? b.sel.map(x => `<span class="bichip">${esc(x)}<button type="button" class="linkbtn" data-act="biTog" data-v="${esc(x)}" aria-label="${esc(x)} 빼기">✕</button></span>`).join('') : '<span class="muted">아직 고른 과목이 없어요.</span>'; };
 function biView() {
   const b = biState(), u = S.user, st = u.role === 'student', again = !!u.infoYear && u.infoYear < curYear(), gone = again && st ? b.last : [];
   return `<section class="card bicard noprint" aria-label="기초정보 입력"><h2 style="margin:0">📝 기초정보 입력</h2>
    <p style="margin:0">${again ? `🌸 <b>${b.y}학년도</b>가 시작됐어요. ` : `${esc(u.name || '')}님, 반가워요! `}${st ? '이번 학년도에 <b>듣는 과목</b>을 모두 골라 주세요.' : '이번 학년도에 <b>가르치는 과목</b>을 모두 골라 주세요.'}</p>
-   <div class="biwho">🏫 ${esc(u.schoolName || '학교 없음')}${st ? ` · <b>${esc(u.grade ?? '?')}학년 ${esc(u.cls ?? '?')}반 ${esc(u.num ?? '?')}번</b>` : ''} · ${esc(u.name || '')}${st ? `<div class="muted" style="font-size:13px">학년·반·번호가 다르면 위쪽 <b>👤 내 정보</b>에서 바꿔 달라고 신청해 주세요.${again ? ' 새 학년 과목이 안 보이면 <b>다른 학년 과목도 보기</b>를 눌러요.' : ''}</div>` : ''}</div>
+   <div class="biwho">🏫 ${esc(u.schoolName || '학교 없음')}${st ? ` · <b>${esc(u.grade ?? '?')}학년 ${esc(u.cls ?? '?')}반 ${esc(u.num ?? '?')}번</b>` : ''} · ${esc(u.name || '')}${st ? `<div class="muted" style="font-size:13px">학년·반·번호가 다르면 위쪽 <b>👤 내 정보</b>에서 바꿔 달라고 신청해 주세요.</div>` : ''}</div>
    ${gone.length ? `<div class="muted" style="font-size:13px">지난번에 고른 과목: ${gone.map(esc).join(', ')}</div>` : ''}
    <div class="field"><span>고른 과목 <span id="biN">${b.sel.length}개</span></span><div class="bipick" id="biPick">${biPickHTML()}</div></div>
-   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="biQ" value="${esc(b.q)}" placeholder="🔍 과목 이름 찾기" aria-label="과목 이름 찾기" autocomplete="off">${st && u.grade ? `<button type="button" class="btn sm" data-act="biAll">${b.all ? `${esc(u.grade)}학년 과목만 보기` : '다른 학년 과목도 보기'}</button>` : ''}</div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="biQ" value="${esc(b.q)}" placeholder="🔍 과목 이름 찾기" aria-label="과목 이름 찾기" autocomplete="off"></div>
    <div class="bilist" id="biList">${biListHTML()}</div>
    <div class="actions"><button type="button" class="btn primary big" data-act="biSave" id="biGo"${b.sel.length ? '' : ' disabled'}>✅ 저장하고 시작하기</button>${!st && can('admin') ? '<button type="button" class="btn" data-act="biNone">맡은 과목이 없어요</button>' : ''}${S.biForce ? '<button type="button" class="btn" data-act="biBack">취소</button>' : ''}</div>
    <p class="muted" style="margin:0;font-size:13px">${st ? '고른 과목이 자료실, 사진 올리기, 내 파일, 활동 보드, 할 일에 나와요. 나중에 <b>⚙️ 설정</b>에서 바꿀 수 있어요.' : (can('admin') ? '고른 과목이 자료실, 활동 보드, 활동 내기, 세특 등에 나와요. <b>⚙️ 학교 설정</b>에서 바꿀 수 있어요.' : '지금 과목과 다르게 고르면 <b>학교 관리자 선생님이 확인한 뒤</b> 그 과목 학생 자료가 보여요.')} 매년 3월 1일이 지나면 다시 물어봐요.</p></section>`;
@@ -6746,7 +6747,6 @@ async function biSend(list) {
 const biDraw = () => { const b = biState(), l = $('#biList'); if (!l) return; l.innerHTML = biListHTML(); $('#biPick').innerHTML = biPickHTML(); $('#biN').textContent = b.sel.length + '개'; $('#biGo').disabled = !b.sel.length; };
 Object.assign(ACT, {
   biTog: el => { const b = biState(), v = el.dataset.v; b.sel = b.sel.includes(v) ? b.sel.filter(x => x !== v) : [...b.sel, v]; biDraw(); },
-  biAll: () => { const b = biState(); b.all = !b.all; render(); },
   biSave: async el => { const b = biState(); if (!b.sel.length) return toast('과목을 하나 이상 골라 주세요.'); el.disabled = true; const names = sbFor(S.user.school), n = b.sel.length;
     try { await biSend([...names.filter(x => b.sel.includes(x)), ...b.sel.filter(x => !names.includes(x))]); toast(wantOf(S.user) ? '📮 저장했어요. 학교 관리자 선생님이 확인하면 켜져요.' : `🎉 과목 ${n}개를 저장했어요.`); } catch (e) { el.disabled = false; toast('저장하지 못했어요: ' + e.message); } },
   biNone: async el => { if (!armed(el, '과목 없이 시작할까요? 한 번 더')) return; try { await biSend([]); toast('저장했어요.'); } catch (e) { toast('저장하지 못했어요: ' + e.message); } },
@@ -6770,7 +6770,7 @@ const biMine = s => { const u = S.user, m = u?.mySubjects; return !s || u?.role 
     const part = l => { S.tasks = l; try { return _st(); } finally { S.tasks = all; } };
     return part(mine) + `<details class="card" style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">내 과목이 아닌 활동 ${rest.length}개</summary><div class="muted" style="font-size:13px;margin:6px 0">이 과목을 듣는다면 ⚙️ 설정에서 과목을 넣어 주세요.</div>${part(rest)}</details>`; }; }
 MANUAL.push({ k: 'basicinfo', icon: '📝', t: '기초정보 입력', s: [
-  { r: 'all', d: '처음 로그인할 때와 매년 3월 1일이 지나 처음 로그인할 때 나오는 화면이에요.', h: '이렇게 써요', l: ['학생은 **듣는 과목**, 선생님은 **가르치는 과목**을 눌러 고르고 **저장하고 시작하기**를 눌러요.', '고른 과목이 자료실, 사진 올리기, 활동 보드, 할 일에 나와요.', '학생은 **⚙️ 설정**에서 언제든 바꿔요. 선생님이 지금과 다른 과목을 고르면 학교 관리자가 **⚙️ 학교 설정 → 선생님**에서 **확인**한 뒤에 켜져요.'], ex: { t: '이렇게 골라요', h: ['누구', '고르는 과목'], r: [['수학을 가르치는 선생님', '✓ 수학 ✓ 미적분'], ['2학년 학생', '✓ 국어 ✓ 수학 ✓ 영어 …']] } } ] });
+  { r: 'all', d: '처음 로그인할 때와 매년 3월 1일이 지나 처음 로그인할 때 나오는 화면이에요.', h: '이렇게 써요', l: ['학생은 **듣는 과목**, 선생님은 **가르치는 과목**을 눌러 고르고 **저장하고 시작하기**를 눌러요.', '과목은 **1학년·2학년·3학년·기타 교과**로 나뉘어 모두 나와요. 국어·수학처럼 학년이 없는 과목은 **기타 교과**에 있어요.', '고른 과목이 자료실, 사진 올리기, 활동 보드, 할 일에 나와요.', '학생은 **⚙️ 설정**에서 언제든 바꿔요. 선생님이 지금과 다른 과목을 고르면 학교 관리자가 **⚙️ 학교 설정 → 선생님**에서 **확인**한 뒤에 켜져요.'], ex: { t: '이렇게 골라요', h: ['누구', '고르는 과목'], r: [['수학을 가르치는 선생님', '✓ 수학 ✓ 미적분'], ['2학년 학생', '✓ 국어 ✓ 수학 ✓ 영어 …']] } } ] });
 document.head.insertAdjacentHTML('beforeend', `<style>
 .bicard{max-width:860px;margin:10px auto;display:flex;flex-direction:column;gap:14px}.biwho{background:#F6F9FD;border-radius:12px;padding:10px 14px;line-height:1.7}.bipick{display:flex;flex-wrap:wrap;gap:6px;border:1px solid var(--line2);border-radius:14px;padding:8px 10px;min-height:46px;align-items:center;font-weight:400;max-height:150px;overflow:auto}
 .bichip{background:var(--blue-bg);color:var(--blue);border-radius:99px;padding:4px 8px 4px 13px;font-size:14px;font-weight:700}.bichip .linkbtn{color:inherit;font-size:13px;padding:0 4px}.bilist{max-height:46vh;overflow:auto;padding:0 2px 4px}.bigrp{padding-bottom:16px}.bigrp+.bigrp{border-top:2px solid var(--line2)}.bigrp h3{position:sticky;top:0;z-index:1;margin:0;padding:12px 2px 8px;background:#fff;font-size:18px;color:var(--blue)}.bigrp h3 small{font-size:13px;font-weight:500;color:#5B6472}.bilist .pill{min-height:40px;padding:0 15px;font-size:15px}.bilist .pill small{font-weight:500;opacity:.7}#biQ{height:40px;border:1px solid var(--line2);border-radius:12px;padding:0 14px;font:inherit;font-size:15px;flex:1 1 220px;max-width:340px}

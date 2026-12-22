@@ -1296,7 +1296,7 @@ function render() {
   if (tabLocked(S.tab)) S.tab = 'home';
   if (!tabs.some(t => t[0] === S.tab) && S.tab !== 'manual') S.tab = tabs[0][0];
   const who = S.user.role === 'student' ? userName(S.user.id) : S.user.role === 'teacher' ? `${S.user.name} (${S.user.subject})` : S.user.role === 'office' ? `${S.user.name} (행정실)` : '마스터';
-  const body = { home: homePage, board: boardPage, library: libraryPage, approve: approvePage, mkstu: mkStuPage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage, after: afterPage, perms: permsPage, tasks: tasksPage, notice: noticePage, wrong: wrongPage, record: recordPage, msg: mzPage, vault: vaultPage, chreq: chreqPage, sitefb: siteFbPage, subjects: subjectsPage, school: schoolPage, mysubj: mySubjPage, manual: () => manualPage() }[S.tab]();
+  const body = { home: homePage, board: boardPage, library: libraryPage, approve: approvePage, mkstu: mkStuPage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage, after: afterPage, perms: permsPage, tasks: tasksPage, notice: noticePage, wrong: wrongPage, record: recordPage, msg: mzPage, vault: vaultPage, swap: txPage, chreq: chreqPage, sitefb: siteFbPage, subjects: subjectsPage, school: schoolPage, mysubj: mySubjPage, manual: () => manualPage() }[S.tab]();
   app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로"><span class="logo" aria-hidden="true">📒</span>학교 활동 모음집</button><nav class="tabs" aria-label="메뉴">${backBtnHTML()}${tabs.map(([k, l, ic, ct], i) => `${i === 1 ? yearTabHTML() : ''}${i > 1 && ct !== tabs[i - 1][3] ? '<span class="tsep" aria-hidden="true"></span>' : ''}<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}"><span class="ti" aria-hidden="true">${ic}</span><span>${l}</span></button>`).join('')}</nav><div class="who"><span>${S.user.role !== 'master' ? `<button type="button" class="linkbtn" data-act="mySch" title="내 학교 보기·바꾸기" style="font-weight:700;padding:0">🏫 ${esc(S.user.schoolName || '학교 없음')}</button> · ` : ''}${esc(who)}${tSubjPick()}</span><button class="btn sm${S.myInfo ? ' on' : ''}" data-act="myInfo">👤 내 정보</button><button class="btn sm" data-act="logout">로그아웃</button><button class="btn sm manbtn${S.tab === 'manual' ? ' on' : ''}" data-act="tab" data-v="manual">📖 <span class="mbl">사용 </span>설명서</button></div></header>${manWrap(`<div class="wrap">${yearBanner()}${S.user.first && !S.firstLater ? firstView() : biNeed() && S.tab !== 'manual' ? (S.myPw ? myPwView() : '') + (S.mySch ? mySchView() : '') + biView() : `${S.user.mustPw && !S.mustLater && !S.myPw ? mustPwView() : ''}${S.myPw ? myPwView() : ''}${S.mySch ? mySchView() : ''}${body}`}</div>`)}`;
   manAfter(); hydrate(); boardLive();
 }
@@ -7140,6 +7140,291 @@ function whScanHTML() {
 }
 CHANGE.whScanOn = async el => { const on = el.checked; if (await mzTry(() => MZS.scanSet(on), on ? '검사를 통과한 파일만 받을 수 있어요.' : '검사 전 파일도 받을 수 있게 했어요.')) S.vault.scan.on = on; render(); };
 document.head.insertAdjacentHTML('beforeend', '<style>.mzbadf{background:#FDECEA!important;border-color:#F3B8B1!important}</style>');
+
+/* ===================================================================
+   🔄 시간표 교체 (2026-12-22 사용자 요청): 선생님이 수업 교체·보강을 골라 '결보강 및 교체 계획서'(한글 파일)를 만듦
+   - 사이트 시간표는 바꾸지 않음. 수업계가 나이스를 고치면 그 주 시간표가 나이스 자료로 바뀌어 보임
+   - 선생님별 기본 시간표는 학교 관리자·마스터가 학기마다 엑셀로 올림: 표 photo_teacher_tt(같은 학교 선생님만 읽음), RPC photo_set_teacher_tt
+   - 나이스에는 선생님 이름이 없어서 txMatch가 (반, 과목)으로 기본 시간표와 맞춰 선생님을 찾음
+   =================================================================== */
+const TX_DN = ['월', '화', '수', '목', '금'];
+const txS = () => S.tx ||= { mode: '', wk: nzWeekStart(nzToday()), weeks: {}, a: null, b: null, w: [], filt: 'all', plan: [], F: {} };
+const txTerm = d => { const md = +d.slice(4), y = +d.slice(0, 4); return md >= 301 && md < 816 ? y + '-1' : (md < 301 ? y - 1 : y) + '-2'; };
+const txTermName = t => t.slice(-1) + '학기';
+const txWkName = wk => `${+wk.slice(4, 6)}월 ${Math.ceil(+wk.slice(6, 8) / 7)}주`; // 그 달의 몇 번째 월요일인지
+const txMD = d => +d.slice(4, 6) + '/' + +d.slice(6, 8), txCls = c => c[0] + '-' + +c.slice(1), txD = d => (nzDate(d).getUTCDay() + 6) % 7;
+const txSay = l => `${txMD(l.date)}(${TX_DN[l.d]}) ${l.p}교시 ${txCls(l.c)} ${l.n || l.s}`;
+const txBase = wk => txS().data?.[txTerm(wk)] || null;
+const txAdmin = () => S.user.role === 'master' || can('admin');
+
+/* --- 자료 불러오기 --- */
+async function txLoad() {
+  const z = txS(), sc = nzSchool(); if (!sc || z.busy) return; z.busy = true;
+  try {
+    if (CONFIG.MODE === 'supabase') { const { data, error } = await Store.client().from('photo_teacher_tt').select('term,data').eq('school_code', sc.code); if (error) throw error; z.data = Object.fromEntries(data.map(x => [x.term, x.data])); }
+    else z.data = (await Store.getSetting('teacher_tt')) || {};
+    z.err = '';
+  } catch (e) { z.data = {}; z.err = e.message || '시간표를 불러오지 못했어요.'; }
+  z.busy = false; txPickMe(); txDraw();
+}
+async function txSaveBase(term, data) {
+  const sc = nzSchool();
+  if (CONFIG.MODE === 'supabase') { const { error } = await Store.client().rpc('photo_set_teacher_tt', { p_school: sc.code, p_term: term, p_data: data }); if (error) throw new Error(error.message); }
+  else { const m = (await Store.getSetting('teacher_tt')) || {}; m[term] = data; await Store.setSetting('teacher_tt', m); }
+}
+// 한 주 나이스 시간표(모든 반) → 선생님별
+async function txWeek(wk, force) {
+  const z = txS(), B = txBase(wk), sc = nzSchool(); if (!B) return null;
+  if (z.weeks[wk] && !force) return z.weeks[wk];
+  const p = (async () => {
+    try {
+      const gs = [...new Set(B.t.flatMap(x => x[1].map(l => +l[2][0])))].sort();
+      const res = await Promise.all(gs.map(g => Store.account({ action: 'neis', school_code: sc.code, what: ['timeAll'], grade: g, from: wk, to: nzAdd(wk, 4) })));
+      const rows = res.flatMap(r => r.timeAll || []); if (!rows.length) return txPlain(B, '나이스에 이 주 시간표가 아직 없어서 기본 시간표로 보여요.');
+      return txIndex(txMatch(B.t, rows, wk));
+    } catch (e) { return { ...txPlain(B, '나이스에서 받지 못해 기본 시간표로 보여요. ' + (e.message || '')), fail: true }; }
+  })();
+  z.weeks[wk] = { wait: p }; const r = await p; z.weeks[wk] = r; return r;
+}
+const txPlain = (B, note) => txIndex({ T: B.t.map(([t, L]) => [t, L.map(l => [...l, {}])]), off: {}, lost: 0, note });
+function txIndex(r) { r.at = new Map(); r.slot = {}; for (const [t, L] of r.T) for (const [d, p, c, s, x] of L) { const l = { t, d, p, c, s, ...x }; r.at.set(t + '|' + d + '|' + p, l); (r.slot[d + '|' + p + '|' + c] ||= []).push(t); } return r; }
+const txWk = d => { const w = txS().weeks[nzWeekStart(d)]; return w && w.at ? w : null; };
+const txAt = (t, date, p) => { const l = txWk(date)?.at.get(t + '|' + txD(date) + '|' + p); return l ? { ...l, date } : null; };
+const txTeam = l => txWk(l.date)?.slot[l.d + '|' + l.p + '|' + l.c] || [l.t], txMates = l => txTeam(l).filter(t => t !== l.t);
+
+const txName = s => String(s || '').replace(/^[*\s]*(\[[^\]]*\])?[*\s]*/, '').trim(); // '[보강]', '*' 떼기
+function txMatch(T, rows, wk) {
+  const base = {}, team = {}, W = {}, tally = {}, map = {}, days = {}, off = {}; let lost = 0;
+  T.forEach(([t, L]) => L.forEach(([d, p, c, s]) => { ((base[c] ||= {})[d + '|' + p] ||= { s, t: [] }).t.push(t); }));
+  for (const c in base) for (const k in base[c]) { const b = base[c][k]; b.k = b.t.join('·'); (team[c + '|' + b.s] ||= new Map()).set(b.k, b.t); }
+  for (const x of rows) {
+    const c = x.grade + String(x.cls).padStart(2, '0'), d = Math.round((nzDate(x.date) - nzDate(wk)) / 864e5); if (d < 0 || d > 4) continue;
+    const w = (W[c] ||= {})[d + '|' + x.period] ||= { n: [], cover: 0 }, n = txName(x.subject); if (!w.n.includes(n)) w.n.push(n); if (/\[보강\]/.test(x.subject)) w.cover = 1;
+    const D = days[d] ||= {}; D[n] = (D[n] || 0) + 1;
+  }
+  // 하루 내내 모든 반이 같은 이름이면 쉬는 날이나 행사(성탄절, 겨울방학)
+  for (const d in days) { const n = Object.keys(days[d]); if (n.length === 1) off[d] = n[0]; }
+  for (let d = 0; d < 5; d++) if (!days[d]) off[d] = '수업 없음';
+  // 과목 이름 짝짓기: 같은 칸에 자주 함께 나온 줄임말(학년마다)
+  for (const c in W) for (const k in W[c]) { const b = base[c]?.[k]; if (b && !off[k[0]]) W[c][k].n.forEach(n => { const m = tally[c[0] + '|' + n] ||= {}; m[b.s] = (m[b.s] || 0) + 1; }); }
+  const abbr = (c, n) => { const key = c + '|' + n; if (key in map) return map[key]; const m = tally[c[0] + '|' + n] || {}, tot = Object.values(m).reduce((a, b) => a + b, 0), e = Object.entries(m).filter(([s]) => team[c + '|' + s]).sort((a, b) => b[1] - a[1])[0]; return map[key] = e && e[1] / tot >= .4 ? e[0] : ''; };
+  const out = new Map(T.map(([t]) => [t, []])), put = (ts, d, p, c, s, x) => ts.forEach(t => out.get(t).push([d, p, c, s, x])), free = (ts, d, p) => ts.every(t => !out.get(t).some(l => l[0] === d && l[1] === p));
+  const todo = [], left = {};
+  for (const c in W) {
+    for (const k in base[c] || {}) if (!off[k[0]]) (left[c + '|' + base[c][k].s] ||= []).push(base[c][k]);
+    for (const k in W[c]) { const w = W[c][k], b = base[c]?.[k], [d, p] = k.split('|').map(Number); if (off[d]) continue; const s = w.n.map(n => abbr(c, n)).find(Boolean) || '', n = w.n.join(', ');
+      if (b && s === b.s) { put(b.t, d, p, c, s, { n, cover: w.cover }); const L = left[c + '|' + s]; L.splice(L.indexOf(b), 1); }
+      else if (s) todo.push([d, p, c, s, { n, cover: w.cover, mv: 1 }]); else if (b && !/활동|입소|고사|시험|평가|행사|체험/.test(n)) lost++; }
+  }
+  // 자리를 옮긴 수업: 그 반 그 과목 선생님이 한 분(한 조)이면 확실, 나눠 가르치면 비어 있게 된 자리의 선생님을 먼저
+  for (const [d, p, c, s, x] of todo) {
+    const all = [...team[c + '|' + s].values()], pool = left[c + '|' + s] || [], ok = pool.filter(b => free(b.t, d, p)), f = all.filter(ts => free(ts, d, p));
+    const ts = all.length === 1 ? all[0] : ok[0]?.t || f[0] || all[0], sure = all.length === 1 || (ok.length ? new Set(ok.map(b => b.k)).size === 1 && ok.length === pool.length : f.length === 1);
+    const i = pool.findIndex(b => b.k === ts.join('·')); if (i >= 0) pool.splice(i, 1);
+    put(ts, d, p, c, s, sure ? x : { ...x, q: 1 });
+  }
+  return { T: [...out], off, lost, neis: true };
+}
+
+/* --- 나와 계획서(이 브라우저에만 저장) --- */
+const txKey = () => 'photo-site.txPlan.' + (nzSchool()?.code || '') + '.' + txS().me;
+function txPickMe(v) {
+  const z = txS(), names = txNames(); z.me = v || (names.includes(S.user.name) ? S.user.name : LS.get('photo-site.txMe.' + S.user.id) || ''); if (!names.includes(z.me)) z.me = '';
+  if (v) LS.set('photo-site.txMe.' + S.user.id, v);
+  let x = {}; try { x = JSON.parse(LS.get(txKey()) || '{}') || {}; } catch { }
+  z.plan = Array.isArray(x.plan) ? x.plan : []; z.F = { why: '', from: '08:30', to: '16:30', sign: '', home: '', ...(x.F || {}) }; z.a = z.b = null;
+}
+const txNames = () => (txBase(txS().wk)?.t || []).map(x => x[0]);
+const txKeep = () => LS.set(txKey(), JSON.stringify({ plan: txS().plan, F: txS().F }));
+// 계획서에 이미 넣은 것까지 셈해서, 그 시간에 수업이 있으면 까닭을 돌려줌
+function txBusy(t, date, p) {
+  for (const e of txS().plan) { const A = e.a.date === date && e.a.p === p, B = e.b && e.b.date === date && e.b.p === p;
+    if (e.k === 'swap') { if (B && e.A.includes(t) || A && e.B.includes(t)) return '교체로 들어간 수업'; if (A && e.A.includes(t) || B && e.B.includes(t)) return ''; }
+    else if (A) { if (t === e.who) return '보강 수업'; if (t === e.a.t) return ''; } }
+  const l = txAt(t, date, p); return l ? `${txCls(l.c)} ${l.s} 수업` : '';
+}
+const txUsed = l => txS().plan.some(e => [e.a, e.b].some(x => x && x.date === l.date && x.p === l.p && x.c === l.c));
+// 바꿀 수 있는 수업: 같은 반 + 그 선생님이 내 수업 시간에 빔 + 내가 그 선생님 수업 시간에 빔
+function txCheck(b) {
+  const a = txS().a; if (b.c !== a.c || b.t === a.t || b.cover || txUsed(b) || (b.date === a.date && b.p === a.p)) return null;
+  if (txBusy(b.t, a.date, a.p) || txBusy(a.t, b.date, b.p)) return null; const w = [];
+  for (const t of txMates(b)) { if (t === a.t) return null; const x = txBusy(t, a.date, a.p); if (x) w.push(`함께 가르치는 ${t} 선생님은 ${txMD(a.date)} ${a.p}교시에 ${x}이 있어요.`); }
+  for (const t of txMates(a)) if (txBusy(t, b.date, b.p)) w.push(`나와 함께 가르치는 ${t} 선생님은 ${txMD(b.date)} ${b.p}교시에 다른 수업이 있어요.`);
+  if (b.q) w.push('나이스에는 선생님 이름이 없어서, 이 수업을 맡은 선생님이 맞는지 확인해 주세요.');
+  return { w };
+}
+function txCands() {
+  const z = txS(), W = txWk(z.wk), a = z.a; if (!W || !a) return [];
+  if (z.mode === 'swap') return W.T.map(([t, L]) => ({ t, m: new Map(L.map(([d, p]) => [d + '|' + p, txCheck(txAt(t, nzAdd(z.wk, d), p))]).filter(x => x[1])) })).filter(x => x.m.size);
+  const mates = txMates(a);
+  return W.T.filter(([t]) => t !== a.t && !mates.includes(t) && !txBusy(t, a.date, a.p)).map(([t, L]) => ({ t, same: L.some(l => l[3] === a.s), cls: L.some(l => l[2] === a.c), n: L.filter(l => l[0] === a.d).length }))
+    .filter(x => z.filt === 'all' || z.filt === 'same' && x.same || z.filt === 'cls' && x.cls).sort((x, y) => (y.same * 2 + y.cls) - (x.same * 2 + x.cls) || x.n - y.n);
+}
+
+/* --- 화면 --- */
+function txPage() { const z = txS(); if (!z.data) setTimeout(txLoad, 0); return pageHead('🔄', '시간표 교체', '수업 교체와 보강을 골라 결보강 및 교체 계획서를 만들어요.') + `<div id="txRoot">${txHTML()}</div>`; }
+function txDraw() { const r = $('#txRoot'); if (!r) return; const sx = r.querySelector('.txscroll')?.scrollLeft || 0; r.innerHTML = txHTML(); const n = r.querySelector('.txscroll'); if (n) n.scrollLeft = sx; }
+function txHTML() {
+  const z = txS(), B = txBase(z.wk);
+  if (!nzSchool()) return '<div class="card">학교가 정해진 계정만 쓸 수 있어요.</div>';
+  if (!z.data) return '<div class="card muted">시간표를 불러오고 있어요…</div>';
+  if (z.err) return `<div class="card">${esc(z.err)} <button class="btn sm" data-act="txReload">다시 받기</button></div>`;
+  const up = txAdmin() ? txUpHTML() : '';
+  if (!B) return `<div class="card"><b>${esc(txTermName(txTerm(z.wk)))} 선생님 시간표가 아직 없어요.</b><span class="muted">${txAdmin() ? '아래에서 선생님별 주간시간표 엑셀을 한 번 올리면, 그 뒤로는 나이스 자료로 주마다 저절로 바뀌어요.' : '학교 관리자가 선생님별 주간시간표를 올리면 쓸 수 있어요.'}</span>${z.wk !== nzWeekStart(nzToday()) ? '<div><button class="btn sm" data-act="txNow">이번 주로</button></div>' : ''}</div>${up}`;
+  const names = B.t.map(x => x[0]), who = `<label class="txme">선생님 <select data-change="txMe"><option value="">이름 고르기</option>${names.map(n => `<option${n === z.me ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+  if (!z.mode) return `<div class="card">${who}<div class="txpick"><button type="button" data-act="txMode" data-v="swap"${z.me ? '' : ' disabled'}><b>🔄 수업 교체</b>같은 반을 가르치는 선생님과 수업 시간을 서로 바꿔요.</button><button type="button" data-act="txMode" data-v="cover"${z.me ? '' : ' disabled'}><b>🙋 보강</b>그 시간에 수업이 없는 선생님이 대신 들어가요.</button></div>${z.me ? '' : '<span class="muted">먼저 내 이름을 골라 주세요.</span>'}${z.plan.length ? `<span class="muted">만들던 계획서에 ${z.plan.length}건이 있어요.</span>` : ''}</div>${txTTHTML()}${up}`;
+  return `<div class="txhead"><button class="btn" data-act="txMode" data-v="">← 뒤로</button><div class="pills" style="margin:0"><button class="pill${z.mode === 'swap' ? ' on' : ''}" data-act="txMode" data-v="swap">🔄 수업 교체</button><button class="pill${z.mode === 'cover' ? ' on' : ''}" data-act="txMode" data-v="cover">🙋 보강</button></div>${who}</div><div class="card txask">${txAsk()}</div>${txTTHTML()}${txPlanHTML()}`;
+}
+function txDates(l, which) {
+  const z = txS(), first = nzAdd(l.date, -7 * (z['o' + which] ?? 1)); let h = '';
+  for (let i = 0; i < 6; i++) { const d = nzAdd(first, i * 7), W = txWk(d), off = W?.off[l.d] || '', us = d !== l.date && txUsed({ ...l, date: d });
+    h += `<button type="button" class="txd${d === l.date ? ' on' : ''}" data-act="txDate" data-w="${which}" data-v="${d}"${off || us ? ' disabled' : ''}><b>${txMD(d)}</b><small>${esc(off || (us ? '이미 넣음' : d === nzToday() ? '오늘' : TX_DN[l.d] + '요일'))}</small></button>`; }
+  return `<div class="txdates"><button type="button" class="btn" data-act="txOff" data-w="${which}" data-d="1" aria-label="앞 날짜">◀</button>${h}<button type="button" class="btn" data-act="txOff" data-w="${which}" data-d="-1" aria-label="뒤 날짜">▶</button></div>`;
+}
+function txAsk() {
+  const z = txS(), sw = z.mode === 'swap', a = z.a, b = z.b, step = !a ? 0 : !b ? 1 : 2, N = sw ? ['바꿀 내 수업', '상대 수업', '넣기'] : ['보강이 필요한 내 수업', '보강할 선생님', '넣기'];
+  let h = `<ol class="txsteps">${N.map((n, i) => `<li class="${i === step ? 'on' : i < step ? 'done' : ''}">${i < step ? '✓' : i + 1 + '.'} ${n}</li>`).join('')}</ol>`;
+  if (!a) return h + `<b class="txq">노란 줄에서 ${sw ? '바꿔야 할' : '보강이 필요한'} 내 수업을 눌러 주세요. 다른 주 수업이면 시간표 위 화살표로 옮겨요.</b>`;
+  h += `<b class="txq">내 수업: ${esc(txSay(a))}</b><span class="muted">날짜가 맞는지 확인해 주세요. 다른 날짜를 누르면 그 주로 옮겨요.</span>${txDates(a, 'a')}`;
+  if (txMates(a).length) h += `<span class="txwarn">${esc(txMates(a).join(', '))} 선생님과 함께 가르치는 수업이에요.</span>`;
+  if (!b) { const W = txWk(z.wk), n = txCands().length; h += `<b class="txq">${!W ? '나이스 시간표를 받아 오고 있어요…' : n ? sw ? `${txWkName(z.wk)}에 바꿀 수 있는 선생님 ${n}명이에요. 주황색 칸을 눌러 주세요.` : `그 시간에 비는 선생님 ${n}명이에요. 주황색 칸을 눌러 주세요.` : sw ? '이 주에는 바꿀 수 있는 선생님이 없어요. 시간표 위 화살표로 다른 주를 봐 주세요.' : '그 시간에 비는 선생님이 없어요.'}</b>`; }
+  else if (sw) { const m = txMates(b); h += `<b class="txq">${esc(b.t)} 선생님 수업: ${esc(txSay(b))}</b>${txDates(b, 'b')}${z.w.length ? `<span class="txwarn">⚠️ ${esc(z.w.join(' '))}</span>` : m.length ? `<span class="muted">${esc(m.join(', '))} 선생님과 함께 가르치는 수업이라 함께 옮겨요. 그 시간에 모두 비어 있어요.</span>` : ''}`; }
+  if (b) h += `<div class="txsum"><span>${sw ? `<b>${esc(a.t)}</b> ${esc(txSay(a))}<br><b>${esc(b.t)}</b> ${esc(txSay(b))}<br>두 수업을 서로 바꿔요.` : `${esc(txSay(a))}<br><b>${esc(b)}</b> 선생님이 보강해요.`}</span><button class="btn primary" data-act="txAdd">계획서에 넣기</button></div>`;
+  return h + '<div><button class="btn sm" data-act="txReset">처음부터 다시 고르기</button></div>';
+}
+function txTTHTML() {
+  const z = txS(), B = txBase(z.wk), raw = z.weeks[z.wk], W = txWk(z.wk); if (!raw) setTimeout(() => txWeek(z.wk).then(txDraw), 0);
+  const V = W || txPlain(B, ''), a = z.a, sw = z.mode === 'swap', cs = a && W ? txCands() : null, by = new Map((cs || []).map(x => [x.t, x])), L = new Map(V.T), pick = z.mode && z.me;
+  const rows = [...(z.me ? [z.me] : []), ...(cs ? cs.map(x => x.t) : V.T.map(x => x[0]).filter(t => t !== z.me))], sel = a && nzWeekStart(a.date) === z.wk, bar = (c, t) => `<span><i class="${c}"></i>${t}</span>`;
+  let h = `<div class="card"><div class="txwk"><b>${txTermName(txTerm(z.wk))} 주간시간표 (${txWkName(z.wk)} 시간표)</b><span class="txnav"><button class="btn sm" data-act="txWk" data-d="-7" aria-label="지난주">◀</button><button class="btn sm${z.wk === nzWeekStart(nzToday()) ? ' primary' : ''}" data-act="txNow">이번 주</button><button class="btn sm" data-act="txWk" data-d="7" aria-label="다음 주">▶</button></span><span class="muted">${txMD(z.wk)} ~ ${txMD(nzAdd(z.wk, 4))} · ${!W ? '나이스에서 받아 오고 있어요…' : W.neis ? '나이스 자료' : esc(W.note)}</span>${W ? '<button class="linkbtn" data-act="txWkReload">다시 받기</button>' : ''}</div>
+   <div class="txleg">${pick ? bar('sel', '고른 내 수업') + (sw ? bar('free', '내가 비는 시간') : '') + bar('ok', sw ? '바꿀 수 있는 수업' : '보강할 수 있는 선생님') + (sw ? bar('hat', '확인이 필요한 수업') : '') : ''}${W?.neis ? bar('mv', '기본 시간표에서 바뀐 수업') : ''}</div>
+   ${a && z.mode === 'cover' ? `<div class="pills" style="margin:0">${[['all', '모두'], ['same', '같은 과목 선생님'], ['cls', '이 반을 가르치는 선생님']].map(([k, n]) => `<button class="pill${z.filt === k ? ' on' : ''}" data-act="txFilt" data-v="${k}">${n}</button>`).join('')}</div>` : ''}
+   <div class="txscroll"><table class="txtt"><thead><tr><th class="no" rowspan="2">번호</th><th class="nm e" rowspan="2">교사</th>${TX_DN.map((n, d) => `<th class="e${V.off[d] ? ' offd' : ''}" colspan="${B.cols[d]}">${n} <small>${txMD(nzAdd(z.wk, d))}${V.off[d] ? ' ' + esc(V.off[d]) : ''}</small></th>`).join('')}</tr><tr>${B.cols.map(k => Array.from({ length: k }, (_, p) => `<th class="${p + 1 === k ? 'e' : ''}">${p + 1}</th>`).join('')).join('')}</tr></thead><tbody>`;
+  for (const t of rows) {
+    const me = t === z.me, x = by.get(t), l0 = L.get(t) || [], m = new Map(l0.map(l => [l[0] + '|' + l[1], l]));
+    h += `<tr class="${me ? 'me' : x ? 'can' : ''}"><th class="no">${B.t.findIndex(y => y[0] === t) + 1}</th><th class="nm e">${esc(t)}(${l0.length})${x && !sw ? `<small>${x.same ? '같은 과목' : x.cls ? '이 반 수업함' : '이날 ' + x.n + '시간'}</small>` : ''}</th>`;
+    B.cols.forEach((k, d) => { for (let p = 1; p <= k; p++) {
+      const l = m.get(d + '|' + p), date = nzAdd(z.wk, d); let c = p > B.real[d] || V.off[d] ? 'off' : '', tag = '', body = l ? `<b>${l[2]}</b><span>${esc(l[3])}</span>` : '', tip = l ? [l[4].n, l[4].cover && '보강으로 표시된 수업', l[4].q && '선생님 확인 필요'].filter(Boolean).join(' · ') : '';
+      if (l?.[4].mv || l?.[4].cover) c += ' mv';
+      if (me) { if (sel && a.d === d && a.p === p) c = 'sel'; else if (!l && !c && a && sw) c = 'free'; if (l && pick && W) tag = `data-act="txMine" data-d="${d}" data-p="${p}"`; if (l && txUsed({ date, p, c: l[2] })) c += ' in'; }
+      else if (x && sw) { const v = x.m.get(d + '|' + p); if (v) { c = v.w.length ? 'hat' : 'ok'; tag = `data-act="txTo" data-t="${esc(t)}" data-d="${d}" data-p="${p}"`; if (z.b?.t === t && z.b.date === date && z.b.p === p) c += ' tg'; } else if (sel && a.d === d && a.p === p) c = 'col'; }
+      else if (x && sel && a.d === d && a.p === p) { c = 'ok' + (z.b === t ? ' tg' : ''); tag = `data-act="txWho" data-t="${esc(t)}"`; body = '보강'; }
+      h += `<td class="${c}${p === k ? ' e' : ''}"${tip ? ` title="${esc(tip)}"` : ''}>${tag ? `<button type="button" ${tag}>${body}</button>` : body}</td>`; } });
+    h += '</tr>';
+  }
+  return h + `</tbody></table></div><span class="muted" style="font-size:12px">나이스에는 선생님 이름이 없어서 반과 과목으로 선생님을 찾았어요.${W?.lost ? ` 선생님을 찾지 못한 수업이 ${W.lost}칸 있어요.` : ''} 보강은 원래 선생님 자리에 보여요.</span></div>`;
+}
+const txPeriod = () => { const { plan, F } = txS(), s = plan.map(e => e.a.date).sort(), a = s[0], b = s[s.length - 1], f = x => `${+x.slice(4, 6)}월 ${+x.slice(6)}일`; return a === b ? `${a.slice(0, 4)}년 ${f(a)} ${F.from} ~ ${F.to}` : `${a.slice(0, 4)}년 ${f(a)} ${F.from} ~ ${f(b)} ${F.to}`; };
+const txSign = () => { const s = txS().F.sign; return s ? `결재일 : ${+s.slice(0, 4)}년 ${+s.slice(5, 7)}월 ${+s.slice(8)}일` : `결재일 : ${nzToday().slice(0, 4)}년      월     일`; };
+const txSorted = () => [...txS().plan].sort((x, y) => x.a.date.localeCompare(y.a.date) || x.a.p - y.a.p);
+const txCell = l => [txMD(l.date), TX_DN[l.d], String(l.p), txCls(l.c), l.n || l.s];
+const txRow = e => [...txCell(e.a), ...(e.k === 'swap' ? ['', '', ...txCell(e.b), e.B.map(t => t + ' (인)')] : [e.memo || '', [e.who + ' (인)'], '', '', '', '', '', ''])];
+function txPlanHTML() {
+  const z = txS(), F = z.F; if (!z.plan.length) return '<div class="card"><b class="txq">결보강 및 교체 계획서</b><span class="muted">위에서 수업을 골라 넣으면 여기에 학교 서식대로 채워져요.</span></div>';
+  const r = txSorted(), W = [4.6, 5, 5.4, 7, 12.3, 12.3, 10.4, 5, 4.8, 5.5, 6.2, 11, 10.6], f = (k, n, t, x = '') => `<label>${n}<input id="tx-${k}" type="${t}" value="${esc(F[k])}" ${x}></label>`;
+  const body = Array.from({ length: Math.max(13, r.length) }, (_, i) => { const e = r[i], v = e ? txRow(e) : Array(13).fill(''); return `<tr>${v.map((x, j) => `<td class="${j === 5 || j === 7 ? 'bl' : ''}"${e && (j === 4 || j === 5 && e.k === 'cover' || j === 11 && e.k === 'swap') ? ` contenteditable="plaintext-only" data-txe="${e.id},${j}"` : ''}>${Array.isArray(x) ? x.map(esc).join('<br>') : esc(x)}</td>`).join('')}</tr>`; }).join('');
+  return `<div class="card" id="txPlan"><b class="txq">결보강 및 교체 계획서</b><span class="muted">사이트 시간표는 바뀌지 않아요. 수업계가 나이스를 고치면 그 주 시간표에 나와요.</span>
+   ${r.map(e => `<div class="txli"><span class="chip ${e.k === 'swap' ? 'd2' : 'pub'}">${e.k === 'swap' ? '교체' : '보강'}</span><span>${esc(txSay(e.a))} ${e.k === 'swap' ? '⇄ ' + esc(e.B.join('·') + ' ' + txSay(e.b)) : '→ ' + esc(e.who) + ' 선생님'}</span><button class="btn sm" data-act="txDel" data-v="${e.id}">빼기</button></div>`).join('')}
+   <div class="txform">${f('why', '작성 사유', 'text', 'placeholder="예: 출장" list="txWhys"')}<datalist id="txWhys">${['출장', '연가', '병가', '공가', '가족돌봄휴가', '연수'].map(x => `<option>${x}`).join('')}</datalist>${f('from', '시작 시각', 'time')}${f('to', '끝 시각', 'time')}${f('sign', '결재일', 'date')}${f('home', '학급 조회·종례 (담임만)', 'text', 'placeholder="대신할 선생님"')}</div>
+   <div class="actions"><button class="btn primary" data-act="txHwpx">📥 한글 파일로 받기</button><button class="btn" data-act="txPrint">🖨️ 인쇄</button></div><span class="muted">파란 바탕 칸(과목, 수업내용)은 눌러서 고칠 수 있어요.${r.length > 13 ? ' 13줄이 넘어서 한글 파일은 나뉘어 받아져요.' : ''}</span>
+   <div class="txscroll"><div class="txpaper"><table style="margin-bottom:-1px"><tr><td class="nb" rowspan="2" style="width:73%"><b style="font-size:24px;text-decoration:underline">결보강 및 교체 계획서</b>&emsp;&emsp;<span id="txp-sign" style="white-space:pre">${txSign()}</span></td><td rowspan="2" style="width:4%">결<br>재</td><td>계</td><td>교무</td><td>교감</td></tr><tr><td style="height:46px"></td><td></td><td style="vertical-align:top;text-align:right;font-size:11px">전결</td></tr></table>
+   <table><tr class="g"><td style="width:17%">작성 사유</td><td>기간</td><td style="width:22%">교사명</td></tr><tr><td id="txp-why">${esc(F.why)}</td><td id="txp-per">${esc(txPeriod())}</td><td>${esc(z.me)} (인)</td></tr></table>
+   <table style="margin-top:-1px"><colgroup>${W.map(w => `<col style="width:${w}%">`).join('')}</colgroup><tr class="g"><td colspan="5">결 강 내 용</td><td colspan="2" class="bl">보 강 내 용</td><td colspan="6" class="bl">교 체 내 용</td></tr><tr class="g">${['월일', '요일', '교시', '학년반', '과목', '수업내용', '보강 교사', '월일', '요일', '교시', '학년반', '과목', '교체 교사'].map((x, j) => `<td class="${j === 5 || j === 7 ? 'bl' : ''}">${x}</td>`).join('')}</tr>${body}<tr><td colspan="4">학급조회·종례</td><td id="txp-home">${esc(F.home)}</td><td colspan="8" class="bl"></td></tr></table></div></div></div>`;
+}
+
+/* --- 선생님 시간표 엑셀 올리기(학교 관리자·마스터) --- */
+function txUpHTML() {
+  const z = txS(), u = z.up, term = txTerm(z.wk);
+  return `<details class="card"${u || !txBase(z.wk) ? ' open' : ''}><summary style="cursor:pointer;font-weight:700">🗂️ 선생님 시간표 올리기 (학교 관리자)</summary><div style="display:flex;flex-direction:column;gap:10px;margin-top:10px"><span class="muted">선생님별 주간시간표 엑셀을 학기마다 한 번 올려요. 첫 줄에 요일, 다음 줄에 교시, 왼쪽에 선생님 이름이 있는 표면 돼요. 같은 학교 선생님만 볼 수 있어요.</span>
+   <input type="file" accept=".xlsx,.xls" data-change="txFile" aria-label="선생님 시간표 엑셀">${u ? (u.err ? `<span class="txwarn">${esc(u.err)}</span>` : `<div class="txsum"><span><b>${esc(term.slice(0, 4))}학년도 ${txTermName(term)}</b> 선생님 ${u.t.length}명, 수업 ${u.t.reduce((a, x) => a + x[1].length, 0)}칸을 찾았어요.${u.bad.length ? `<br>엑셀에 적힌 시수와 다른 선생님: ${esc(u.bad.join(', '))}` : ''}</span><button class="btn primary" data-act="txUpSave">${txBase(z.wk) ? '이 시간표로 바꾸기' : '저장하기'}</button></div>`) : ''}</div></details>`;
+}
+function txParse(A) {
+  const h = A.findIndex(r => TX_DN.filter(d => r.some(v => String(v).trim() === d)).length >= 5); if (h < 0) throw new Error('요일(월~금)이 있는 줄을 찾지 못했어요.');
+  const R = A[h], P = A[h + 1] || [], cols = [0, 0, 0, 0, 0], real = [0, 0, 0, 0, 0], C = []; let d = -1, nm = -1;
+  const last = Math.max(...P.map((v, i) => /^\d+$/.test(String(v).trim()) ? i : -1));
+  for (let i = 0; i <= last; i++) { const k = TX_DN.indexOf(String(R[i] ?? '').trim()); if (k >= 0) d = k; if (d < 0) { if (/교사|성명|이름/.test(String(R[i] ?? '').replace(/\s/g, ''))) nm = i; continue; } const n = +String(P[i] ?? '').trim(); if (n) { real[d] = n; cols[d] = n; C.push([i, d, n]); } }
+  if (nm < 0) nm = Math.max(0, C[0][0] - 1);
+  const t = [], bad = [], cls = /(?:^|\D)([1-6])(?:-(\d{1,2})|(\d{2}))(?!\d)/, get = v => { const m = String(v).match(cls); return m ? m[1] + String(m[2] || m[3]).padStart(2, '0') : ''; };
+  for (let i = h + 2; i < A.length; i++) { const m = String(A[i][nm] ?? '').trim().match(/^(.+?)\s*(?:\((\d+)\))?$/); if (!m) continue; const next = !String(A[i + 1]?.[nm] ?? '').trim() ? A[i + 1] : null, L = [];
+    for (const [c, dd, p] of C) { const v = String(A[i][c] ?? '').trim(); if (!v) continue; let g = get(v), s = v.replace(cls, ' ').replace(/\s+/g, ' ').trim(); if (!g && next) g = get(next[c] ?? ''); if (g && s) L.push([dd, p, g, s]); }
+    if (!L.length) continue; if (t.some(x => x[0] === m[1])) throw new Error(`같은 이름이 두 번 있어요: ${m[1]}`); t.push([m[1], L]); if (m[2] && +m[2] !== L.length) bad.push(`${m[1]}(${+m[2]}→${L.length})`); }
+  if (!t.length) throw new Error('선생님 수업을 찾지 못했어요. 칸에 반(예: 104)과 과목이 함께 있어야 해요.');
+  return { cols, real, t, bad };
+}
+
+/* --- 한글 파일: 학교 서식(hwpx)의 빈칸에 글자만 넣음 --- */
+let txForm;
+async function txHwpx(rows) {
+  if (!txForm) { const b = Uint8Array.from(atob(TX_FORM), c => c.charCodeAt(0)); txForm = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).json(); }
+  const z = txS(), F = z.F, X = t => String(t).replace(/[\x00-\x1f]/g, ' ').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); let s = txForm['Contents/section0.xml'];
+  const put = (r, c, v) => { const i = s.indexOf(`<hp:cellAddr colAddr="${c}" rowAddr="${r}"/>`), a = s.lastIndexOf('<hp:tc ', i); let q = s.slice(a, i); const p0 = q.match(/<hp:p [^>]*>/)[0], ch = q.match(/<hp:run charPrIDRef="(\d+)"/)[1], b = q.indexOf(p0), e = q.lastIndexOf('</hp:p>') + 7;
+    const L = Array.isArray(v) ? v : [v], p = Array.isArray(v) ? p0.replace(/paraPrIDRef="\d+"/, 'paraPrIDRef="1"') : p0; // 이름 칸은 가운데 정렬
+    s = s.slice(0, a) + q.slice(0, b) + L.map(t => `${p}<hp:run charPrIDRef="${L.length > 1 ? 17 : ch}"><hp:t>${X(t)}</hp:t></hp:run></hp:p>`).join('') + q.slice(e) + s.slice(i); };
+  s = s.replace(/결재일 : \d+년 +월 +일/, () => txSign()); if (F.why) put(3, 0, F.why); put(3, 3, txPeriod()); put(3, 7, z.me + ' (인)'); if (F.home) put(19, 4, [F.home]);
+  const C = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 15]; rows.forEach((e, i) => txRow(e).forEach((v, j) => { if (v.length) put(6 + i, C[j], v); }));
+  return txZip({ ...txForm, 'Contents/section0.xml': s });
+}
+function txCrc(b) { const T = txCrc.T ||= Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ n >>> 1 : n >>> 1; return n >>> 0; }); let c = ~0; for (const x of b) c = T[(c ^ x) & 255] ^ c >>> 8; return ~c >>> 0; }
+async function txZip(files) {
+  const te = new TextEncoder(), out = [], cd = []; let off = 0, cl = 0;
+  for (const [name, text] of Object.entries(files)) { const u = te.encode(text), m = name === 'mimetype' ? 0 : 8, b = m ? new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()) : u, n = te.encode(name), h = new DataView(new ArrayBuffer(30)), g = new DataView(new ArrayBuffer(46));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(8, m, true); h.setUint16(12, 0x21, true); h.setUint32(14, txCrc(u), true); h.setUint32(18, b.length, true); h.setUint32(22, u.length, true); h.setUint16(26, n.length, true);
+    g.setUint32(0, 0x02014b50, true); g.setUint16(4, 20, true); for (let i = 4; i < 30; i++) g.setUint8(i + 2, h.getUint8(i)); g.setUint32(42, off, true); out.push(h.buffer, n, b); cd.push(g.buffer, n); off += 30 + n.length + b.length; cl += 46 + n.length; }
+  const e = new DataView(new ArrayBuffer(22)), k = Object.keys(files).length; e.setUint32(0, 0x06054b50, true); e.setUint16(8, k, true); e.setUint16(10, k, true); e.setUint32(12, cl, true); e.setUint32(16, off, true); return new Blob([...out, ...cd, e.buffer], { type: 'application/hwp+zip' });
+}
+
+/* --- 누르기 --- */
+// 고른 수업을 그 주로 옮겨 봄. 그 주 그 시간에 같은 반 수업이 없으면 알려 줌
+async function txMove(l, date) { await txWeek(nzWeekStart(date)); const n = txAt(l.t, date, l.p); if (!n || n.c !== l.c) { toast(`${txMD(date)} ${l.p}교시에는 ${l.t} 선생님의 ${txCls(l.c)} 수업이 없어요.`); return null; } return n; }
+Object.assign(ACT, {
+  txReload: () => { S.tx = null; render(); },
+  txMode: el => { const z = txS(); z.mode = el.dataset.v; z.a = z.b = null; txDraw(); },
+  txWk: el => { const z = txS(); z.wk = nzAdd(z.wk, +el.dataset.d); if (z.mode === 'cover') z.a = null; z.b = null; if (!z.me) txPickMe(); txDraw(); },
+  txNow: () => { const z = txS(); z.wk = nzWeekStart(nzToday()); if (z.mode === 'cover') z.a = null; z.b = null; txDraw(); },
+  txWkReload: () => { const z = txS(); delete z.weeks[z.wk]; z.a = z.b = null; txDraw(); },
+  txMine: el => { const z = txS(), l = txAt(z.me, nzAdd(z.wk, +el.dataset.d), +el.dataset.p); if (!l) return; if (txUsed(l)) return toast('이미 계획서에 넣은 수업이에요. 아래에서 빼고 다시 골라 주세요.'); z.a = l; z.b = null; z.oa = z.ob = 1; txDraw(); $('.txask')?.scrollIntoView({ block: 'nearest' }); },
+  txTo: el => { const z = txS(), b = txAt(el.dataset.t, nzAdd(z.wk, +el.dataset.d), +el.dataset.p), v = b && txCheck(b); if (!v) return; z.b = b; z.w = v.w; z.ob = 1; txDraw(); $('.txsum')?.scrollIntoView({ block: 'nearest' }); },
+  txWho: el => { txS().b = el.dataset.t; txDraw(); $('.txsum')?.scrollIntoView({ block: 'nearest' }); },
+  txOff: el => { const z = txS(), k = 'o' + el.dataset.w; z[k] = (z[k] ?? 1) + 4 * el.dataset.d; txDraw(); },
+  txDate: async el => { const z = txS(), w = el.dataset.w, old = z[w]; if (!old || old.date === el.dataset.v) return; el.disabled = true; const n = await txMove(old, el.dataset.v); if (z[w] !== old) return; el.disabled = false; if (!n) return txDraw();
+    if (w === 'a') { z.a = n; z.b = null; z.oa = 1; } else { const v = txCheck(n); if (!v) { toast('그 날짜에는 시간이 겹쳐서 바꿀 수 없어요.'); return; } z.b = n; z.w = v.w; z.ob = 1; } z.wk = nzWeekStart(n.date); txDraw(); },
+  txFilt: el => { txS().filt = el.dataset.v; txDraw(); },
+  txReset: () => { const z = txS(); z.a = z.b = null; txDraw(); },
+  txAdd: () => { const z = txS(), { a, b } = z; if (!a || !b) return; const e = { id: Date.now(), k: z.mode, a }; if (z.mode === 'swap') { const all = !z.w.length; Object.assign(e, { b, A: all ? [a.t, ...txMates(a)] : [a.t], B: all ? [b.t, ...txMates(b)] : [b.t] }); } else e.who = b;
+    z.plan.push(e); txKeep(); z.a = z.b = null; txDraw(); toast('계획서에 넣었어요. 아래에서 확인하고 받을 수 있어요.'); $('#txPlan')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+  txDel: el => { const z = txS(); z.plan = z.plan.filter(e => String(e.id) !== el.dataset.v); txKeep(); z.a = z.b = null; txDraw(); },
+  txHwpx: async el => { el.disabled = true; try { const r = txSorted(), n = Math.ceil(r.length / 13); for (let i = 0; i < n; i++) { const u = URL.createObjectURL(await txHwpx(r.slice(i * 13, i * 13 + 13))), a = document.createElement('a'); a.href = u; a.download = `결보강 및 교체계획서_${txS().me}_${r[0].a.date}${n > 1 ? '_' + (i + 1) : ''}.hwpx`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 9e3); if (n > 1) await new Promise(k => setTimeout(k, 600)); } toast('한글 파일을 받았어요.'); } catch (e) { toast('파일을 만들지 못했어요: ' + e.message); } el.disabled = false; },
+  txPrint: () => { document.querySelector('#txPrint')?.remove(); const d = document.createElement('div'); d.id = 'txPrint'; d.innerHTML = document.querySelector('.txpaper').outerHTML; document.body.append(d); document.body.classList.add('txprint'); const done = () => { document.body.classList.remove('txprint'); d.remove(); }; addEventListener('afterprint', done, { once: true }); window.print(); },
+  txUpSave: async el => { const z = txS(), u = z.up; if (!u?.t) return; if (txBase(z.wk) && !armed(el, '지금 시간표를 바꿀까요? 한 번 더')) return; el.disabled = true; try { await txSaveBase(txTerm(z.wk), { cols: u.cols, real: u.real, t: u.t }); const wk = z.wk; S.tx = null; txS().wk = wk; toast('선생님 시간표를 저장했어요.'); render(); } catch (e) { el.disabled = false; toast('저장하지 못했어요: ' + e.message); } },
+});
+Object.assign(CHANGE, {
+  txMe: el => { txPickMe(el.value); txDraw(); },
+  txFile: async el => { const f = el.files[0], z = txS(); if (!f) return; try { await loadScript(DOC_LIB.xlsx); const wb = window.XLSX.read(await f.arrayBuffer(), { type: 'array' }); z.up = txParse(window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' })); } catch (e) { z.up = { err: '엑셀을 읽지 못했어요: ' + e.message }; } txDraw(); },
+});
+document.addEventListener('input', ev => { const t = ev.target, z = S.tx; if (!z || !S.user) return;
+  if (t.dataset?.txe) { const [id, j] = t.dataset.txe.split(','), e = z.plan.find(x => String(x.id) === id), v = t.textContent.trim(); if (!e) return; if (j === '4') e.a.n = v; else if (j === '5') e.memo = v; else e.b.n = v; txKeep(); }
+  else if (/^tx-(why|from|to|sign|home)$/.test(t.id)) { z.F[t.id.slice(3)] = t.value; txKeep(); $('#txp-why').textContent = z.F.why; $('#txp-per').textContent = txPeriod(); $('#txp-sign').textContent = txSign(); $('#txp-home').textContent = z.F.home; } });
+{ const _lo = ACT.logout; ACT.logout = async (...a) => { await _lo(...a); S.tx = null; }; }
+HOME_CARDS.splice(HOME_CARDS.findIndex(c => c.tab === 'list') + 1, 0, { tab: 'swap', icon: '🔄', title: '시간표 교체', short: '시간표 교체', desc: '수업 교체와 보강을 골라 결보강 계획서를 만들고, 주마다 선생님 시간표를 봐요.', roles: ['teacher', 'master'] });
+CARD_CAT.swap = 't';
+MANUAL.push({ k: 'swap', icon: '🔄', t: '시간표 교체', s: [
+  { r: 'staff', d: '수업 교체나 보강을 고르고 결보강 및 교체 계획서를 한글 파일로 받는 곳이에요.', h: '이렇게 써요', l: ['**수업 교체**나 **보강**을 누르고, 노란 줄에서 내 수업을 눌러요. 위에 뜨는 날짜를 확인해요.', '바꿀 수 있는 선생님만 남고 가능한 수업이 **주황색**으로 보여요. 누른 뒤 날짜를 확인하고 **계획서에 넣기**를 눌러요.', '작성 사유, 시각, 결재일을 넣고 **한글 파일로 받기**를 눌러요.', '시간표 위 **◀ ▶**로 다른 주를 봐요. 수업계가 나이스를 고치면 그 주 시간표에 나와요. 사이트에서 바꾼다고 시간표가 바뀌지는 않아요.'], tip: ['빗금 칸은 함께 가르치는 선생님 등을 확인해야 하는 수업이에요. 칸에 마우스를 올리거나 누르면 까닭이 나와요.'] },
+  { r: 'staff', h: '선생님 시간표 올리기 (학교 관리자)', l: ['학기마다 한 번, 선생님별 주간시간표 엑셀을 **선생님 시간표 올리기**에서 올려요.', '나이스에는 선생님 이름이 없어서 이 표로 누구 수업인지 찾아요.'] } ] });
+document.head.insertAdjacentHTML('beforeend', `<style>
+.wrap:has(#txRoot){max-width:1640px}#txRoot{display:flex;flex-direction:column;gap:14px;--tf:#FFF59A;--tc:#FB9A2B}.txme{font-weight:700}.txme select{height:40px;border:1px solid var(--line2);border-radius:10px;padding:0 10px;background:#fff}
+.txpick{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;max-width:820px}.txpick button{text-align:left;padding:20px;border:1px solid var(--line2);border-radius:14px;background:#fff;line-height:1.5}.txpick button:hover:enabled{border-color:var(--blue);background:var(--blue-bg)}.txpick button:disabled{opacity:.5}.txpick b{display:block;font-size:19px}
+.txhead,.txwk,.txleg,.txdates,.txsteps,.txform,.txli,.txsum{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.txwk b{font-size:17px}.txnav{display:flex;gap:4px}.txq{font-size:16px}.txwarn{color:#9A3412;font-size:14px}
+.txsteps{margin:0;padding:0;list-style:none;font-size:13px;color:var(--mute)}.txsteps .on{color:var(--blue);font-weight:700}.txsteps .done{color:#15803D}
+.txdates{gap:8px}.txd{min-width:84px;padding:5px 8px;border:1px solid var(--line2);border-radius:10px;background:#fff;line-height:1.35}.txd b{display:block;font-size:16px}.txd small{font-size:12px;color:var(--mute)}.txd:hover:enabled{border-color:var(--blue)}.txd.on{background:var(--blue);color:#fff}.txd.on small{color:#fff}.txd:disabled{background:#F1F3F6;color:#8A93A1;cursor:not-allowed}
+.txsum{background:var(--blue-bg);border-radius:10px;padding:10px 12px}.txsum span{flex:1 1 260px}.txli{border:1px solid var(--line);border-radius:10px;padding:6px 12px}.txli span:nth-child(2){flex:1 1 260px}.txform label{display:grid;gap:4px;font-size:13px;font-weight:500}.txform input{height:40px;border:1px solid var(--line2);border-radius:8px;padding:0 10px;background:#fff}
+.txleg{font-size:13px;gap:4px 14px}.txleg i{display:inline-block;width:15px;height:15px;border:1px solid #0003;vertical-align:-3px;margin-right:4px}.txscroll{overflow-x:auto}
+.txtt{border-collapse:separate;border-spacing:0;font-size:12px;background:#fff;min-width:1210px;width:100%;table-layout:fixed;border:1px solid #333}.txtt th,.txtt td{border-right:1px solid #D5DAE2;border-bottom:1px solid #D5DAE2;padding:0;text-align:center;height:37px;line-height:1.25;overflow-wrap:normal;letter-spacing:-.3px}.txtt thead th{background:#F1F4F9;height:26px}.txtt .e{border-right:2px solid #333}.txtt .no{width:30px;font-weight:400}.txtt .nm{width:88px;position:sticky;left:0;z-index:2;font-weight:500;font-size:13px}.txtt tbody .nm{background:#fff}.txtt small{display:block;font-size:11px;font-weight:400}.txtt thead small{display:inline}.txtt .offd{color:var(--red)}
+.txtt td b,.txtt td span{display:block;white-space:nowrap}#txPlan{scroll-margin-top:150px}.txtt td button{display:block;width:100%;height:37px;border:0;background:none;padding:0;font-size:12px;line-height:1.25;letter-spacing:-.3px;color:inherit}.txtt td button:hover{box-shadow:inset 0 0 0 2px var(--blue)}
+.txtt .me th{background:var(--tf)!important;font-weight:700}.txtt .me td{border-bottom:2px solid #333}.txtt .can th.nm{background:var(--tc)}#txRoot .off{background:#F1F3F6}#txRoot .free{background:var(--tf)}#txRoot .sel{background:#22C55E}#txRoot .ok{background:var(--tc)}#txRoot .mv{background:#DCE9FF}#txRoot .col{background:#FFF1DE}#txRoot .hat{background:repeating-linear-gradient(45deg,#FFDDB0 0 4px,#fff 4px 7px)}#txRoot .tg{box-shadow:inset 0 0 0 3px var(--blue)}.txtt .in{box-shadow:inset 0 -4px 0 var(--blue)}
+.txpaper{background:#fff;min-width:900px;max-width:1100px;padding:16px;border:1px solid var(--line2);color:#000}.txpaper table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:13px}.txpaper td{border:1px solid #000;text-align:center;height:30px;padding:1px 2px}.txpaper .g{background:#D9D9D9;font-weight:700}.txpaper .bl{border-left:3px double #000}.txpaper [contenteditable]{background:#F3F7FF}.txpaper .nb{border:0}
+@page txp{size:A4 landscape;margin:8mm}@media print{body.txprint>*:not(#txPrint){display:none!important}#txPrint{page:txp}#txPrint .txpaper{border:0;padding:0;max-width:none;min-width:0}#txPrint [contenteditable]{background:none}#txPrint .g{print-color-adjust:exact;-webkit-print-color-adjust:exact}}@media not print{#txPrint{display:none}}
+</style>`);
+const TX_FORM = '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'; // 결보강 및 교체 계획서 빈 서식(hwpx 속 글 파일 묶음, zlib)
 
 (async function start() {
   if (CONFIG.MODE === 'supabase' && !window.supabase) { $('#app').innerHTML = '<div class="login"><div class="card">Supabase 프로그램을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.<button class="btn" data-act="clearSetup">테스트 모드로 돌아가기</button></div></div>'; return; }

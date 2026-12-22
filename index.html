@@ -903,7 +903,7 @@ const SupaStore = {
     const { data, error } = await this.client().from('photo_members').select('*').eq('user_id', userId).single();
     if (error || !data) throw new Error('이 사이트를 쓸 권한이 아직 없어요. 선생님께 등록을 요청하세요.');
     if (data.status && data.status !== 'active') { await this.client().auth.signOut(); throw new Error('가입 승인을 기다리고 있어요. 담당 선생님이 승인하면 들어올 수 있어요.'); }
-    return { id: data.username, uid: userId, role: data.role, name: data.name, grade: data.grade, cls: data.class_no, num: data.number, subject: data.subject, school: data.school_code, schoolName: data.school_name, perms: data.perms || null, scope: data.scope || null, mySubjects: data.my_subjects || null };
+    return { id: data.username, uid: userId, role: data.role, name: data.name, grade: data.grade, cls: data.class_no, num: data.number, subject: data.subject, school: data.school_code, schoolName: data.school_name, perms: data.perms || null, scope: data.scope || null, mySubjects: data.my_subjects || null, infoYear: data.info_year, infoSchool: data.info_school };
   },
   async login(id, pw) {
     const { data, error } = await this.client().auth.signInWithPassword({ email: id.trim() + '@' + CONFIG.ID_DOMAIN, password: pw });
@@ -1212,11 +1212,12 @@ function libraryPage() {
   const role = S.user.role, all = S.lib || [], q = (S.filt.lQ || '').trim();
   // 선생님은 자기 교과 자료만 봄 (2026-12-11 사용자 요청). 학생은 모든 교과, 마스터는 전부
   const subj = role === 'teacher' ? S.user.subject : (S.filt.lSubj ?? '');
-  const subjects = role === 'teacher' ? [S.user.subject] : [...new Set([...CONFIG.SUBJECTS, ...all.map(x => x.subject)])];
+  const other = role === 'student' ? [...new Set(all.map(x => x.subject))].filter(x => !CONFIG.SUBJECTS.includes(x)) : [], lAll = role !== 'student' || S.filt.lAll || other.includes(subj); // 학생은 내 과목이 먼저 (2026-12-22)
+  const subjects = role === 'teacher' ? [S.user.subject] : [...new Set([...CONFIG.SUBJECTS, ...(lAll ? all.map(x => x.subject) : [])])];
   // 정렬: 정한 순서(▲▼로 바꾼 순서, 기본) / 최신순 / 오래된 순 / 이름순
   const sort = LS.get('photo-site.libSort') || 'pos', ql = q.toLowerCase();
   const cmp = { pos: (a, b) => a.sortOrder - b.sortOrder || b.createdAt - a.createdAt, new: (a, b) => b.createdAt - a.createdAt, old: (a, b) => a.createdAt - b.createdAt, name: (a, b) => a.title.localeCompare(b.title, 'ko', { numeric: true, sensitivity: 'base' }) }[sort] || ((a, b) => a.sortOrder - b.sortOrder);
-  const items = all.filter(x => (!subj || x.subject === subj) && (!ql || [x.title, x.desc, x.fileName, x.uploaderName].join(' ').toLowerCase().includes(ql))).sort(cmp);
+  const items = all.filter(x => (subj ? x.subject === subj : lAll || !other.includes(x.subject)) && (!ql || [x.title, x.desc, x.fileName, x.uploaderName].join(' ').toLowerCase().includes(ql))).sort(cmp);
   const pill = (v, label) => `<button class="pill${v === subj ? ' on' : ''}" data-act="lSubj" data-v="${esc(v)}" aria-pressed="${v === subj}">${esc(label)}${v ? ` <span style="opacity:.7">${all.filter(x => x.subject === v).length}</span>` : ''}</button>`;
   const canUp = role === 'teacher' || role === 'master';
   const pend = S.libFiles || [];
@@ -1238,7 +1239,7 @@ function libraryPage() {
     : `<div class="card"><div class="empty">${q ? '찾는 자료가 없어요.' : subj ? `${esc(subj)} 자료실에 아직 자료가 없어요.` : '아직 올라온 자료가 없어요.'}${canUp && !q ? '<br>위의 "자료 올리기"로 첫 자료를 올려 보세요.' : ''}</div></div>`;
   return `<section class="lib">
    <div class="hello"><div class="muted" style="font-size:14px">${role === 'student' ? '선생님이 올린 자료를 내려받아요' : '교과별 학습 자료'}</div><h1 style="margin:2px 0 0">📂 자료실</h1></div>
-   <div class="card"><div class="field">교과<div class="pills">${role === 'teacher' ? '' : pill('', '전체')}${subjects.map(v => pill(v, v)).join('')}</div>${role === 'teacher' ? `<span class="muted">선생님 교과(${esc(S.user.subject)}) 자료만 보여요.</span>` : ''}</div></div>
+   <div class="card"><div class="field">교과<div class="pills">${role === 'teacher' ? '' : pill('', lAll ? '전체' : '내 과목 전체')}${subjects.map(v => pill(v, v)).join('')}${other.length ? `<button type="button" class="pill" data-act="libAll">${lAll ? '내 과목만 보기' : `다른 과목 ${other.length}개도 보기`}</button>` : ''}</div>${role === 'teacher' ? `<span class="muted">선생님 교과(${esc(S.user.subject)}) 자료만 보여요.</span>` : ''}</div></div>
    ${up}
    <div class="card ltools"><div class="field">🔍 자료 찾기<div style="display:flex;gap:6px;max-width:640px"><input id="libQ" value="${esc(q)}" placeholder="제목, 설명, 파일 이름, 선생님 이름" enterkeyhint="search" data-enter="lFind" style="flex:1;min-width:0"><button type="button" class="btn primary" data-act="lFind">찾기</button>${q ? '<button type="button" class="btn" data-act="lFindClear">✕ 지우기</button>' : ''}</div></div>
    <div class="field">정렬<div class="pills">${[['pos', '정한 순서'], ['new', '최신순'], ['old', '오래된 순'], ['name', '이름순']].map(([v, l]) => `<button type="button" class="pill${v === sort ? ' on' : ''}" data-act="libSort" data-v="${v}" aria-pressed="${v === sort}">${l}</button>`).join('')}</div>${canUp ? `<span class="muted">${sort === 'pos' ? '내가 올린 자료는 ▲▼로 위치를 바꿀 수 있어요.' : '▲▼로 위치를 바꾸려면 "정한 순서"를 고르세요.'}</span>` : ''}</div>
@@ -1291,7 +1292,7 @@ function render() {
   if (!tabs.some(t => t[0] === S.tab) && S.tab !== 'manual') S.tab = tabs[0][0];
   const who = S.user.role === 'student' ? userName(S.user.id) : S.user.role === 'teacher' ? `${S.user.name} (${S.user.subject})` : S.user.role === 'office' ? `${S.user.name} (행정실)` : '마스터';
   const body = { home: homePage, board: boardPage, library: libraryPage, approve: approvePage, mkstu: mkStuPage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage, after: afterPage, perms: permsPage, tasks: tasksPage, notice: noticePage, wrong: wrongPage, record: recordPage, msg: mzPage, vault: vaultPage, chreq: chreqPage, sitefb: siteFbPage, subjects: subjectsPage, school: schoolPage, mysubj: mySubjPage, manual: () => manualPage() }[S.tab]();
-  app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로"><span class="logo" aria-hidden="true">📒</span>학교 활동 모음집</button><nav class="tabs" aria-label="메뉴">${backBtnHTML()}${tabs.map(([k, l, ic, ct], i) => `${i === 1 ? yearTabHTML() : ''}${i > 1 && ct !== tabs[i - 1][3] ? '<span class="tsep" aria-hidden="true"></span>' : ''}<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}"><span class="ti" aria-hidden="true">${ic}</span><span>${l}</span></button>`).join('')}</nav><div class="who"><span>${S.user.role !== 'master' ? `<button type="button" class="linkbtn" data-act="mySch" title="내 학교 보기·바꾸기" style="font-weight:700;padding:0">🏫 ${esc(S.user.schoolName || '학교 없음')}</button> · ` : ''}${esc(who)}${tSubjPick()}</span><button class="btn sm${S.myInfo ? ' on' : ''}" data-act="myInfo">👤 내 정보</button><button class="btn sm" data-act="logout">로그아웃</button><button class="btn sm manbtn${S.tab === 'manual' ? ' on' : ''}" data-act="tab" data-v="manual">📖 <span class="mbl">사용 </span>설명서</button></div></header>${manWrap(`<div class="wrap">${yearBanner()}${S.user.first && !S.firstLater ? firstView() : `${S.user.mustPw && !S.mustLater && !S.myPw ? mustPwView() : ''}${S.myPw ? myPwView() : ''}${S.mySch ? mySchView() : ''}${body}`}</div>`)}`;
+  app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로"><span class="logo" aria-hidden="true">📒</span>학교 활동 모음집</button><nav class="tabs" aria-label="메뉴">${backBtnHTML()}${tabs.map(([k, l, ic, ct], i) => `${i === 1 ? yearTabHTML() : ''}${i > 1 && ct !== tabs[i - 1][3] ? '<span class="tsep" aria-hidden="true"></span>' : ''}<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}"><span class="ti" aria-hidden="true">${ic}</span><span>${l}</span></button>`).join('')}</nav><div class="who"><span>${S.user.role !== 'master' ? `<button type="button" class="linkbtn" data-act="mySch" title="내 학교 보기·바꾸기" style="font-weight:700;padding:0">🏫 ${esc(S.user.schoolName || '학교 없음')}</button> · ` : ''}${esc(who)}${tSubjPick()}</span><button class="btn sm${S.myInfo ? ' on' : ''}" data-act="myInfo">👤 내 정보</button><button class="btn sm" data-act="logout">로그아웃</button><button class="btn sm manbtn${S.tab === 'manual' ? ' on' : ''}" data-act="tab" data-v="manual">📖 <span class="mbl">사용 </span>설명서</button></div></header>${manWrap(`<div class="wrap">${yearBanner()}${S.user.first && !S.firstLater ? firstView() : biNeed() && S.tab !== 'manual' ? (S.myPw ? myPwView() : '') + (S.mySch ? mySchView() : '') + biView() : `${S.user.mustPw && !S.mustLater && !S.myPw ? mustPwView() : ''}${S.myPw ? myPwView() : ''}${S.mySch ? mySchView() : ''}${body}`}</div>`)}`;
   manAfter(); hydrate(); boardLive();
 }
 async function hydrate() {
@@ -5961,6 +5962,9 @@ function mzPage() {
   else center = `<div class="card mzcenter mzwel"><div style="font-size:44px">💬</div><b style="font-size:18px">대화방이나 쪽지를 골라 주세요</b><div class="muted">왼쪽 목록에서 한 번 누르면 여기에 열리고, 두 번 누르면 새 창으로 열려요.<br>붙임 파일은 학교 인터넷에서만 올리고 받을 수 있어요.</div>${mzWhereChip()}</div>`;
   return `<div class="mzwrap${right ? '' : ' two'}${v ? ' has' : ''}">${mzPanelHTML(false)}${center}${right}</div>`;
 }
+// 붙임이 잠긴 까닭: 학교 인터넷 등록 전 / 등록된 인터넷이 아님 / 확인 못 함. 학교 관리자·마스터는 등록 화면으로 바로 감
+function mzNetChip(w) { if (w.err) return `<span class="chip y" title="${esc(w.err)}">⚠️ 학교 인터넷인지 확인하지 못했어요</span>`; const t = w.nets === 0 ? '학교 인터넷 등록 전이에요' : '등록된 학교 인터넷이 아니에요'; return S.user.role === 'master' || can('admin') ? `<button type="button" class="btn sm" data-act="mzGoNet">🔒 ${t} · 등록하러 가기</button>` : `<span class="chip y">🔒 ${t}</span>`; }
+ACT.mzGoNet = () => { if (MZ_POP) return toast('원래 창의 ⚙️ 학교 설정 → 💬 메신저에서 등록해 주세요.'); S.ssTab = 'msg'; S.mzAd = null; ACT.tab({ dataset: { v: 'school' } }); };
 function mzWhereChip() { const w = mzS().where; if (!w) return ''; return w.atSchool ? '<span class="chip g">🏫 학교 인터넷 · 붙임 가능</span>' : `<span class="chip y" title="${esc(w.err || '')}">🏠 학교 밖 · 붙임은 학교에서</span>`; }
 
 // 대화방
@@ -5999,7 +6003,7 @@ function mzAttBar(ctx, can = true) {
   const z = mzS(), w = z.where, A = z.att[ctx] || [], away = w && !w.atSchool, dis = away || !can;
   const tip = !can ? '이 방은 학생이 파일을 붙일 수 없어요' : away ? '붙임 파일은 학교 인터넷에서만 올릴 수 있어요' : '';
   return `<div class="mzatt">${A.length ? `<div class="mzattl">${A.map((a, i) => `<span class="mzach${a.st === 'err' ? ' bad' : ''}">${a.st === 'up' ? '⏳' : a.st === 'err' ? '⚠️' : mzFileIcon(a.name)} ${esc(a.name)}${a.size ? ' · ' + fileSize(a.size) : ''}${a.st === 'err' ? ` (${esc(a.err || '실패')})` : ''}<button type="button" class="linkbtn" data-act="mzAttDel" data-c="${esc(ctx)}" data-i="${i}" aria-label="빼기">✕</button></span>`).join('')}</div>` : ''}
-   <div class="mzattb"><span class="muted">📎 붙이기</span><label class="btn sm${dis ? ' dis' : ''}" title="${esc(tip || '내 컴퓨터에서 고르기 (여러 개 가능)')}">💻 컴퓨터에서<input type="file" multiple hidden data-change="mzPickFile" data-c="${esc(ctx)}"${dis ? ' disabled' : ''}></label><button type="button" class="btn sm${dis ? ' dis' : ''}" data-act="mzFrom" data-k="lib" data-c="${esc(ctx)}" title="${esc(tip)}"${dis ? ' disabled' : ''}>📂 자료실에서</button><button type="button" class="btn sm${dis ? ' dis' : ''}" data-act="mzFrom" data-k="photo" data-c="${esc(ctx)}" title="${esc(tip)}"${dis ? ' disabled' : ''}>🗂️ ${S.user.role === 'student' ? '내가 올린 자료' : '학생이 올린 자료'}에서</button>${away ? '<span class="chip y">🔒 학교에서만</span>' : '<span class="muted mzdd">또는 파일을 끌어다 놓기</span>'}<span class="chip mzc">${MZ_BIG}</span></div></div>`;
+   <div class="mzattb"><span class="muted">📎 붙이기</span><label class="btn sm${dis ? ' dis' : ''}" title="${esc(tip || '내 컴퓨터에서 고르기 (여러 개 가능)')}">💻 컴퓨터에서<input type="file" multiple hidden data-change="mzPickFile" data-c="${esc(ctx)}"${dis ? ' disabled' : ''}></label><button type="button" class="btn sm${dis ? ' dis' : ''}" data-act="mzFrom" data-k="lib" data-c="${esc(ctx)}" title="${esc(tip)}"${dis ? ' disabled' : ''}>📂 자료실에서</button><button type="button" class="btn sm${dis ? ' dis' : ''}" data-act="mzFrom" data-k="photo" data-c="${esc(ctx)}" title="${esc(tip)}"${dis ? ' disabled' : ''}>🗂️ ${S.user.role === 'student' ? '내가 올린 자료' : '학생이 올린 자료'}에서</button>${away ? mzNetChip(w) : '<span class="muted mzdd">또는 파일을 끌어다 놓기</span>'}<span class="chip mzc">${MZ_BIG}</span></div></div>`;
 }
 function mzRoomInfo(id) {
   const z = mzS(), r = (z.rooms || []).find(x => x.id === id), mem = z.mem[id] || [], me = mzMe(); if (!r) return '<div class="card mzinfo"></div>';
@@ -6624,6 +6628,77 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 @media (max-width:760px){.mzwrap,.mzwrap.two{grid-template-columns:minmax(0,1fr);height:calc(100dvh - 190px);min-height:380px}.mzwrap.has>.mzp{display:none}.mzwrap:not(.has)>.mzcenter{display:none}.mzback{display:inline-flex}.mzhint,.mzdd{display:none}.mzm{max-width:92%}.mzchead{padding:10px 12px;flex-wrap:wrap}.mzwrap .mzinfo{display:none}}
 .chip.g{background:#E9F9E6;color:#15803D}.chip.y{background:#FFF6D6;color:#8A6100}.chip.o{background:#FDF0E6;color:#C2410C}.chip.r{background:#FDECEC;color:#B42318}.mzattb label.btn{display:inline-flex;align-items:center}.mzinfo .chip,.card>.chip{align-self:flex-start}
 @media (max-width:760px){body.mztab #sfb{display:none!important}}
+</style>`);
+
+/* ===================================================================
+   📝 기초정보 입력 (2026-12-22): 처음 로그인할 때와 매년 3월 1일 뒤 첫 로그인 때 자기 과목을 고름 (학생·모든 선생님)
+   DB: supabase/migration_basic_info_1222.sql · photo_members.info_year(고른 학년도)·info_school(그때 학교), RPC photo_basic_info
+   학생 과목 = my_subjects, 선생님 과목 = scope (학교 관리자가 정한 학년·반은 그대로 둠)
+   =================================================================== */
+const biNeed = () => { const u = S.user; return !!u && ['student', 'teacher'].includes(u.role) && u.infoYear !== undefined && !MZ_POP && (!u.infoYear || u.infoYear < curYear() || (u.infoSchool || '') !== (u.school || '')); };
+function biState() {
+  const u = S.user, y = curYear(); if (S.bi && S.bi.y === y && S.bi.id === u.id) return S.bi;
+  const last = u.role === 'student' ? (Array.isArray(u.mySubjects) ? u.mySubjects : []) : tSubjects(u);
+  return S.bi = { y, id: u.id, q: '', all: false, last, sel: (u.role === 'teacher' || !u.infoYear) ? [...last] : [] }; // 새 학년도가 되면 학생은 처음부터 다시 고름. 학교 목록에 없는 예전 과목도 남겨 둠(그 과목 자료가 갑자기 안 보이지 않게)
+}
+function biListHTML() {
+  const b = biState(), u = S.user, st = u.role === 'student', q = b.q.trim().toLowerCase(), items = sbItems(u.school), inG = x => !x.g || !u.grade || x.g.includes(+u.grade);
+  let L = items; if (st && !b.all && !q) { L = items.filter(inG); if (!L.length) L = items; }
+  L = L.filter(x => !q || x.n.toLowerCase().includes(q));
+  return L.map(x => { const on = b.sel.includes(x.n); return `<button type="button" class="pill${on ? ' on' : ''}" data-act="biTog" data-v="${esc(x.n)}" aria-pressed="${on}">${on ? '✓ ' : ''}${esc(x.n)}${x.g && (!st || b.all || q) ? ` <small>${x.g.join('·')}학년</small>` : ''}</button>`; }).join('') || '<span class="muted">찾는 과목이 없어요.</span>';
+}
+const biPickHTML = () => { const b = biState(); return b.sel.length ? b.sel.map(x => `<span class="bichip">${esc(x)}<button type="button" class="linkbtn" data-act="biTog" data-v="${esc(x)}" aria-label="${esc(x)} 빼기">✕</button></span>`).join('') : '<span class="muted">아직 고른 과목이 없어요.</span>'; };
+function biView() {
+  const b = biState(), u = S.user, st = u.role === 'student', again = !!u.infoYear && u.infoYear < curYear(), gone = again && st ? b.last : [];
+  return `<section class="card bicard noprint" aria-label="기초정보 입력"><h2 style="margin:0">📝 기초정보 입력</h2>
+   <p style="margin:0">${again ? `🌸 <b>${b.y}학년도</b>가 시작됐어요. ` : `${esc(u.name || '')}님, 반가워요! `}${st ? '이번 학년도에 <b>듣는 과목</b>을 모두 골라 주세요.' : '이번 학년도에 <b>가르치는 과목</b>을 모두 골라 주세요.'}</p>
+   <div class="biwho">🏫 ${esc(u.schoolName || '학교 없음')}${st ? ` · <b>${esc(u.grade ?? '?')}학년 ${esc(u.cls ?? '?')}반 ${esc(u.num ?? '?')}번</b>` : ''} · ${esc(u.name || '')}${st ? `<div class="muted" style="font-size:13px">학년·반·번호가 다르면 위쪽 <b>👤 내 정보</b>에서 바꿔 달라고 신청해 주세요.${again ? ' 새 학년 과목이 안 보이면 <b>다른 학년 과목도 보기</b>를 눌러요.' : ''}</div>` : ''}</div>
+   ${gone.length ? `<div class="muted" style="font-size:13px">지난번에 고른 과목: ${gone.map(esc).join(', ')}</div>` : ''}
+   <div class="field"><span>고른 과목 <span id="biN">${b.sel.length}개</span></span><div class="bipick" id="biPick">${biPickHTML()}</div></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="biQ" value="${esc(b.q)}" placeholder="🔍 과목 이름 찾기" aria-label="과목 이름 찾기" autocomplete="off">${st && u.grade ? `<button type="button" class="btn sm" data-act="biAll">${b.all ? `${esc(u.grade)}학년 과목만 보기` : '다른 학년 과목도 보기'}</button>` : ''}</div>
+   <div class="pills bilist" id="biList">${biListHTML()}</div>
+   <div class="actions"><button type="button" class="btn primary big" data-act="biSave" id="biGo"${b.sel.length ? '' : ' disabled'}>✅ 저장하고 시작하기</button>${!st && can('admin') ? '<button type="button" class="btn" data-act="biNone">맡은 과목이 없어요</button>' : ''}</div>
+   <p class="muted" style="margin:0;font-size:13px">${st ? '고른 과목이 자료실, 사진 올리기, 내 파일, 활동 보드, 할 일에 나와요. 나중에 <b>⚙️ 설정</b>에서 바꿀 수 있어요.' : '고른 과목이 자료실, 활동 보드, 활동 내기, 세특 등에 나와요. 저장한 뒤에는 학교 관리자가 <b>⚙️ 학교 설정</b>에서 바꿔 줄 수 있어요.'} 매년 3월 1일이 지나면 다시 물어봐요.</p></section>`;
+}
+async function biSend(list) {
+  const u = S.user; let y = curYear();
+  if (CONFIG.MODE === 'supabase') { const { data, error } = await Store.client().rpc('photo_basic_info', { p_subjects: list }); if (error) throw new Error(error.message); Object.assign(u, await Store.member(u.uid)); y = Math.max(y, +data || 0); }
+  else { const d = sbLocal(), x = { infoYear: y, infoSchool: u.school || '' }; if (list.length) { if (u.role === 'student') x.mySubjects = list; else { const old = tScope(u) || []; x.scope = list.flatMap(s => { const e = old.filter(o => o.s === s); return e.length ? e : [{ s }]; }); x.subject = list[0]; } }
+    d.sbUsers = d.sbUsers || {}; d.sbUsers[u.id] = { ...(d.sbUsers[u.id] || {}), ...x }; LocalStore.save(d); Object.assign(u, x); }
+  u.infoYear = y; u.infoSchool = u.school || ''; if (u.role === 'teacher' && list.length) LS.set('photo-site.tSubj', list[0]);
+  S.bi = null; S.myS = null; S.tab = 'home'; sbApply(); await reload(); scrollTo(0, 0);
+}
+const biDraw = () => { const b = biState(), l = $('#biList'); if (!l) return; l.innerHTML = biListHTML(); $('#biPick').innerHTML = biPickHTML(); $('#biN').textContent = b.sel.length + '개'; $('#biGo').disabled = !b.sel.length; };
+Object.assign(ACT, {
+  biTog: el => { const b = biState(), v = el.dataset.v; b.sel = b.sel.includes(v) ? b.sel.filter(x => x !== v) : [...b.sel, v]; biDraw(); },
+  biAll: () => { const b = biState(); b.all = !b.all; render(); },
+  biSave: async el => { const b = biState(); if (!b.sel.length) return toast('과목을 하나 이상 골라 주세요.'); el.disabled = true; const names = sbFor(S.user.school), n = b.sel.length;
+    try { await biSend([...names.filter(x => b.sel.includes(x)), ...b.sel.filter(x => !names.includes(x))]); toast(`🎉 과목 ${n}개를 저장했어요.`); } catch (e) { el.disabled = false; toast('저장하지 못했어요: ' + e.message); } },
+  biNone: async el => { if (!armed(el, '과목 없이 시작할까요? 한 번 더')) return; try { await biSend([]); toast('저장했어요.'); } catch (e) { toast('저장하지 못했어요: ' + e.message); } },
+  libAll: () => { S.filt.lAll = !S.filt.lAll; S.filt.lSubj = ''; render(); },
+});
+document.addEventListener('input', e => { if (e.target.id === 'biQ') { biState().q = e.target.value; const l = $('#biList'); if (l) l.innerHTML = biListHTML(); } });
+{ const _t = ACT.tab; ACT.tab = el => { if (biNeed() && !['home', 'manual'].includes(el.dataset.v)) return toast('먼저 기초정보에서 과목을 골라 주세요.'); return _t(el); }; }
+{ const _lo = ACT.logout; ACT.logout = async (...a) => { await _lo(...a); S.bi = null; }; }
+if (CONFIG.MODE !== 'supabase') { const _sl = sbLoad; sbLoad = async function () { await _sl(); if (S.user) { const m = sbMergeLocal(S.user); S.user.infoYear = m.infoYear || null; S.user.infoSchool = m.infoSchool || ''; } }; }
+
+/* --- 고른 과목 반영 --- */
+// 지난 학년도를 볼 때는 그 해에 올린 과목으로 (과목을 새로 골라도 지난 자료가 가려지지 않게)
+{ const _sa = sbApply; sbApply = function () { _sa(); const u = S.user; if (u?.role !== 'student' || !isPastYear()) return; const y = viewYear(), own = [...new Set((S.rawFiles || []).filter(f => f.createdAt && acYear(f.createdAt) === y && f.subject).map(f => f.subject))]; if (own.length) CONFIG.SUBJECTS = own; };
+  const _sp = splitFiles; splitFiles = function (...a) { const r = _sp.apply(this, a); if (S.user?.role === 'student') sbApply(); return r; }; }
+const biMine = s => { const u = S.user, m = u?.mySubjects; return !s || u?.role !== 'student' || isPastYear() || !Array.isArray(m) || !m.length || m.includes(s); };
+// 제출 현황: 그 과목을 듣는 학생만 셈 (아직 안 고른 학생과 이미 낸 학생은 그대로)
+{ const _ts = taskStudents; taskStudents = function (t) { const L = _ts(t); if (!t.subject || (t.createdAt && acYear(t.createdAt) !== curYear())) return L; let sub; return L.filter(u => !Array.isArray(u.mySubjects) || !u.mySubjects.length || u.mySubjects.includes(t.subject) || (t.id && (sub ||= taskSubs(t)).has(u.id))); }; }
+// 할 일: 내 과목이 아닌 활동은 아래에 접어 둠
+{ const _ot = openTasksForMe; openTasksForMe = () => _ot().filter(t => biMine(t.subject));
+  const _st = tasksStudent; tasksStudent = function () { const all = S.tasks || [], mine = all.filter(t => biMine(t.subject) || myTaskFiles(t).length), rest = all.filter(t => !mine.includes(t)); if (!rest.length) return _st();
+    const part = l => { S.tasks = l; try { return _st(); } finally { S.tasks = all; } };
+    return part(mine) + `<details class="card" style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">내 과목이 아닌 활동 ${rest.length}개</summary><div class="muted" style="font-size:13px;margin:6px 0">이 과목을 듣는다면 ⚙️ 설정에서 과목을 넣어 주세요.</div>${part(rest)}</details>`; }; }
+MANUAL.push({ k: 'basicinfo', icon: '📝', t: '기초정보 입력', s: [
+  { r: 'all', d: '처음 로그인할 때와 매년 3월 1일이 지나 처음 로그인할 때 나오는 화면이에요.', h: '이렇게 써요', l: ['학생은 **듣는 과목**, 선생님은 **가르치는 과목**을 눌러 고르고 **저장하고 시작하기**를 눌러요.', '고른 과목이 자료실, 사진 올리기, 활동 보드, 할 일에 나와요.', '학생은 **⚙️ 설정**에서 언제든 바꿔요. 선생님은 학교 관리자가 **⚙️ 학교 설정**에서 바꿔 줘요.'] } ] });
+document.head.insertAdjacentHTML('beforeend', `<style>
+.bicard{max-width:860px;margin:10px auto;display:flex;flex-direction:column;gap:14px}.biwho{background:#F6F9FD;border-radius:12px;padding:10px 14px;line-height:1.7}.bipick{display:flex;flex-wrap:wrap;gap:6px;border:1px solid var(--line2);border-radius:14px;padding:8px 10px;min-height:46px;align-items:center;font-weight:400;max-height:150px;overflow:auto}
+.bichip{background:var(--blue-bg);color:var(--blue);border-radius:99px;padding:4px 8px 4px 13px;font-size:14px;font-weight:700}.bichip .linkbtn{color:inherit;font-size:13px;padding:0 4px}.bilist{max-height:46vh;overflow:auto;padding:4px 2px}.bilist .pill{min-height:40px;padding:0 15px;font-size:15px}.bilist .pill small{font-weight:500;opacity:.7}#biQ{height:40px;border:1px solid var(--line2);border-radius:12px;padding:0 14px;font:inherit;font-size:15px;flex:1 1 220px;max-width:340px}
 </style>`);
 
 (async function start() {

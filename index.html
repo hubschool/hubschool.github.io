@@ -7428,7 +7428,8 @@ const txSign = () => { const s = txS().F.sign; return s ? `결재일 : ${+s.slic
 const txSorted = () => [...txS().plan].sort((x, y) => x.a.date.localeCompare(y.a.date) || x.a.p - y.a.p);
 const txCell = l => [txMD(l.date), TX_DN[l.d], String(l.p), txCls(l.c), l.n || l.s];
 const txRow = e => [...txCell(e.a), ...(e.k === 'swap' ? ['', '', ...txCell(e.b), e.B.map(t => t + ' (인)')] : [e.memo || '', [e.who + ' (인)'], '', '', '', '', '', ''])];
-const txLines = () => txSorted().flatMap(e => e.k === 'swap3' ? [[e.a, e.b, e.B], [e.b, e.c, e.C], [e.c, e.a, e.A]].map(([a, b, B], i) => ({ id: e.id + ':' + i, k: 'swap', a, b, B })) : [e]);
+// 계획서 한 줄 = 두 시간을 맞바꾸기 한 번. 셋이 교체는 두 번이면 끝나고, 셋째 줄까지 적으면 원래대로 돌아감(사용자 2026-12-23)
+const txLines = () => txSorted().flatMap(e => e.k === 'swap3' ? [[e.a, e.b, e.B], [e.b, e.c, e.C]].map(([a, b, B], i) => ({ id: e.id + ':' + i, k: 'swap', a, b, B })) : [e]);
 function txPlanHTML() {
   const z = txS(), F = z.F; if (!z.plan.length) return '<div class="card"><b class="txq">결보강 및 교체 계획서</b><span class="muted">위에서 수업을 골라 넣으면 여기에 학교 서식대로 채워져요.</span></div>';
   const r = txSorted(), q = txLines(), W = [4.6, 5, 5.4, 7, 12.3, 12.3, 10.4, 5, 4.8, 5.5, 6.2, 11, 10.6], f = (k, n, t, x = '') => `<label>${n}<input id="tx-${k}" type="${t}" value="${esc(F[k])}" ${x}></label>`;
@@ -7523,7 +7524,7 @@ document.addEventListener('input', ev => { const t = ev.target, z = S.tx; if (!z
 HOME_CARDS.splice(HOME_CARDS.findIndex(c => c.tab === 'list') + 1, 0, { tab: 'swap', icon: '🔄', title: '시간표 교체', short: '시간표 교체', desc: '수업 교체와 보강을 골라 결보강 계획서를 만들고, 주마다 선생님 시간표를 봐요.', roles: ['teacher', 'master'] });
 CARD_CAT.swap = 't';
 MANUAL.push({ k: 'swap', icon: '🔄', t: '시간표 교체', s: [
-  { r: 'staff', d: '수업 교체나 보강을 고르고 결보강 및 교체 계획서를 한글 파일로 받는 곳이에요.', h: '이렇게 써요', l: ['**수업 교체**나 **보강**을 누르고, 노란 줄에서 내 수업을 눌러요. 위에 뜨는 날짜를 확인해요.', '바꿀 수 있는 선생님만 남고 가능한 수업이 **주황색**으로 보여요. 누른 뒤 날짜를 확인하고 **계획서에 넣기**를 눌러요.', '작성 사유, 시각, 결재일을 넣고 **한글 파일로 받기**를 눌러요.', '받은 계획서를 **수업계에 제출**해요. 받은 계획서는 다음에 열 때 비워지고, 교체 내역은 어디에도 남지 않아요.', '시간표 위 **◀ ▶**로 다른 주를 봐요. 수업계가 나이스를 고치면 그 주 시간표에 나와요. 사이트에서 바꾼다고 시간표가 바뀌지는 않아요.'], tip: ['맞교환할 선생님이 없으면 **🔁 셋이 교체**를 눌러요. 같은 반을 가르치는 세 분이 자리를 돌려 바꾸고, 계획서에는 바뀌는 시간마다 한 줄씩 3줄이 들어가요.', '빗금 칸은 함께 가르치는 선생님 등을 확인해야 하는 수업이에요. 칸에 마우스를 올리거나 누르면 까닭이 나와요.'] },
+  { r: 'staff', d: '수업 교체나 보강을 고르고 결보강 및 교체 계획서를 한글 파일로 받는 곳이에요.', h: '이렇게 써요', l: ['**수업 교체**나 **보강**을 누르고, 노란 줄에서 내 수업을 눌러요. 위에 뜨는 날짜를 확인해요.', '바꿀 수 있는 선생님만 남고 가능한 수업이 **주황색**으로 보여요. 누른 뒤 날짜를 확인하고 **계획서에 넣기**를 눌러요.', '작성 사유, 시각, 결재일을 넣고 **한글 파일로 받기**를 눌러요.', '받은 계획서를 **수업계에 제출**해요. 받은 계획서는 다음에 열 때 비워지고, 교체 내역은 어디에도 남지 않아요.', '시간표 위 **◀ ▶**로 다른 주를 봐요. 수업계가 나이스를 고치면 그 주 시간표에 나와요. 사이트에서 바꾼다고 시간표가 바뀌지는 않아요.'], tip: ['맞교환할 선생님이 없으면 **🔁 셋이 교체**를 눌러요. 같은 반을 가르치는 세 분이 자리를 돌려 바꾸고, 계획서에는 두 줄이 들어가요. 첫 줄은 나와 둘째 선생님, 둘째 줄은 둘째와 셋째 선생님이에요.', '빗금 칸은 함께 가르치는 선생님 등을 확인해야 하는 수업이에요. 칸에 마우스를 올리거나 누르면 까닭이 나와요.'] },
   { r: 'staff', h: '선생님 시간표 올리기 (학교 관리자)', l: ['학기마다 한 번, 선생님별 주간시간표 엑셀을 **선생님 시간표 올리기**에서 올려요.', '나이스에는 선생님 이름이 없어서 이 표로 누구 수업인지 찾아요.'] } ] });
 document.head.insertAdjacentHTML('beforeend', `<style>
 .wrap:has(#txRoot){max-width:1640px}#txRoot{display:flex;flex-direction:column;gap:14px;--tf:#FFF59A;--tc:#FB9A2B}.txme{font-weight:700}.txme select{height:40px;border:1px solid var(--line2);border-radius:10px;padding:0 10px;background:#fff}

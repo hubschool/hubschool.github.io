@@ -8228,9 +8228,10 @@ function cgCheck(G) {
 function cgSetPage() {
   const sc = cgSchool(); if (!sc) return `<div class="card"><b style="font-size:18px">🎓 고교학점제 설정</b><p class="muted" style="margin:0">고등학교가 아직 없어요. 고등학교 계정이 생기면 쓸 수 있어요.</p></div>`;
   const z = cgS(); if (!z.G) { setTimeout(() => S.cg === z && !z.ld && (z.ld = 1, cgLoad().finally(() => z.ld = 0)), 0); return '<div class="card muted">수업반을 받아 오고 있어요…</div>'; }
-  return `<div id="cgRoot"><div id="cgTop">${cgTopHTML()}</div><div class="cgw"><div id="cgList">${cgListHTML()}</div><div id="cgEd">${cgEdHTML()}</div></div></div>`;
+  return `<div id="cgRoot"><div id="cgTop">${cgTopHTML()}</div>${z.view ? '<div id="bbSlot"></div></div>' : `<div class="cgw"><div id="cgList">${cgListHTML()}</div><div id="cgEd">${cgEdHTML()}</div></div></div>`}`;
 }
 function cgDraw(part) {
+  if (cgS().view) part = 'top';
   if (!$('#cgRoot') || S.tab !== 'cgset') return render(); const a = document.activeElement, id = a?.id, v = a?.value, sc = [...document.querySelectorAll('.cgst,.cgl')].map(e => e.scrollTop);
   $('#cgTop').innerHTML = cgTopHTML(); if (part !== 'top') { $('#cgList').innerHTML = cgListHTML(); if (part !== 'list') $('#cgEd').innerHTML = cgEdHTML(); }
   document.querySelectorAll('.cgst,.cgl').forEach((e, i) => e.scrollTop = sc[i] || 0); const n = id && document.getElementById(id); if (n && n !== document.activeElement) { n.focus({ preventScroll: true }); if (n.tagName === 'INPUT' && n.type !== 'checkbox' && n.type !== 'file' && id !== 'cgTn') n.value = v; }
@@ -8238,10 +8239,10 @@ function cgDraw(part) {
 function cgTopHTML() {
   const z = cgS(), ck = z.G.length ? cgCheck(z.G) : [], u = z.undo.at(-1);
   return `<div class="card"><div class="cgrow"><b style="font-size:20px">🎓 고교학점제 설정</b>${S.user.role === 'master' ? `<label class="cgin">학교 <select data-change="cgSch">${opts(cgSchools(), cgSchool().code)}</select></label>` : `<span class="chip">🏫 ${esc(cgSchool().name)}</span>`}<label class="cgin">학기 <select data-change="cgTerm">${opts(cgTerms().map(t => [t, cgTermN(t)]), z.term)}</select></label><span class="muted" role="status">${z.busy ? '저장하고 있어요…' : z.G.length ? '고치면 바로 저장돼요.' : ''}</span></div>
-   <div class="pills"><button class="pill on" aria-current="page">수업반 명단</button><button class="pill" disabled>수업 선택 (준비 중)</button><button class="pill" disabled>분반 실행 (준비 중)</button></div>
+   <div class="pills"><button class="pill${z.view ? '' : ' on" aria-current="page'}" data-act="cgView" data-v="">수업반 명단</button><button class="pill" disabled>수업 선택 (준비 중)</button><button class="pill${z.view ? ' on" aria-current="page' : ''}" data-act="cgView" data-v="bb">분반 실행</button></div>
    ${z.err ? `<div class="cgwarn">${esc(z.err)} <button class="btn sm" data-act="cgRe">다시 받기</button></div>` : ''}
-   <div class="actions"><button class="btn primary" data-act="cgNew">➕ 수업반 만들기</button><button class="btn" data-act="cgTpl">📥 엑셀 받기 (${z.G.length ? '지금 명단' : '양식'})</button><label class="btn" style="display:inline-flex;align-items:center">📤 엑셀 올리기<input type="file" accept=".xlsx,.xls" class="hidden" data-change="cgFile"></label>${u ? `<button class="btn" data-act="cgUndo">↩ 되돌리기: ${esc(u.label)}</button>` : ''}</div>
-   ${ck.length ? `<details class="cgwarn" ${z.ckOpen === false ? '' : 'open'}><summary data-act="cgCk">확인할 것 ${ck.length}가지</summary><ul>${ck.map(x => `<li>${x}</li>`).join('')}</ul></details>` : ''}</div>${cgUpHTML()}`;
+   ${z.view ? '' : `<div class="actions"><button class="btn primary" data-act="cgNew">➕ 수업반 만들기</button><button class="btn" data-act="cgTpl">📥 엑셀 받기 (${z.G.length ? '지금 명단' : '양식'})</button><label class="btn" style="display:inline-flex;align-items:center">📤 엑셀 올리기<input type="file" accept=".xlsx,.xls" class="hidden" data-change="cgFile"></label>${u ? `<button class="btn" data-act="cgUndo">↩ 되돌리기: ${esc(u.label)}</button>` : ''}</div>`}
+   ${ck.length && !z.view ? `<details class="cgwarn" ${z.ckOpen === false ? '' : 'open'}><summary data-act="cgCk">확인할 것 ${ck.length}가지</summary><ul>${ck.map(x => `<li>${x}</li>`).join('')}</ul></details>` : ''}</div>${cgUpHTML()}`;
 }
 function cgListHTML() {
   const z = cgS(); if (!z.G.length) return `<div class="card"><b>아직 수업반이 없어요.</b><p class="muted" style="margin:0">학교 시간표 프로그램에서 만든 결과를 엑셀로 올리거나 하나씩 만들어 주세요.</p><p class="muted" style="margin:0"><b>함께 가르치는 수업</b>은 수업반 하나에 선생님을 여러 분 넣고, <b>나눠서 가르치는 분반</b>은 수업반을 따로 만들어 학생을 나눠요.</p></div>`;
@@ -8654,6 +8655,521 @@ if (HS_LOCK) {
   const T = ['cgset', 'cgs', 'cgt', 'credit']; HOME_CARDS.forEach(c => { if (T.includes(c.tab)) c.locked = true; });
   for (const m of MANUAL) { if (T.includes(m.k)) m.s.forEach(x => { x.r = 'master'; }); for (const x of [...m.s]) { const i = (x.l || []).findIndex(t => t.startsWith('고등학교는 과목 오른쪽에서 **1학기')); if (i >= 0) m.s.splice(m.s.indexOf(x) + 1, 0, { hs: 1, r: 'master', h: '📚 과목의 학기별 학점', l: x.l.splice(i, 1) }); } }
 }
+
+/* ===================================================================
+   🧩 분반 도우미 (2026-12-23 사용자 요청): 고교학점제 설정 › 분반 실행. 계산은 Web Worker, 자료는 브라우저 밖으로 안 나감
+   =================================================================== */
+/* 분반 계산 (2026-12-22). 사용자의 2022년 파이썬 분반 프로그램을 새로 씀.
+   화면·엑셀과 떨어진 순수 계산이라 Web Worker와 node에서 똑같이 돎. 이름은 받지 않음(학생은 번호 i로만).
+   in  = { k 시간 수(고를 과목 수), rooms 한 시간에 쓸 교실 수,
+           subs: [{ n 반 수, cap 정원, tea: ['김선생',…] 또는 교사 수(숫자), room: ['과학실',…] 정해진 교실(없으면 []), fix: [시간별 반 수] 또는 null }],
+           stu: [{ p: [과목 번호…], g 원래 반, pin: {과목 번호: 시간} 또는 null, pinNo: {과목: 몇 번째 반} }],
+           pairs: [{ a 학생, b 학생, t: 'apart' 꼭 떨어뜨리기 | 'same' 꼭 같이 두기 }] 둘이 함께 고른 과목마다 지킴,
+           mix: 'spread' 흩기 | 'gather' 모으기 | 'random', seed }
+   out = { T[과목][시간] 반 수, at[학생] = {과목: 시간} 또는 null(못 넣음), no[학생] = {과목: 몇 번째 반}, who[과목][시간] = [{t 선생님, r 교실}], score } */
+function bbEngine() {
+  const INF = 1e9;
+  const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const teaN = s => Array.isArray(s.tea) ? s.tea.length : +s.tea || 0;
+
+  // 이분 매칭: opts[i] = 고를 수 있는 것들. 짝 배열 또는 null
+  function match(opts) {
+    const of = new Map(), got = Array(opts.length).fill(null);
+    const go = (i, seen) => { for (const x of opts[i]) { if (seen.has(x)) continue; seen.add(x); const j = of.get(x); if (j === undefined || go(j, seen)) { of.set(x, i); got[i] = x; return true; } } return false; };
+    for (let i = 0; i < opts.length; i++) if (!go(i, new Set())) return null;
+    return got;
+  }
+  // 한 시간에 열리는 반들(cnt[과목])에 교사와 교실이 되는가
+  function slotOk(In, cnt) {
+    let tot = 0; const t = [], r = [];
+    for (let c = 0; c < cnt.length; c++) { const n = cnt[c], s = In.subs[c]; if (!n) continue; tot += n; if (n > teaN(s)) return false; for (let i = 0; i < n; i++) { if (Array.isArray(s.tea)) t.push(s.tea); if (s.room.length) r.push(s.room); } }
+    return tot <= In.rooms && (!t.length || !!match(t)) && (!r.length || !!match(r));
+  }
+  // 비용이 가장 적은 1:1 배정(헝가리안). C[과목][시간], 못 가는 곳은 INF. 안 되면 null
+  const M = 65, u = new Float64Array(M), v = new Float64Array(M), low = new Float64Array(M), p = new Int32Array(M), way = new Int32Array(M), used = new Uint8Array(M); // 학생마다 수없이 부르므로 상자를 다시 씀
+  function assign(C, k) {
+    const n = C.length; if (n > k) return null; u.fill(0, 0, n + 1); v.fill(0, 0, k + 1); p.fill(0, 0, k + 1); way.fill(0, 0, k + 1);
+    for (let i = 1; i <= n; i++) { p[0] = i; let j0 = 0; low.fill(Infinity, 0, k + 1); used.fill(0, 0, k + 1);
+      do { used[j0] = 1; const i0 = p[j0], row = C[i0 - 1]; let d = Infinity, j1 = 0; for (let j = 1; j <= k; j++) if (!used[j]) { const c = row[j - 1] - u[i0] - v[j]; if (c < low[j]) { low[j] = c; way[j] = j0; } if (low[j] < d) { d = low[j]; j1 = j; } }
+        for (let j = 0; j <= k; j++) if (used[j]) { u[p[j]] += d; v[j] -= d; } else low[j] -= d; j0 = j1; } while (p[j0]);
+      do { const j1 = way[j0]; p[j0] = p[j1]; j0 = j1; } while (j0); }
+    const a = Array(n); for (let j = 1; j <= k; j++) if (p[j]) { a[p[j] - 1] = j - 1; if (C[p[j] - 1][j - 1] >= INF) return null; }
+    return a;
+  }
+  // 고른 과목 묶음이 서로 다른 시간에 들어갈 수 있는가 (열린 시간을 비트로)
+  function fits(p, open) { const cur = new Set([0]); let now = cur; for (const c of p) { const nx = new Set(); for (const m of now) for (let b = open[c] & ~m; b; b &= b - 1) nx.add(m | (b & -b)); if (!nx.size) return false; now = nx; } return true; }
+
+  // 떨어뜨릴 학생 ap[i], 같이 둘 묶음 unit[u] = [학생…]
+  function ties(In) {
+    const N = In.stu.length, ap = Array.from({ length: N }, () => []), up = Array.from({ length: N }, (_, i) => i), f = i => up[i] === i ? i : up[i] = f(up[i]);
+    for (const q of In.pairs || []) if (q.t === 'same') up[f(q.a)] = f(q.b); else { ap[q.a].push(q.b); ap[q.b].push(q.a); }
+    const m = new Map(); for (let i = 0; i < N; i++) (m.get(f(i)) || m.set(f(i), []).get(f(i))).push(i); return { ap, unit: [...m.values()], f };
+  }
+  // 지키지 못한 지정: [{ q 몇 번째 지정, c 과목 }]
+  function broken(In, at, no) { const out = []; (In.pairs || []).forEach((p, q) => { if (!at[p.a] || !at[p.b]) return; for (const c of In.stu[p.a].p) if (In.stu[p.b].p.includes(c)) { const same = at[p.a][c] === at[p.b][c] && no[p.a][c] === no[p.b][c]; if (same !== (p.t === 'same')) out.push({ q, c }); } }); return out; }
+
+  // 아무리 잘 나눠도 정원을 넘는 학생 수(아래 한계)와 정원을 지키는 데 필요한 전체 반 수
+  // 과목마다: 신청 - 반 수 × 정원. 시간마다: k과목을 모두 고른 학생은 모든 시간에 앉아야 하므로 시간마다 (그 학생 수 ÷ 정원)반이 필요
+  function floor(In) {
+    const k = In.k, need = In.subs.map(() => 0); let N = 0; In.stu.forEach(s => { s.p.forEach(c => need[c]++); if (s.p.length === k) N++; });
+    const A = In.subs.reduce((a, s, c) => a + Math.max(0, need[c] - s.n * s.cap), 0), cap = Math.max(1, ...In.subs.map(s => s.cap)), tot = In.subs.reduce((a, s) => a + s.n, 0); let B = 0;
+    for (let s = 0; s < k; s++) B += Math.max(0, N - (Math.floor(tot / k) + (s < tot % k)) * cap);
+    return { over: Math.max(A, B), slot: B, tot: Math.ceil(N / cap) * k, per: Math.ceil(N / cap) };
+  }
+
+  // 시작하기 전에 알 수 있는 문제. [{c 과목 또는 null, t 글}]
+  function check(In) {
+    const out = [], k = In.k, need = In.subs.map(() => 0); In.stu.forEach(s => s.p.forEach(c => need[c]++));
+    let tot = 0; In.subs.forEach((s, c) => { tot += s.n; const add = t => out.push({ c, t });
+      if (need[c] && !s.n) add('신청한 학생이 있는데 반 수가 0이에요');
+      if (s.n && teaN(s) < 1) add('선생님을 넣어 주세요');
+      else if (s.n > teaN(s) * k) add(`선생님 ${teaN(s)}명으로는 ${teaN(s) * k}반까지 열 수 있어요 (지금 ${s.n}반)`);
+      if (s.room.length && s.n > s.room.length * k) add(`정해진 교실 ${s.room.length}곳으로는 ${s.room.length * k}반까지 열 수 있어요`);
+      if (s.n && need[c] > s.n * s.cap) add(`신청 ${need[c]}명이 정원 ${s.cap}명 × ${s.n}반보다 많아요. ${Math.ceil(need[c] / s.cap)}반이 필요해요`);
+      if (s.fix && !s.fix.some(Boolean)) s.fix = null; });
+    if (tot > In.rooms * k) out.push({ c: null, t: `반이 모두 ${tot}개인데 교실 ${In.rooms}곳 × ${k}시간 = ${In.rooms * k}자리뿐이에요` });
+    const fl = floor(In); if (fl.slot) out.push({ c: null, t: `모두 ${tot}반이면 어떻게 나눠도 ${fl.slot}명은 정원을 넘어요. 정원을 지키려면 시간마다 ${fl.per}반, 모두 ${fl.tot}반이 필요해요` });
+    const by = new Map(); In.subs.forEach((s, c) => { if (Array.isArray(s.tea)) s.tea.forEach(t => (by.get(t) || by.set(t, []).get(t)).push(c)); });
+    // 선생님들만으로 맡을 수 있는 반 수를 넘는지 (교사 한 명 = 시간 k개)
+    const named = In.subs.map((s, c) => c).filter(c => Array.isArray(In.subs[c].tea) && In.subs[c].tea.length);
+    const seats = named.flatMap(c => Array(In.subs[c].n).fill(In.subs[c].tea.flatMap(t => Array.from({ length: k }, (_, i) => t + '\u0000' + i))));
+    if (seats.length && !out.some(o => o.t.startsWith('선생님')) && !match(seats)) out.push({ c: null, t: '두 과목을 맡는 선생님의 반이 시간보다 많아요. 선생님이나 반 수를 고쳐 주세요' });
+    const tf = ties(In).f; if ((In.pairs || []).some(q => q.t !== 'same' && tf(q.a) === tf(q.b))) out.push({ c: null, t: '같은 학생들을 떨어뜨리기와 같이 두기에 모두 넣었어요. 하나를 빼 주세요', pair: 1 });
+    return out;
+  }
+
+  function solver(In) {
+    const TI = ties(In), tied = (In.pairs || []).length > 0, R = rng(In.seed || 1), k = In.k, C = In.subs.length, ri = n => Math.floor(R() * n);
+    // 같은 과목 묶음(+고정)끼리 모아 한 번만 판정
+    const pm = new Map(); In.stu.forEach((s, i) => { const key = [...s.p].sort((a, b) => a - b).join() + '|' + JSON.stringify(s.pin || 0); (pm.get(key) || pm.set(key, { p: s.p, pin: s.pin, L: [] }).get(key)).L.push(i); });
+    const pats = [...pm.values()].sort((a, b) => b.L.length - a.L.length), pins = In.subs.map(() => 0);
+    In.stu.forEach(s => { for (const c in s.pin || {}) pins[c] |= 1 << s.pin[c]; });
+    const full = Array.from({ length: k }, () => 0); In.stu.forEach(s => s.p.length === k && full.forEach((_, i) => full[i]++));
+    const okT = T => { for (let s = 0; s < k; s++) if (!slotOk(In, T.map(t => t[s]))) return false; return T.every((t, c) => { for (let s = 0; s < k; s++) if (pins[c] >> s & 1 && !t[s]) return false; return true; }); };
+    const openOf = T => T.map(t => t.reduce((m, n, s) => n ? m | 1 << s : m, 0));
+    const patOk = (p, open) => fits(p.p, p.pin ? open.map((m, c) => p.pin[c] === undefined ? m : m & 1 << p.pin[c]) : open);
+    // 못 넣는 학생 수가 먼저, 시간마다 자리가 모자란 정도가 다음
+    function costT(T) { const o = openOf(T); let x = 0, lack = 0; for (const p of pats) if (!patOk(p, o)) x += p.L.length; for (let s = 0; s < k; s++) { let cap = 0; for (let c = 0; c < C; c++) cap += T[c][s] * In.subs[c].cap; lack += Math.max(0, full[s] - cap); } return x * 1000 + lack; }
+    const cp = T => T.map(t => [...t]);
+    // 처음 시간표: 반이 많은 과목부터 가장 덜 찬 시간에 고르게
+    function first() {
+      for (let tr = 0; tr < 300; tr++) { const T = In.subs.map(s => s.fix ? [...s.fix] : Array(k).fill(0)), cnt = s => T.reduce((a, t) => a + t[s], 0); let ok = true;
+        const need = In.subs.flatMap((s, c) => s.fix ? [] : Array.from({ length: s.n }, (_, i) => ({ c, w: (teaN(s) < 2 ? 2 : 0) + s.room.length * .5 + s.n * .1 + R() * (tr ? 3 : 0), pin: i })));
+        In.subs.forEach((s, c) => { if (s.fix) return; let q = need.filter(x => x.c === c); for (let b = pins[c], s1 = 0; b; b >>= 1, s1++) if (b & 1 && q.length) { T[c][s1]++; need.splice(need.indexOf(q.pop()), 1); } });
+        for (const { c } of need.sort((a, b) => b.w - a.w)) { const S = [...Array(k).keys()].sort((a, b) => (T[c][a] - T[c][b]) * 100 + cnt(a) - cnt(b) + R() - .5); const s = S.find(s => { T[c][s]++; const g = slotOk(In, T.map(t => t[s])); if (!g) T[c][s]--; return g; }); if (s === undefined) { ok = false; break; } }
+        if (ok && okT(T)) return T; }
+      return null;
+    }
+    const free = In.subs.map((s, c) => c).filter(c => !In.subs[c].fix && In.subs[c].n);
+    function step(T0, big) { // 반 하나를 옮기거나 두 과목의 시간을 맞바꿈
+      const T = cp(T0); if (!free.length || k < 2) return null; for (let q = big ? 3 : 1; q--;) { const c = free[ri(free.length)], a = ri(k), b = ri(k); if (a === b || !T[c][a]) continue; T[c][a]--; T[c][b]++; if (R() < .6) { const d = free[ri(free.length)]; if (d !== c && T[d][b]) { T[d][b]--; T[d][a]++; } } }
+      return okT(T) ? T : null; }
+    // 겹치는 학생이 가장 적은 시간표로 다듬기
+    function improve(T, ms) { let c = costT(T), best = T, bc = c, temp = 1; const end = Date.now() + ms; let n = 0; while (bc > 0 && Date.now() < end) { for (let i = 0; i < 40 && bc > 0; i++) { n++; const U = step(T, R() < .15); if (!U) continue; const d = costT(U); if (d <= c || R() < Math.exp((c - d) / (3000 * temp))) { T = U; c = d; if (d < bc) { best = U; bc = d; } } } temp = Math.max(.02, temp * .995); if (n % 4000 < 40) { T = best; c = bc; temp = .7; } } return { T: best, c: bc, n }; }
+
+    // 학생 넣기: 한 명씩 빼서 가장 덜 붐비는 곳에 다시 넣기를 나아지지 않을 때까지
+    // from(앞의 배정)이 있으면 처음부터 다시 넣지 않고, 없어진 시간에 있던 학생만 빼서 이어 고침
+    function place(T, from, fine) {
+      const L = T.map(t => t.map(() => 0)), at = Array(In.stu.length).fill(null);
+      const sl = (j, c) => { const a = at[j]; if (!a) return -1; const x = In.stu[j].p.indexOf(c); return x < 0 ? -1 : a[x]; };
+      const mates = i => tied ? TI.unit[uo[i]] : [];
+      // 지정을 어기는 벌점: 떨어뜨릴 학생이 그 시간 반 수만큼 이미 있거나, 같이 둘 학생이 다른 시간에 있음
+      const tie = (i, c, s) => { let n = 0, v = 0; for (const j of TI.ap[i]) if (sl(j, c) === s) n++; if (n >= T[c][s]) v += n - T[c][s] + 1; for (const j of mates(i)) if (j !== i) { const q = sl(j, c); if (q >= 0 && q !== s) v++; } return v; };
+      const rough = (c, s) => { const n = T[c][s]; if (!n) return INF; const a = L[c][s], cap = n * In.subs[c].cap; return (2 * a + 1) / n + (a >= cap ? 2000 + 200 * (a - cap) : 0); };
+      // 마무리 값: 이 학생이 그 시간에 들어갔을 때 그 과목의 표준편차(반마다 평균 인원)가 얼마가 되는지 그대로 셈
+      const exact = (c, s) => { const n = T[c][s]; if (!n) return INF; let m = 0, q = 0, z = 0; for (let t = 0; t < k; t++) if (T[c][t]) { const v = (L[c][t] + (t === s)) / T[c][t]; m += v; q += v * v; z++; } return 100 * Math.sqrt(Math.max(0, q / z - (m / z) ** 2)) + (L[c][s] >= n * In.subs[c].cap ? 5000 : 0); };
+      let price = rough;
+      const put = (i, noise) => { const st = In.stu[i], K = st.p.map(c => Array.from({ length: k }, (_, s) => { if (st.pin && st.pin[c] !== undefined && st.pin[c] !== s) return INF; const p = price(c, s); return p >= INF ? INF : p + (tied ? 5e4 * tie(i, c, s) : 0) + (noise ? R() * noise : 0); })); const a = assign(K, k); at[i] = a; if (a) st.p.forEach((c, j) => L[c][a[j]]++); };
+      const out = i => { const a = at[i]; if (a) In.stu[i].p.forEach((c, j) => L[c][a[j]]--); at[i] = null; };
+      const badU = U => { let v = 0; for (const i of U) if (at[i]) In.stu[i].p.forEach((c, x) => v += tie(i, c, at[i][x])); return v; };
+      const putU = U => { if (U.length === 1) return put(U[0]); const O = [...U]; let best = null; for (let q = 0; q < 14; q++) { if (q) { const x = ri(O.length); [O[0], O[x]] = [O[x], O[0]]; } O.forEach((i, x) => put(i, q && !x ? 300 * q : 0)); const v = badU(U) + (U.some(i => !at[i]) ? 1e6 : 0); if (!best || v < best.v) best = { v, a: U.map(i => at[i]) }; if (!v) break; U.forEach(out); }
+        if (U.some(i => at[i])) return; U.forEach((i, x) => { at[i] = best.a[x]; if (at[i]) In.stu[i].p.forEach((c, j) => L[c][at[i][j]]++); }); };
+      const uo = []; TI.unit.forEach((U, u) => U.forEach(i => uo[i] = u));
+      const ord = [...TI.unit]; for (let i = ord.length - 1; i > 0; i--) { const j = ri(i + 1); [ord[i], ord[j]] = [ord[j], ord[i]]; } if (tied) ord.sort((a, b) => b.length - a.length || (TI.ap[b[0]].length > 0) - (TI.ap[a[0]].length > 0));
+      const sweep = (max, W) => { for (let it = 0; it < max; it++) { let ch = 0; for (const U of W) { if (U.length === 1 && !at[U[0]]) continue; const b = U.map(i => at[i]?.join()).join('|'); U.forEach(out); putU(U); if (U.map(i => at[i]?.join()).join('|') !== b) ch++; } if (!ch) break; } };
+      if (from) {
+        const lost = ord.filter(U => U.some(i => !from.at[i] || In.stu[i].p.some((c, x) => !T[c][from.at[i][x]]))), gone = new Set(lost.flat()); from.at.forEach((a, i) => { if (a && !gone.has(i)) { at[i] = a; In.stu[i].p.forEach((c, x) => L[c][a[x]]++); } });
+        const ch = new Set(T.map((t, c) => c).filter(c => T[c].some((n, s) => n !== from.T[c][s]))); for (const U of lost) putU(U);
+        if (!fine) { sweep(1, ord.filter(U => U.some(i => In.stu[i].p.some(c => ch.has(c))))); sweep(1, ord); }
+      } else { for (const U of ord) putU(U); sweep(25, ord); }
+      if (fine) { price = exact; sweep(4, ord); }
+      let pv = 0; if (tied) { for (const U of ord) pv += badU(U); pv /= 2; }
+      return { T, L, at, pv, ...score(T, L, at, pv) };
+    }
+    function score(T, L, at, pv) { let x = 0, over = 0, sq = 0, max = 0, gap = 0, dev = 0; at.forEach(a => { if (!a) x++; });
+      T.forEach((t, c) => { let lo = INF, hi = 0, m = 0, q = 0, z = 0; t.forEach((n, s) => { if (!n) return; const a = L[c][s], h = Math.ceil(a / n), l = Math.floor(a / n); over += Math.max(0, a - n * In.subs[c].cap); hi = Math.max(hi, h); lo = Math.min(lo, l); sq += a * a / n; m += a / n; q += (a / n) ** 2; z++; }); if (z) dev += Math.sqrt(Math.max(0, q / z - (m / z) ** 2)); max = Math.max(max, hi); if (lo < INF) gap = Math.max(gap, hi - lo); });
+      return { x, over, max, gap, dev, e: x * 2500 + pv * 1200 + over * 300 + dev * 150 + gap * 75, val: x * 1e13 + pv * 1e10 + over * 1e6 + dev * 1000 + gap * 500 + max / 100 }; }
+    return { first, improve, step, place, costT, okT, patOk, openOf, R, pats };
+  }
+
+  // 같은 시간·같은 과목에 여러 반이면 나누기
+  function split(In, T, at) {
+    const TI = ties(In), R = rng((In.seed || 1) + 7), no = In.stu.map(() => ({}));
+    T.forEach((t, c) => t.forEach((n, s) => { if (!n) return; const L = []; at.forEach((a, i) => { if (a) { const j = In.stu[i].p.indexOf(c); if (j >= 0 && a[j] === s) L.push(i); } });
+      const size = Array.from({ length: n }, (_, i) => Math.floor(L.length / n) + (i < L.length % n)), room = [...size], rest = [];
+      for (const i of L) { const p = In.stu[i].pinNo?.[c]; if (p !== undefined && p < n && In.stu[i].pin?.[c] === s) { no[i][c] = p; room[p]--; } else rest.push(i); }
+      const cnt = Array.from({ length: n }, () => ({})); let q = 0; const sit = (i, b) => { no[i][c] = b; room[b]--; const g = In.stu[i].g; cnt[b][g] = (cnt[b][g] || 0) + 1; };
+      // 지정이 있는 학생부터: 같이 둘 묶음은 한 덩어리로, 떨어뜨릴 학생이 있는 반은 피해서
+      if ((In.pairs || []).length) { const inL = new Set(L), un = TI.unit.map(U => U.filter(i => inL.has(i))).filter(U => U.length > 1 || (U.length && TI.ap[U[0]].some(j => inL.has(j)))).sort((x, y) => y.length - x.length || y.reduce((t, i) => t + TI.ap[i].length, 0) - x.reduce((t, i) => t + TI.ap[i].length, 0));
+        const hit = (U, b) => U.reduce((t, i) => t + TI.ap[i].filter(j => no[j][c] === b && inL.has(j)).length, 0), todo = un.map(U => ({ U: U.filter(i => no[i][c] === undefined), at: U.map(i => no[i][c]).find(x => x !== undefined) })).filter(o => o.U.length); let tries = 0;
+        const opt = o => [...Array(n).keys()].sort((x, y) => (o.at === undefined ? 0 : (y === o.at) - (x === o.at)) || room[y] - room[x]);
+        const go = x => { if (x === todo.length) return true; if (++tries > 3000) return false; const o = todo[x]; for (const b of opt(o)) { if (hit(o.U, b) || room[b] < o.U.length || (o.at !== undefined && b !== o.at)) continue; o.U.forEach(i => { no[i][c] = b; room[b]--; }); if (go(x + 1)) return true; o.U.forEach(i => { delete no[i][c]; room[b]++; }); } return false; };
+        if (!go(0)) for (const o of todo) { const b = opt(o).sort((x, y) => (hit(o.U, x) - hit(o.U, y)) || ((room[y] >= o.U.length) - (room[x] >= o.U.length)))[0]; o.U.forEach(i => { no[i][c] = b; room[b]--; }); }
+        for (const o of todo) for (const i of o.U) { const g = In.stu[i].g; cnt[no[i][c]][g] = (cnt[no[i][c]][g] || 0) + 1; rest.splice(rest.indexOf(i), 1); } }
+      const key = new Map(rest.map(i => [i, R()])); rest.sort((a, b) => (In.mix === 'random' ? 0 : In.stu[a].g - In.stu[b].g) || key.get(a) - key.get(b));
+      for (const i of rest) { const g = In.stu[i].g; let b;
+        if (In.mix === 'gather') { while (q < n - 1 && room[q] <= 0) q++; b = q; }
+        else if (In.mix === 'random') { b = room.indexOf(Math.max(...room)); }
+        else { b = -1; for (let x = 0; x < n; x++) if (room[x] > 0 && (b < 0 || (cnt[x][g] || 0) < (cnt[b][g] || 0) || ((cnt[x][g] || 0) === (cnt[b][g] || 0) && room[x] > room[b]))) b = x; if (b < 0) b = 0; }
+        sit(i, b); } }));
+    return no;
+  }
+  // 반마다 선생님·교실 정하기: 시간마다 짝을 맞추고, 맡은 반이 적은 사람부터
+  function staff(In, T) {
+    const load = {}, out = T.map(t => t.map(() => []));
+    for (let s = 0; s < In.k; s++) { const cells = []; T.forEach((t, c) => { for (let i = 0; i < t[s]; i++) cells.push([c, i]); });
+      const nt = cells.filter(([c]) => Array.isArray(In.subs[c].tea)), nr = cells.filter(([c]) => In.subs[c].room.length);
+      const a = match(nt.map(([c]) => [...In.subs[c].tea].sort((x, y) => (load[x] || 0) - (load[y] || 0)))) || [], b = match(nr.map(([c]) => In.subs[c].room)) || [];
+      cells.forEach(([c, i]) => out[c][s][i] = { t: '', r: '' }); nt.forEach(([c, i], j) => { out[c][s][i].t = a[j] || ''; load[a[j]] = (load[a[j]] || 0) + 1; }); nr.forEach(([c, i], j) => out[c][s][i].r = b[j] || ''); }
+    return out;
+  }
+  // 못 넣은 학생: 왜 안 되는지와, 하나만 바꾸면 되는 과목 (자리가 있는 것만)
+  function why(In, T, L, i) {
+    const st = In.stu[i], open = T.map(t => t.reduce((m, n, s) => n ? m | 1 << s : m, 0)), p = st.p; let set = null;
+    const bits = m => { let n = 0; for (; m; m &= m - 1) n++; return n; }, pin = st.pin || {}, op = c => pin[c] === undefined ? open[c] : open[c] & 1 << pin[c];
+    for (let m = 1; m < 1 << p.length; m++) { const cs = p.filter((_, j) => m >> j & 1), u = cs.reduce((a, c) => a | op(c), 0); if (bits(u) < cs.length && (!set || cs.length < set.c.length)) set = { c: cs, s: [...Array(In.k).keys()].filter(s => u >> s & 1) }; }
+    const swap = []; for (const c of set?.c || p) for (let d = 0; d < T.length; d++) { if (p.includes(d) || !In.subs[d].n) continue; const q = p.map(x => x === c ? d : x), K = q.map(x => T[x].map((n, s) => pin[x] !== undefined && pin[x] !== s || !n || L[x][s] >= n * In.subs[x].cap ? INF : L[x][s] / n)); const a = assign(K, In.k); if (a) swap.push([c, d]); }
+    return { set, swap };
+  }
+  // 전체 돌리기. say(진행) 로 알리고, stop() 이 참이면 지금까지 가장 좋은 것으로 끝냄
+  function run(In, ms = 6000, say = () => {}, stop = () => false) {
+    const bad = check(In).filter(b => b.pair || /0이에요|넣어|까지|자리뿐|시간보다/.test(b.t)); if (bad.length) return { err: bad };
+    const t0 = Date.now(), S = solver(In); let T = S.first(); if (!T) return { err: [{ c: null, t: '교사와 교실 조건을 모두 지키는 시간표를 찾지 못했어요. 교실이나 선생님을 늘리거나 고정을 풀어 주세요' }] };
+    let best = null, n = 0, last = 0; const left = () => ms - (Date.now() - t0);
+    const tell = f => { if (f || Date.now() - last > 150) { last = Date.now(); say({ p: Math.min(1, (Date.now() - t0) / ms), n, x: best?.x, over: best?.over, max: best?.max, gap: best?.gap, dev: best?.dev }, () => finish(In, best, { n, ms: Date.now() - t0 })); } };
+    let r = S.improve(T, ms * .35); T = r.T; n += r.n; best = S.place(T); tell(1);
+    const lb = floor(In).over, ok = b => b.x === 0 && b.pv === 0 && b.over <= lb;
+    const keep = q => { if (q.val >= best.val) return false; best = q; at0 = Date.now(); return true; }; let at0 = Date.now(), cur = best, temp = 1, stale = 0; keep(S.place(T, best, true)); cur = best;
+    // 넣을 학생을 모두 넣고 정원도 지켰으면, 한동안 더 고르게 되지 않을 때 끝냄
+    while (left() > 0 && !(ok(best) && (best.dev < 1e-6 || Date.now() - at0 > Math.max(2000, ms * .3))) && !stop()) { n++; const U = S.step(cur.T, stale > 60); if (!U) { if (++stale > 4000) break; tell(); continue; }
+      if (S.costT(U) >= (cur.x + 3) * 1000) { stale++; continue; }
+      let q = S.place(U, cur); if (q.val < best.val + 1000) { const f = S.place(U, q, true); if (f.val < q.val) q = f; }
+      if (q.val < cur.val || S.R() < Math.exp((cur.e - q.e) / (400 * temp))) cur = q; if (keep(q)) stale = 0; else stale++;
+      if (stale % 300 === 299) { cur = best; temp = .5; if (stale % 900 === 899) { const F = S.first(); if (F) { cur = S.place(S.improve(F, Math.min(300, ms * .04)).T); temp = 1; if (keep(cur)) stale = 0; } } } temp = Math.max(.05, temp * .998); tell(); }
+    tell(1); return finish(In, best, { n, ms: Date.now() - t0, grow: stop() ? [] : grow(In, best, Math.min(2500, ms / 3)) });
+  }
+  // 못 넣은 학생이나 정원을 넘는 학생이 있을 때: 어느 과목에 반을 하나 더 열면 얼마나 줄어드는지 과목마다 실제로 돌려 봄
+  // → [{ c, x, over, room 교실도 하나 더 있어야 하면 1 }] 많이 줄어드는 것부터
+  function grow(In, b, ms = 2500) {
+    const L = [], k = In.k, C = In.subs.map((s, c) => c).filter(c => !In.subs[c].fix && In.subs[c].cap), each = ms / Math.max(1, C.length); if (!b.x && !b.over) return L;
+    for (const c of C) for (const room of [0, 1]) {
+      const In2 = { ...In, rooms: In.rooms + room, subs: In.subs.map((s, d) => d === c ? { ...s, n: s.n + 1 } : s) }, S = solver(In2), end = Date.now() + each; let best = null;
+      for (let s = 0; s < k; s++) { const T = b.T.map(t => [...t]); T[c][s]++; if (!S.okT(T)) continue; const q = S.place(T, b); if (!best || q.val < best.val) best = q; }
+      if (!best) continue; // 이 과목 선생님이 모자라거나 교실이 없음
+      let cur = best; for (let n = 0; n < 400 && (best.x || best.over) && Date.now() < end; n++) { const U = S.step(cur.T); if (!U || S.costT(U) > (cur.x + 1) * 1000) continue; const q = S.place(U, cur); if (q.val < cur.val || S.R() < .05) cur = q; if (q.val < best.val) best = q; }
+      if (best.x < b.x || (best.x === b.x && best.over < b.over)) L.push({ c, x: best.x, over: best.over, ...(room ? { room } : {}) });
+      break;
+    }
+    return L.sort((p, q) => p.x - q.x || p.over - q.over || (p.room || 0) - (q.room || 0)).slice(0, 4);
+  }
+  function finish(In, b, more) {
+    const no = split(In, b.T, b.at), at = b.at.map((a, i) => a && Object.fromEntries(In.stu[i].p.map((c, j) => [c, a[j]])));
+    return { T: b.T, L: b.L, at, no, who: staff(In, b.T), broken: broken(In, at, no), x: b.x, over: b.over, max: b.max, gap: b.gap, dev: b.dev, why: b.at.map((a, i) => a ? null : why(In, b.T, b.L, i)), ...more };
+  }
+  return { run, check, floor, grow, slotOk, fits, assign, match, why, teaN, rng, broken };
+}
+const BB = bbEngine();
+if (typeof module !== 'undefined') module.exports = BB;
+/* 분반 도우미: 엑셀 읽기와 내보내기 (2026-12-22). XLSX = SheetJS. 파일은 브라우저 밖으로 나가지 않음 */
+const BIO = (() => {
+  const nz = s => String(s ?? '').normalize('NFKC').replace(/[\s\u200b\ufeff]/g, '').toLowerCase(); // 빈칸, Ⅰ/I, 전각 글자를 같은 것으로 봄
+  const cl = s => String(s ?? '').normalize('NFC').replace(/[\s\u200b\ufeff]+/g, ' ').trim(), num = s => { const m = /^\s*(\d+)\s*(학년|반|번)?\s*$/.exec(String(s ?? '')); return m ? +m[1] : null; };
+  const rows = (X, ws) => X.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '', blankrows: true });
+  const grid = (X, ws) => { const a = rows(X, ws), o = X.utils.decode_range(ws['!ref'] || 'A1').s; return (r, c) => a[r - 1 - o.r]?.[c - 1 - o.c] ?? ''; }; // 엑셀 줄·칸 번호 그대로
+  const last = (X, ws) => X.utils.decode_range(ws['!ref'] || 'A1').e.r + 1;
+
+  // → { school, groups: [{ name, k, cr, subs: [{ n }] }], picks: [{ gr, cls, no, name, g, c, w 어디서 }], bad: [글] }
+  function survey(X, wb) {
+    const bad = [], picks = [], simple = wb.SheetNames.find(n => nz(n) === '신청');
+    if (simple) return easy(X, wb.Sheets[simple]);
+    const ws = wb.Sheets[wb.SheetNames[0]], at = grid(X, ws), end = last(X, ws), by = new Map();
+    for (let r = 5; r <= end; r++) { const g = cl(at(r, 5)), s = cl(at(r, 3)); if (!g || !s || /순증|지정/.test(g)) continue; let o = by.get(g); if (!o) by.set(g, o = { name: g, k: 0, cr: 0, subs: [] }); o.k ||= +at(r, 6) || 0; o.cr ||= +at(r, 7) || 0; if (o.subs.some(x => nz(x.n) === nz(s))) bad.push(`첫 시트 ${r}번째 줄: ${g}에 '${s}'이(가) 두 번 있어요`); else o.subs.push({ n: s, area: cl(at(r, 2)) }); }
+    const groups = [...by.values()]; if (!groups.length) throw new Error("첫 시트의 E칸(선택 그룹)에서 '선택7' 같은 이름을 찾지 못했어요. 수요조사 엑셀이 맞는지 봐 주세요.");
+    // 시트 이름 → 과목. 똑같은 이름이 먼저, 아니면 앞부분이 맞는 과목 중 가장 긴 이름 ('화학 실험' 시트를 '화학'으로 읽지 않게)
+    const all = groups.flatMap((g, gi) => g.subs.map((s, ci) => ({ gi, ci, key: nz(g.name + s.n), t: `${g.name} ${s.n}` }))), used = new Map(), rest = [];
+    for (const n of wb.SheetNames.slice(1)) { const e = all.find(a => a.key === nz(n)); e ? used.set(e, n) : rest.push(n); }
+    for (const n of rest) { const z = nz(n), L = all.filter(a => !used.has(a) && (z.startsWith(a.key) || (n.length >= 31 && a.key.startsWith(z)))).sort((a, b) => b.key.length - a.key.length), long = all.filter(a => z.startsWith(a.key)).sort((a, b) => b.key.length - a.key.length)[0];
+      if (L.length && (!long || long === L[0]) && (z.startsWith(L[0].key) || L.length === 1)) { used.set(L[0], n); bad.push(`'${n}' 시트를 '${L[0].t}' 신청으로 읽었어요. 맞는지 봐 주세요`); } else if (groups.some(g => z.startsWith(nz(g.name)))) bad.push(`'${n}' 시트가 어느 과목인지 몰라 읽지 않았어요`); }
+    for (const a of all) { const n = used.get(a); if (!n) { bad.push(`'${a.t}' 신청 시트가 없어요`); continue; } const w = wb.Sheets[n], v = grid(X, w), e = last(X, w);
+      for (let r = 3; r <= e; r++) { const gr = num(v(r, 1)), cls = num(v(r, 2)), no = num(v(r, 3)), name = cl(v(r, 4)); if (!name && cls === null) continue; if (gr === null || cls === null || no === null || !name) { if (/학년|성명|이름/.test(v(r, 1) + v(r, 4))) continue; bad.push(`'${n}' ${r}번째 줄: 학년·반·번호·이름 중 빠진 것이 있어 읽지 않았어요`); continue; } picks.push({ gr, cls, no, name, g: a.gi, c: a.ci }); } }
+    groups.forEach(g => { if (!g.k) bad.push(`${g.name}: 고를 과목 수(F칸)가 없어요`); });
+    return { school: cl(at(2, 12)), groups, picks, bad };
+  }
+  // 간단 양식 '신청' 시트: 학년 반 번호 이름 | 선택7 (3) | 선택8 (2) …  칸에 과목을 쉼표로
+  function easy(X, ws) {
+    const a = rows(X, ws), h = a.findIndex(r => r.some(c => nz(c) === '번호') && r.some(c => nz(c) === '이름')); if (h < 0) throw new Error("'신청' 시트에 학년, 반, 번호, 이름 칸이 있어야 해요.");
+    const ix = k => a[h].findIndex(c => nz(c) === k), [ig, ic, io, im] = ['학년', '반', '번호', '이름'].map(ix), bad = [], picks = [], groups = []; if (ig < 0 || ic < 0) throw new Error("'신청' 시트에 학년, 반, 번호, 이름 칸이 있어야 해요.");
+    const cols = a[h].map((c, i) => [cl(c), i]).filter(([c, i]) => c && ![ig, ic, io, im].includes(i)).map(([c, i]) => { const m = /^(.*?)\s*\((\d+)[^)]*\)$/.exec(c); if (!m) bad.push(`'${c}' 칸 제목에 고를 과목 수가 없어요. 예: 선택7 (3)`); groups.push({ name: m ? m[1] : c, k: m ? +m[2] : 0, cr: 0, subs: [] }); return i; });
+    a.slice(h + 1).forEach((r, q) => { const name = cl(r[im]); if (!name || /^\(예\)/.test(name)) return; const gr = num(r[ig]), cls = num(r[ic]), no = num(r[io]); if (gr === null || cls === null || no === null) { bad.push(`신청 ${h + q + 2}번째 줄: 학년·반·번호를 읽지 못했어요`); return; }
+      cols.forEach((c, g) => String(r[c] ?? '').split(/[,、\n]+/).map(cl).filter(Boolean).forEach(s => { let ci = groups[g].subs.findIndex(x => nz(x.n) === nz(s)); if (ci < 0) ci = groups[g].subs.push({ n: s }) - 1; picks.push({ gr, cls, no, name, g, c: ci }); })); });
+    if (!groups.length) throw new Error("'신청' 시트에 선택 그룹 칸이 없어요. 예: 선택7 (3)"); return { school: '', groups, picks, bad };
+  }
+  // 명렬표: 반 번호 성명 → [{cls,no,name}]
+  function roster(X, wb) { const a = rows(X, wb.Sheets[wb.SheetNames[0]]); let h = a.findIndex(r => r.some(c => nz(c) === '번호') && r.some(c => /^(성명|이름)$/.test(nz(c)))), ix = [0, 1, 2]; if (h >= 0) { ix = [/^반$/, /^번호$/, /^(성명|이름)$/].map(k => a[h].findIndex(c => k.test(nz(c)))); if (ix[0] < 0) throw new Error("명렬표에 '반' 칸이 없어요."); } else h = 0;
+    const ig = a[h].findIndex(c => nz(c) === '학년'), L = a.slice(h + 1).map(r => ({ gr: ig < 0 ? null : num(r[ig]), cls: num(r[ix[0]]), no: num(r[ix[1]]), name: cl(r[ix[2]]) })).filter(s => s.cls !== null && s.no !== null && s.name); if (!L.length) throw new Error('명렬표에서 학생을 찾지 못했어요. 반, 번호, 성명 칸이 있어야 해요.'); return L; }
+
+  // 신청과 명렬표를 맞춰 학생 목록으로. 조용히 빼지 않고 bad 에 남김
+  function join(sv, ro, grade) {
+    const bad = [], key = (c, n) => c + '-' + n, S = [], by = new Map(), add = s => { const o = { gr: grade, cls: s.cls, no: s.no, name: s.name, pick: sv.groups.map(() => []) }; S.push(o); by.set(key(s.cls, s.no), o); return o; };
+    const R = ro && ro.filter(s => s.gr === null || s.gr === grade); R?.forEach(s => { if (by.has(key(s.cls, s.no))) bad.push({ t: `명렬표에 ${s.cls}반 ${s.no}번이 두 명이에요 (${by.get(key(s.cls, s.no)).name}, ${s.name}). 두 번째 학생은 넣지 않았어요`, hard: 1 }); else add(s); });
+    const said = new Map(), note = (p, t) => { const k = key(p.cls, p.no) + p.name; if (!said.has(k)) { said.set(k, 1); bad.push({ t, hard: 1 }); } }, extra = new Map();
+    for (const p of sv.picks) { if (p.gr !== grade) continue; const who = `${p.cls}반 ${p.no}번 ${p.name}`; let s = by.get(key(p.cls, p.no));
+      if (s && nz(s.name) !== nz(p.name)) { const k = key(p.cls, p.no) + nz(p.name); if (extra.has(k)) s = extra.get(k); else if (R) { const same = S.filter(x => nz(x.name) === nz(p.name)); if (same.length === 1) { s = same[0]; note(p, `${who}: 명렬표에는 ${s.cls}반 ${s.no}번이에요. 명렬표 번호로 넣었어요`); } else { note(p, `${who}: 명렬표의 ${p.cls}반 ${p.no}번은 ${s.name} 학생이에요. 신청을 넣지 않았으니 이름을 확인해 주세요`); continue; } extra.set(k, s); } else { note(p, `${who}: 같은 번호에 ${s.name} 학생도 있어요. 신청을 넣지 않았어요`); continue; } }
+      if (!s) { if (R) { const same = S.filter(x => nz(x.name) === nz(p.name)); if (same.length === 1) { s = same[0]; note(p, `${who}: 명렬표에는 ${s.cls}반 ${s.no}번이에요. 명렬표 번호로 넣었어요`); } else { note(p, `${who}: 명렬표에 없는 학생이에요. 신청한 대로 넣었어요`); s = add(p); } } else s = add(p); }
+      const L = s.pick[p.g]; if (L.includes(p.c)) note({ ...p, name: p.name + p.c }, `${who}: '${sv.groups[p.g].subs[p.c].n}'을(를) 두 번 신청했어요. 한 번만 넣었어요`); else L.push(p.c); }
+    S.sort((a, b) => a.cls - b.cls || a.no - b.no); return { S, bad };
+  }
+
+  const D = '월화수목금토';
+  function when(t) { const out = []; let d = 0; for (const w of String(t ?? '').replace(/요일|교시/g, '').replace(/\s*[-~∼～]\s*/g, '-').replace(/([월화수목금토])\s+/g, '$1').split(/[,·/;\s]+/).filter(Boolean)) { const m = /^([월화수목금토]?)(\d{1,2})(?:-(\d{1,2}))?$/.exec(w); if (!m) return null; if (m[1]) d = D.indexOf(m[1]) + 1; const a = +m[2], b = +(m[3] || m[2]); if (!d || a < 1 || b > 12 || b < a) return null; for (let p = a; p <= b; p++) out.push(`${d}-${p}`); } return [...new Set(out)]; }
+  const hak = s => `${s.gr}${String(s.cls).padStart(2, '0')}${String(s.no).padStart(2, '0')}`;
+  /* 내보내기. runs: [{ name '선택7', subs [이름], secs: [{ c, s, i, t, r }], when [시간별 글], of: Map(학생 → {c: [s, i]}), miss: Map(학생 → 까닭) , pick: Map(학생 → [c]) }]
+     '수업반'·'명단' 장은 사이트 고교학점제 설정의 엑셀 올리기에 그대로 들어가는 모양 */
+  function book(X, S, runs) {
+    const wb = X.utils.book_new(), put = (n, a, w) => { const ws = X.utils.aoa_to_sheet(a); ws['!cols'] = w.map(wch => ({ wch })); X.utils.book_append_sheet(wb, ws, n); };
+    const cn = new Map(); runs.forEach(g => g.subs.forEach(n => cn.set(nz(n), (cn.get(nz(n)) || 0) + 1))); const L = 'ABCDEFGHI';
+    const nm = (g, c, s, i) => { const n = g.subs[c].replace(/[,、]+/g, ' '); return `${n}${cn.get(nz(n)) > 1 ? ` ${g.name}` : ''} ${S[0]?.gr ? S[0].gr + '학년 ' : ''}${L[s]}-${i + 1}`; };
+    const of = x => runs.flatMap(g => Object.entries(g.of.get(x) || {}).map(([c, [s, i]]) => ({ g, c: +c, s, i, sec: g.secs.find(q => q.c === +c && q.s === s && q.i === i) })));
+    put('수업반', [['수업반', '학년', '선택 묶음', '선생님', '교실', '시간'], ...runs.flatMap(g => g.secs.map(q => [nm(g, q.c, q.s, q.i), S[0]?.gr || '', `${g.name} ${L[q.s]}`.slice(0, 20), q.t, q.r, g.when[q.s] || '']))], [30, 6, 12, 14, 14, 18]);
+    put('명단', [['아이디', '학년', '반', '번호', '이름', '수업반'], ...S.map(x => ['', x.gr, x.cls, x.no, x.name, of(x).map(o => nm(o.g, o.c, o.s, o.i)).join(', ')])], [12, 6, 6, 6, 12, 80]);
+// '고른 과목' 장은 학점 계산(credits-1223 CU_X)의 엑셀 올리기가 읽는 모양. 못 넣은 학생도 고른 과목은 남기고 분반만 비움(너무 많이 고른 학생은 뺌)
+    put('고른 과목', [['학년', '반', '번호', '이름', '과목', '선택 그룹', '분반', '시간', '선생님', '교실'], ...S.flatMap(x => runs.flatMap(g => { const P = g.pick.get(x) || []; return P.length > g.when.length ? [] : P.map(c => { const v = g.of.get(x)?.[c], q = v && g.secs.find(q => q.c === c && q.s === v[0] && q.i === v[1]); return [x.gr, x.cls, x.no, x.name, g.subs[c], g.name, v ? `${L[v[0]]}-${v[1] + 1}` : '', v ? g.when[v[0]] || '' : '', q?.t || '', q?.r || '']; }); }))], [6, 6, 6, 12, 26, 12, 8, 18, 14, 14]);
+    const cols = runs.flatMap(g => g.subs.map((n, c) => ({ g, c, n })));
+    put('분반표', [['', '', '', '', ...cols.map(q => q.g.name)], ['학년', '반', '번호', '이름', ...cols.map(q => q.n)], ...S.map(x => [x.gr, x.cls, x.no, x.name, ...cols.map(q => { const v = q.g.of.get(x)?.[q.c]; return v ? `${L[v[0]]}-${v[1] + 1}` : q.g.miss.has(x) && q.g.pick.get(x).includes(q.c) ? 'X' : ''; })])], [6, 6, 6, 12, ...cols.map(() => 12)]);
+    const miss = runs.flatMap(g => [...g.miss].map(([x, t]) => [hak(x), x.name, g.name, g.pick.get(x).map(c => g.subs[c]).join(', '), t])); if (miss.length) put('넣지 못한 학생', [['학번', '이름', '선택 그룹', '고른 과목', '까닭'], ...miss], [10, 12, 12, 50, 60]);
+    return wb;
+  }
+  function form(X) { const wb = X.utils.book_new(), ws = X.utils.aoa_to_sheet([['학년', '반', '번호', '이름', '선택7 (3)', '선택8 (2)'], [2, 1, 1, '(예) 김연습', '물리학, 화학, 생명과학', '세계사, 윤리와 사상'], [2, 1, 2, '(예) 이연습', '물리학, 지구과학, 화학', '세계사, 한국지리 탐구']]); ws['!cols'] = [6, 6, 6, 14, 40, 40].map(wch => ({ wch })); X.utils.book_append_sheet(wb, ws, '신청'); return wb; }
+  return { survey, roster, join, when, book, form, nz, hak };
+})();
+if (typeof module !== 'undefined') module.exports = BIO;
+/* 분반 도우미 화면 (2026-12-22). bbMount(상자, { xlsx: async () => XLSX, save: async (이름, 바이트) => {}, toast,
+     empty: true 면 연습 자료 없이 빈 화면으로 시작, apply: (엑셀) => {} 가 있으면 '수업반 명단에 넣기' 단추가 생김 }) */
+function bbMount(root, H) {
+  const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]), AB = 'ABCDEFGHI';
+  // Z.G = 선택 그룹: { name, k, cr, subs: [{ n 이름, need, sec 반 수, cap, tea 글, room 글, lock }], stu: [{ x 학생, p, pin, pinNo }], over [너무 많이 고른 학생], when [], res, mix, rooms }. Z.P = 학생 지정: [{ a, b 학생, t 'apart' 떨어뜨리기 | 'same' 같이 두기 }]
+  let Z = { sv: null, ro: null, gr: 0, S: [], G: [], bad: [], on: 0, demo: false, fn: ['', ''], P: [] }, run = null, sel = null, pick = null, undo = [];
+  const names = t => [...new Set(String(t || '').split(/[,、/·]+/).map(s => s.trim()).filter(Boolean))], G = () => Z.G[Z.on];
+  const inOf = g => ({ k: g.k, rooms: g.rooms, mix: g.mix, seed: g.seed, subs: g.subs.map((s, c) => ({ n: s.sec, cap: s.cap, tea: /^\s*\d+\s*(명)?\s*$/.test(s.tea) ? parseInt(s.tea) : names(s.tea).length ? names(s.tea) : Math.max(1, s.sec), room: names(s.room), fix: s.lock && g.res ? g.res.T[c] : null })), stu: g.stu.map(s => ({ p: s.p, g: s.x.cls, pin: s.pin, pinNo: s.pinNo })), pairs: pairsOf(g).map(({ a, b, t }) => ({ a, b, t })) });
+  // 이 그룹에 두 학생이 모두 있는 지정만, 학생 번호로
+  const pairsOf = g => { if (!Z.P.length) return []; const ix = new Map(g.stu.map((s, j) => [s.x, j])); return Z.P.map((q, w) => ({ w, a: ix.get(q.a), b: ix.get(q.b), t: q.t })).filter(q => q.a !== undefined && q.b !== undefined); };
+  const brokenOf = (g, at = g.res.at, no = g.res.no) => { const P = pairsOf(g); return P.length ? BB.broken({ stu: g.stu, pairs: P }, at, no).map(({ q, c }) => ({ ...P[q], c })) : []; };
+  // 정원에 맞는 가장 적은 반 수. 과목마다 맞춘 다음, 시간마다 앉을 자리가 모자라면 한 반에 학생이 많은 과목부터 하나씩 더함
+  const propose = g => { g.subs.forEach(s => { if (!s.lock) s.sec = needSec(s); }); for (let i = 0; i < 60; i++) { if (!BB.floor(inOf(g)).slot) break; const In = inOf(g), L = g.subs.filter((s, c) => !s.lock && s.sec && s.sec < g.k * Math.min(BB.teaN(In.subs[c]), In.subs[c].room.length || 99)).sort((a, b) => b.need / b.sec - a.need / a.sec); if (!L.length) break; L[0].sec++; } };
+  const needSec = s => Math.max(s.need ? 1 : 0, Math.ceil(s.need / Math.max(1, s.cap)));
+
+  function build(keep) {
+    const { S, bad } = BIO.join(Z.sv, Z.ro, Z.gr), same = x => S.find(y => y.cls === x.cls && y.no === x.no && y.name === x.name); Z.S = S; Z.P = Z.P.map(q => ({ ...q, a: same(q.a), b: same(q.b) })).filter(q => q.a && q.b); Z.bad = [...Z.sv.bad.map(t => ({ t })), ...bad]; undo = []; sel = pick = null; Z.on = 0;
+    Z.G = Z.sv.groups.map((g, gi) => group(g.name, g.k, g.cr, g.subs.map(s => s.n), S.map(x => [x, x.pick[gi]]), 28)).filter(g => g.stu.length || g.over.length);
+  }
+  function group(name, k, cr, subs, L, cap) {
+    const g = { name, k, cr, subs: subs.map(n => ({ n, need: 0, sec: 0, cap, tea: '', room: '', lock: false })), stu: [], over: [], less: [], none: [], when: [], res: null, mix: 'spread', rooms: 0, seed: 1 };
+    for (const [x, p] of L) { if (!p.length) { g.none.push(x); continue; } if (p.length > k) { g.over.push(x); continue; } if (p.length < k) g.less.push(x); g.stu.push({ x, p: [...p], pin: null, pinNo: null }); }
+    count(g); propose(g); g.rooms = Math.max(1, Math.ceil(g.subs.reduce((a, s) => a + s.sec, 0) / Math.max(1, k)) + 1); return g;
+  }
+  const count = g => { g.subs.forEach(s => s.need = 0); g.stu.forEach(s => s.p.forEach(c => g.subs[c].need++)); };
+  // 반 목록과 숫자
+  function secs(g) { const r = g.res, L = []; if (!r) return L; r.T.forEach((t, c) => t.forEach((n, s) => { for (let i = 0; i < n; i++) L.push({ c, s, i, ...(r.who[c][s][i] || { t: '', r: '' }), m: [] }); })); const by = new Map(L.map(q => [q.c + '.' + q.s + '.' + q.i, q])); g.stu.forEach((s, j) => r.at[j] && s.p.forEach(c => by.get(c + '.' + r.at[j][c] + '.' + r.no[j][c])?.m.push(j))); return L; }
+  function stat(g) { const L = secs(g), z = { x: g.res.at.filter(a => !a).length, over: 0, max: 0, min: 1e9, gap: 0, dev: 0 }; g.subs.forEach((s, c) => { const M = L.filter(q => q.c === c).map(q => q.m.length); M.forEach(m => { z.over += Math.max(0, m - s.cap); z.max = Math.max(z.max, m); z.min = Math.min(z.min, m); }); if (M.length) z.gap = Math.max(z.gap, Math.max(...M) - Math.min(...M)); const v = g.res.T[c].flatMap((n, t) => n ? [g.res.L[c][t] / n] : []), m = v.reduce((a, b) => a + b, 0) / v.length; if (v.length) z.dev += Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length); }); return z; }
+  const relist = g => { const r = g.res; r.grow = null; r.L = r.T.map(t => t.map(() => 0)); g.stu.forEach((s, j) => r.at[j] && s.p.forEach(c => r.L[c][r.at[j][c]]++)); const In = inOf(g); r.why = r.at.map((a, i) => a ? null : BB.why(In, r.T, r.L, i)); };
+  const snap = t => { const g = G(); undo.push({ t, on: Z.on, s: JSON.stringify({ subs: g.subs, res: g.res, when: g.when, rooms: g.rooms, stu: g.stu.map(({ x, ...s }) => s) }) }); if (undo.length > 40) undo.shift(); };
+  const pins = g => g.stu.filter(s => s.pin).length;
+
+  /* --- 돌리기 --- */
+  function start(quiet, kept) {
+    const g = G(); if (run) return; const bad = BB.check(inOf(g)).filter(b => !/정원/.test(b.t)); if (bad.length) { H.toast('빨간 글을 먼저 고쳐 주세요.'); draw(); root.querySelector('.bad')?.scrollIntoView({ block: 'center' }); return; }
+    if (g.res && !kept) snap('다시 돌리기'); g.seed = g.res ? g.seed + 1 : g.seed; const In = inOf(g), ms = 8000; run = { g, p: 0, best: null };
+    const end = r => { if (!run || run.g !== g) return; run.w?.terminate(); if (run.url) URL.revokeObjectURL(run.url); run = null; if (r?.err) { H.toast(r.err[0].t); g.err = r.err; } else if (r) { g.res = r; g.err = null; g.old = false; sel = pick = null; } draw(); if (r && !r.err && quiet !== true) root.querySelector('#bbRes')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
+    run.end = end; draw();
+    const here = () => setTimeout(() => end(BB.run(In, 3000)), 50); // Worker를 못 쓰는 곳에서는 짧게 바로 계산
+    try { run.url = URL.createObjectURL(new Blob([`${bbEngine}\nconst BB=bbEngine();let q=0,v='';onmessage=e=>{postMessage({done:BB.run(e.data.In,e.data.ms,(p,b)=>{const m={say:p},k=[p.x,p.over,p.gap,p.max,p.dev].join();if(k!==v&&Date.now()-q>400){q=Date.now();v=k;m.best=b()}postMessage(m)})})}`], { type: 'text/javascript' }));
+      run.w = new Worker(run.url); run.w.onerror = e => { e.preventDefault?.(); run?.w?.terminate(); here(); };
+      run.w.onmessage = ({ data: d }) => { if (!run || run.g !== g) return; if (d.done) return end(d.done); if (d.best) run.best = d.best; run.say = d.say; const b = root.querySelector('#bbBar'), t = root.querySelector('#bbSay'); if (b) b.style.width = d.say.p * 100 + '%'; if (t) t.textContent = say(d.say); }; run.w.postMessage({ In, ms });
+    } catch { here(); }
+  }
+  const say = s => !s || s.x === undefined ? '시간표를 만드는 중' : `시간표 ${s.n.toLocaleString()}개를 봤어요. 지금 가장 좋은 것: 못 넣은 학생 ${s.x}명, 정원 넘는 학생 ${s.over}명, 표준편차 합 ${s.dev.toFixed(1)}`;
+
+  /* --- 학생 한 명 옮기기 --- */
+  // 과목 c를 시간 s의 i번째 반으로. 다른 과목은 되도록 그대로 두고, 꼭 필요하면 함께 옮김. → { at, no, moved } 또는 null
+  function plan(g, j, c, s, i) {
+    const r = g.res, st = g.stu[j], a0 = r.at[j] || {}, n0 = r.no[j] || {}, L = secs(g), size = (d, t) => Math.min(...L.filter(q => q.c === d && q.s === t).map(q => q.m.length));
+    const K = st.p.map(d => Array.from({ length: g.k }, (_, t) => !r.T[d][t] || (d === c && t !== s) ? 1e9 : a0[d] === t ? 0 : 100 + size(d, t) + (size(d, t) >= g.subs[d].cap ? 50 : 0))); const a = BB.assign(K, g.k); if (!a) return null;
+    const at = {}, no = {}, moved = []; st.p.forEach((d, x) => { at[d] = a[x]; if (d === c) no[d] = i; else if (a0[d] === a[x]) no[d] = n0[d]; else no[d] = L.filter(q => q.c === d && q.s === a[x]).sort((p, q) => p.m.length - q.m.length)[0].i; if (d !== c && (a0[d] !== at[d] || n0[d] !== no[d])) moved.push(d); }); return { at, no, moved };
+  }
+  const sn = (g, c, s, i) => `${E(g.subs[c].n)} <b>${AB[s]}-${i + 1}</b>`, who = x => `${x.cls}-${x.no} ${E(x.name)}`;
+
+  /* --- 그리기 --- */
+  function files() {
+    const n = Z.bad.length, hard = Z.bad.filter(b => b.hard).length;
+    return `<section class="card"><div class="row"><h2>신청 자료</h2><span class="sp"></span><button class="btn" data-b="form">간단 양식 받기</button><button class="btn" data-b="demo">연습 자료로 해 보기</button></div>
+     <div class="up"><label class="drop ${Z.sv ? 'ok' : ''}"><b>수강 신청 엑셀</b><span>${Z.fn[0] ? E(Z.fn[0]) : '수요조사에서 받은 엑셀이나 간단 양식'}</span><input type="file" id="bbSv" accept=".xlsx,.xls"></label>
+     <label class="drop ${Z.ro ? 'ok' : ''}"><b>나이스 학생 명렬표</b><span>${Z.fn[1] ? E(Z.fn[1]) : '반, 번호, 성명이 있는 엑셀. 없어도 돼요'}</span><input type="file" id="bbRo" accept=".xlsx,.xls"></label></div>
+     <p class="m">엑셀은 이 컴퓨터의 브라우저 안에서만 읽고 어디로도 보내지 않아요.</p>
+     ${Z.sv ? `<div class="row" style="margin-top:10px"><label class="in">학년 <select id="bbGr">${[...new Set(Z.sv.picks.map(p => p.gr))].sort().map(g => `<option ${g === Z.gr ? 'selected' : ''}>${g}</option>`).join('')}</select></label><b>학생 ${Z.S.length}명</b></div>
+     ${n ? `<details class="warn" ${hard ? 'open' : ''}><summary><b>확인할 줄 ${n}개</b></summary><ul>${Z.bad.slice(0, 60).map(b => `<li>${E(b.t)}</li>`).join('')}${n > 60 ? `<li>그 밖에 ${n - 60}개</li>` : ''}</ul></details>` : '<div class="good">신청과 명렬표가 모두 맞아요.</div>'}` : ''}</section>`;
+  }
+  function cond() {
+    const g = G(), bad = BB.check(inOf(g)), of = c => bad.filter(b => b.c === c), L = Z.G.map((x, i) => i).filter(i => i !== Z.on && !Z.G[i].name.includes('+') && Z.G[i].cr === g.cr && Z.G[i].k + g.k <= 9), tot = g.subs.reduce((a, s) => a + s.sec, 0), dis = run ? 'disabled' : '';
+    const people = (t, A, more) => A.length ? `<details class="warn"><summary><b>${t} ${A.length}명</b> ${more}</summary><p>${A.slice(0, 80).map(who).join(', ')}${A.length > 80 ? ' …' : ''}</p></details>` : '';
+    return `<section class="card"><div class="row"><div class="seg" role="tablist">${Z.G.map((x, i) => `<button role="tab" aria-selected="${i === Z.on}" class="${i === Z.on ? 'on' : ''}" data-b="tab" data-v="${i}" ${dis}>${E(x.name)} <small>${x.res ? '끝' : x.k + '과목'}</small></button>`).join('')}</div><span class="sp"></span>${L.length ? `<label class="in">함께 돌리기 <select id="bbMg" ${dis}><option value="">합칠 그룹</option>${L.map(i => `<option value="${i}">${E(Z.G[i].name)}</option>`).join('')}</select></label>` : ''}</div>
+     <div class="row top"><label class="in">한 시간에 쓸 교실 <input id="bbRooms" type="number" min="1" max="60" value="${g.rooms}" ${dis}></label><label class="in">반 정원 <input id="bbCap" type="number" min="1" max="99" value="${g.subs.every(s => s.cap === g.subs[0].cap) ? g.subs[0].cap : ''}" placeholder="과목별" ${dis}></label>
+     <label class="in">같은 반 학생은 <select id="bbMix" ${dis}><option value="spread" ${g.mix === 'spread' ? 'selected' : ''}>흩어 놓기</option><option value="gather" ${g.mix === 'gather' ? 'selected' : ''}>모아 놓기</option><option value="random" ${g.mix === 'random' ? 'selected' : ''}>무작위</option></select></label><button class="btn" data-b="sug" ${dis}>정원에 맞게 반 수 제안</button></div>
+     ${people('고른 과목이 너무 많은 학생', g.over, `(${g.k}과목보다 많아서 빠져 있어요)`)}${people('덜 고른 학생', g.less, '(고른 과목만 넣어요)')}${people('아무것도 안 고른 학생', g.none, '')}
+     <div class="scroll"><table class="cond"><thead><tr><th>과목</th><th>신청</th><th>반 수</th><th>정원</th><th>선생님</th><th>정해진 교실</th></tr></thead><tbody>${g.subs.map((s, c) => `<tr><td><b>${E(s.n)}</b>${of(c).map(b => `<div class="${/정원/.test(b.t) ? 'soft' : 'bad'}">${E(b.t)}</div>`).join('')}</td><td>${s.need}명</td><td><input aria-label="${E(s.n)} 반 수" id="bbN${c}" data-i="sec" data-c="${c}" type="number" min="0" max="40" value="${s.sec}" ${dis}></td><td><input aria-label="${E(s.n)} 정원" id="bbP${c}" data-i="cap" data-c="${c}" type="number" min="1" max="99" value="${s.cap}" ${dis}></td><td><input class="w" aria-label="${E(s.n)} 선생님" id="bbT${c}" data-i="tea" data-c="${c}" value="${E(s.tea)}" placeholder="이름이나 사람 수" ${dis}></td><td><input class="w" aria-label="${E(s.n)} 교실" id="bbR${c}" data-i="room" data-c="${c}" value="${E(s.room)}" placeholder="예: 과학실" ${dis}></td></tr>`).join('')}</tbody></table></div>
+     <p class="m">선생님은 쉼표로 여러 분을 써요. 두 과목에 같은 이름을 쓰면 같은 시간에 겹치지 않게 해요. 비워 두면 제한이 없어요.</p>
+     ${of(null).map(b => `<div class="${/정원/.test(b.t) ? 'soft' : 'bad'}">${E(b.t)}</div>`).join('')}${(g.err || []).map(b => `<div class="bad">${E(b.t)}</div>`).join('')}
+     ${run ? `<div class="prog"><div><i id="bbBar" style="width:${(run.say?.p || 0) * 100}%"></i></div><div class="row"><span id="bbSay" role="status">${say(run.say)}</span><span class="sp"></span><button class="btn" data-b="stop">여기서 멈추기</button></div></div>` : `<div class="row go"><button class="btn p" data-b="run">${g.res ? '다시 돌리기' : '분반 돌리기'}</button><span class="m">반 ${tot}개, 시간 ${g.k}개. 길어도 10초쯤 걸려요.${g.res && (pins(g) || g.subs.some(s => s.lock)) ? ` 고정한 학생 ${pins(g)}명과 과목 ${g.subs.filter(s => s.lock).length}개는 그대로 둬요.` : ''}</span></div>`}</section>`;
+  }
+  // 반을 하나 더 열면: 과목마다 실제로 돌려 본 값(BB.grow)
+  function more(g, z) {
+    const L = g.res.grow; if (!L || g.old || run || !(z.x || z.over)) return ''; const now = [z.x ? `못 넣은 학생 ${z.x}명` : '', z.over ? `정원 넘는 학생 ${z.over}명` : ''].filter(Boolean).join(', ');
+    return `<div class="box"><h3>반을 하나 더 열면</h3>${L.length ? `<p class="m">지금은 ${now}이에요. 누르면 그 과목 반을 하나 늘리고 다시 돌려요.</p><div class="gr">${L.map(o => `<button class="btn" data-b="grow" data-c="${o.c}" data-r="${o.room || 0}"><b>${E(g.subs[o.c].n)} ${g.subs[o.c].sec + 1}반</b><small>${[z.x ? `못 넣은 학생 ${o.x}명` : '', z.over || o.over ? `정원 넘는 학생 ${o.over}명` : ''].filter(Boolean).join(', ')}${o.room ? ', 교실도 1곳 더' : ''}</small></button>`).join('')}</div>` : `<p class="m">한 과목에 반을 하나 더 여는 것만으로는 ${now}이 줄지 않아요.</p>`}</div>`;
+  }
+  const pair = q => `${who(q.a)}, ${who(q.b)} ${q.t === 'same' ? '같이 두기' : '떨어뜨리기'}`;
+  function duo() {
+    if (!Z.S.length) return ''; const dis = run ? 'disabled' : '', B = new Map(); Z.G.forEach(g => g.res && brokenOf(g).forEach(q => (B.get(q.w) || B.set(q.w, []).get(q.w)).push(g.subs[q.c].n)));
+    const both = q => Z.G.some(g => { const f = x => g.stu.find(s => s.x === x), a = f(q.a), b = f(q.b); return a && b && a.p.some(c => b.p.includes(c)); });
+    return `<section class="card"><h2>떨어뜨리거나 같이 둘 학생</h2><p class="m">두 학생이 함께 고른 과목마다 지켜요. 이 지정은 이 화면에만 있고 엑셀에는 들어가지 않아요.</p>
+     <datalist id="bbNames">${Z.S.map(x => `<option value="${x.cls}-${x.no} ${E(x.name)}">`).join('')}</datalist>
+     <div class="row top"><input class="nm" id="bbA" list="bbNames" aria-label="첫째 학생" placeholder="학생 (예: 1-3)" value="${E(duoT[0])}" ${dis}><input class="nm" id="bbB" list="bbNames" aria-label="둘째 학생" placeholder="학생 (예: 2-15)" value="${E(duoT[1])}" ${dis}><button class="btn" data-b="duo" data-v="apart" ${dis}>떨어뜨리기</button><button class="btn" data-b="duo" data-v="same" ${dis}>같이 두기</button></div>
+     ${Z.P.length ? `<ul class="duo">${Z.P.map((q, w) => `<li><span>${pair(q)}</span>${!both(q) ? '<small>함께 고른 과목이 없어요</small>' : B.has(w) ? `<small class="no">지키지 못함: ${B.get(w).map(E).join(', ')}</small>` : ''}<button class="btn" data-b="unduo" data-v="${w}" aria-label="${pair(q)} 지우기" ${dis}>지우기</button></li>`).join('')}</ul>` : ''}</section>`;
+  }
+  // 1-3, 1반 3번, 이름(한 명뿐일 때) 모두 알아들음
+  const find = t => { const z = BIO.nz(t), m = /^(\d+)(?:-|반)(\d+)번?(.*)$/.exec(z); if (!z) return null; const L = m ? Z.S.filter(x => x.cls === +m[1] && x.no === +m[2] && (!m[3] || BIO.nz(x.name) === m[3])) : Z.S.filter(x => BIO.nz(x.name) === z); return L.length === 1 ? L[0] : null; };
+  let duoT = ['', ''];
+  function board() {
+    const g = G(), r = g.res; if (!r) return ''; const z = stat(g), L = secs(g), brk = brokenOf(g), miss = g.stu.map((s, j) => j).filter(j => !r.at[j]), bw = g.when.map(w => BIO.when(w)), clash = [];
+    Z.G.forEach((h, hi) => { if (!h.res) return; h.when.forEach((w, s) => { const A = BIO.when(w) || []; Z.G.forEach((q, qi) => q.res && q.when.forEach((v, t) => { if (qi < hi || (qi === hi && t <= s)) return; if ((BIO.when(v) || []).some(x => A.includes(x))) clash.push(`${h.name} ${AB[s]}와 ${q.name} ${AB[t]}`); })); }); });
+    const fig = (n, t, bad) => `<div class="${bad ? 'no' : ''}"><b>${n}</b><span>${t}</span></div>`;
+    return `<section class="card" id="bbRes"><div class="row"><h2>${E(g.name)} 분반 결과</h2><span class="sp"></span>${undo.length ? `<button class="btn" data-b="undo">되돌리기 <small>${E(undo.at(-1).t)}</small></button>` : ''}${H.apply && !Z.demo ? '<button class="btn" data-b="apply">수업반 명단에 넣기</button>' : ''}<button class="btn p" data-b="out">엑셀로 받기</button></div>
+     ${g.old ? '<div class="soft">조건을 바꿨어요. 다시 돌려야 결과에 들어가요.</div>' : ''}
+     <div class="fig">${fig(z.x + '명', '못 넣은 학생', z.x)}${fig(z.over + '명', '정원 넘는 학생', z.over)}${fig(z.max + '명', '가장 큰 반')}${fig(z.gap + '명', '같은 과목 반끼리 차이')}${fig(z.dev.toFixed(1), '표준편차 합')}</div>
+     ${brk.length ? `<div class="bad"><b>지키지 못한 학생 지정 ${brk.length}건</b> ${brk.slice(0, 12).map(q => `${pair(Z.P[q.w])}: ${E(g.subs[q.c].n)}`).join(' / ')}</div>` : ''}${more(g, z)}
+     <div class="scroll"><table class="brd"><thead><tr><th>과목</th>${Array.from({ length: g.k }, (_, s) => `<th class="s${s % 5}"><b>${AB[s]}</b><input aria-label="${AB[s]} 시간의 요일과 교시" id="bbW${s}" data-w="${s}" value="${E(g.when[s] || '')}" placeholder="화3, 목2" class="${g.when[s] && !bw[s] ? 'x' : ''}"></th>`).join('')}</tr></thead><tbody>${g.subs.map((s, c) => s.sec || s.need ? `<tr><th><span>${E(s.n)}</span><button class="lock ${s.lock ? 'on' : ''}" data-b="lock" data-c="${c}" aria-pressed="${s.lock}">${s.lock ? '시간 고정됨' : '시간 고정'}</button></th>${Array.from({ length: g.k }, (_, t) => `<td class="s${t % 5}">${L.filter(q => q.c === c && q.s === t).map(q => `<button class="sec ${sel === `${c}.${t}.${q.i}` ? 'on' : ''} ${q.m.length > s.cap ? 'ov' : ''}" data-b="sec" data-v="${c}.${t}.${q.i}"><b>${AB[t]}-${q.i + 1}</b> ${q.m.length}명${q.t || q.r ? `<small>${E([q.t, q.r].filter(Boolean).join(', '))}</small>` : ''}<i style="width:${Math.min(100, q.m.length / s.cap * 100)}%"></i></button>`).join('')}</td>`).join('')}</tr>` : '').join('')}</tbody></table></div>
+     <p class="m">같은 글자는 같은 시간이에요. 칸을 누르면 학생이 나와요. 요일과 교시는 정해지면 써 넣으세요.</p>${g.when.some((w, s) => w && !bw[s]) ? '<div class="bad">요일과 교시를 화3, 목2처럼 써 주세요.</div>' : ''}${clash.length ? `<div class="bad">요일과 교시가 겹쳐요: ${clash.map(E).join(', ')}</div>` : ''}
+     ${sel ? people(g, L) : ''}${miss.length ? missing(g, miss) : ''}</section>`;
+  }
+  function people(g, L) {
+    const [c, s, i] = sel.split('.').map(Number), q = L.find(q => q.c === c && q.s === s && q.i === i); if (!q) return ''; const M = [...q.m].sort((a, b) => g.stu[a].x.cls - g.stu[b].x.cls || g.stu[a].x.no - g.stu[b].x.no);
+    return `<div class="box" id="bbSel"><div class="row"><h3>${sn(g, c, s, i)} ${q.m.length}명</h3><span class="m">학생을 누르면 다른 반으로 옮길 수 있어요.</span><span class="sp"></span><button class="btn" data-b="sec" data-v="${sel}">닫기</button></div><div class="ppl">${M.map(j => `<button class="${pick === j ? 'on' : ''}" data-b="stu" data-v="${j}"><span>${who(g.stu[j].x)}</span>${g.stu[j].pin ? '<small>고정</small>' : ''}</button>`).join('')}</div>${pick !== null && q.m.includes(pick) ? mover(g, pick, c, L) : ''}</div>`;
+  }
+  function mover(g, j, c, L) {
+    const r = g.res, st = g.stu[j], O = L.filter(q => q.c === c && !(q.s === r.at[j]?.[c] && q.i === r.no[j]?.[c])).map(q => [q, plan(g, j, c, q.s, q.i)]);
+    const b0 = brokenOf(g).filter(q => q.a === j || q.b === j).length, hurt = p => { if (!Z.P.length) return ''; const at = [...r.at], no = [...r.no]; at[j] = p.at; no[j] = p.no; return brokenOf(g, at, no).filter(q => q.a === j || q.b === j).length > b0 ? '<small class="no">학생 지정을 어기게 돼요</small>' : ''; };
+    return `<div class="mv"><div class="row"><b>${who(st.x)}</b><span>${st.p.map(d => sn(g, d, r.at[j][d], r.no[j][d])).join(', ')}</span><span class="sp"></span><button class="btn" data-b="pin" data-v="${j}">${st.pin ? '고정 풀기' : '이대로 고정'}</button></div>${O.length ? O.map(([q, p]) => p ? `<button class="btn" data-b="move" data-v="${j}.${c}.${q.s}.${q.i}">${AB[q.s]}-${q.i + 1}로 옮기기 (${q.m.length}명)${p.moved.length ? `<small>함께 옮김: ${p.moved.map(d => `${E(g.subs[d].n)} ${AB[p.at[d]]}-${p.no[d] + 1}`).join(', ')}</small>` : ''}${hurt(p)}</button>` : `<span class="m">${AB[q.s]}-${q.i + 1}은 다른 과목과 겹쳐서 안 돼요</span>`).join('') : '<span class="m">이 과목은 반이 하나뿐이에요.</span>'}</div>`;
+  }
+  const reason = (g, w) => { if (!w?.set) return '넣을 수 있는 시간이 없어요'; const n = w.set.c.map(c => g.subs[c].n).join(', '), s = w.set.s.map(x => AB[x]).join(', '); return w.set.c.length === 1 ? `${n} 반이 열리는 시간이 없어요` : `${n}, 이 ${w.set.c.length}과목이 ${s} 시간에만 열려서 모두 들을 수 없어요`; };
+  function missing(g, miss) {
+    return `<div class="box red"><h3>못 넣은 학생 ${miss.length}명</h3><p class="m">과목 하나를 바꾸면 되는 경우를 함께 보여 줘요. 반 수를 늘리고 다시 돌려도 돼요.</p>${miss.slice(0, 40).map(j => { const w = g.res.why[j], by = new Map(); (w?.swap || []).forEach(([a, b]) => (by.get(a) || by.set(a, []).get(a)).push(b)); return `<div class="ms"><b>${who(g.stu[j].x)}</b><span>${E(reason(g, w))}</span>${by.size ? `<label class="in">바꾸기 <select data-s="${j}"><option value="">과목 고르기</option>${[...by].map(([a, L]) => `<optgroup label="${E(g.subs[a].n)} 대신">${L.map(b => `<option value="${a}.${b}">${E(g.subs[b].n)}</option>`).join('')}</optgroup>`).join('')}</select></label>` : ''}</div>`; }).join('')}${miss.length > 40 ? `<p class="m">그 밖에 ${miss.length - 40}명은 엑셀의 '넣지 못한 학생' 장에 있어요.</p>` : ''}</div>`;
+  }
+  function draw() { const f = document.activeElement?.id, sc = [...root.querySelectorAll('.scroll')].map(e => e.scrollLeft); root.innerHTML = (Z.demo ? '<div class="note">연습 자료예요. 학생과 선생님 이름은 모두 지어낸 것이에요.</div>' : '') + files() + (Z.G.length ? duo() + cond() + board() : Z.sv ? '<section class="card">이 학년에는 선택 그룹 신청이 없어요.</section>' : ''); root.querySelectorAll('.scroll').forEach((e, i) => e.scrollLeft = sc[i] || 0); if (f && root.querySelector('#' + CSS.escape(f))) root.querySelector('#' + CSS.escape(f)).focus({ preventScroll: true }); }
+
+  /* --- 누르기와 바꾸기 --- */
+  const applyAt = (g, j, at, no) => { g.res.at[j] = at; g.res.no[j] = no; g.stu[j].pin = { ...at }; g.stu[j].pinNo = { ...no }; relist(g); };
+  // 결과 엑셀(통합 문서). 받기와 '수업반 명단에 넣기'가 함께 씀
+  const sheet = X => { const R = Z.G.filter(g => g.res); return BIO.book(X, Z.S, R.map(g => { const of = new Map(), miss = new Map(), pk = new Map(); g.stu.forEach((s, j) => { pk.set(s.x, s.p); const a = g.res.at[j]; if (a) of.set(s.x, Object.fromEntries(s.p.map(c => [c, [a[c], g.res.no[j][c]]]))); else miss.set(s.x, reason(g, g.res.why[j])); }); g.over.forEach(x => { miss.set(x, `${g.k}과목보다 많이 골랐어요`); pk.set(x, x.pick[Z.sv.groups.findIndex(q => q.name === g.name)] || []); }); return { name: g.name, subs: g.subs.map(s => s.n), secs: secs(g), when: Array.from({ length: g.k }, (_, s) => g.when[s] || ''), of, miss, pick: pk }; })); };
+  const B = {
+    duo: e => { const [a, b] = duoT.map(find), t = e.dataset.v; if (!a || !b) return H.toast(`${!a ? '첫째' : '둘째'} 학생을 찾지 못했어요. 1-3처럼 반과 번호로 써 주세요.`); if (a === b) return H.toast('서로 다른 두 학생을 골라 주세요.'); if (Z.P.some(q => (q.a === a && q.b === b) || (q.a === b && q.b === a))) return H.toast('이미 넣은 두 학생이에요. 바꾸려면 먼저 지워 주세요.'); Z.P.push({ a, b, t }); duoT = ['', '']; Z.G.forEach(g => { g.err = null; if (g.res && brokenOf(g).some(q => q.w === Z.P.length - 1)) g.old = true; }); draw(); root.querySelector('#bbA')?.focus(); },
+    unduo: e => { Z.P.splice(+e.dataset.v, 1); Z.G.forEach(g => g.err = null); draw(); },
+    grow: e => { const g = G(), s = g.subs[+e.dataset.c]; if (run) return; snap('반 늘리기'); s.sec++; g.rooms += +e.dataset.r; start(false, true); },
+    demo: () => { demo(); draw(); start(true); },
+    form: async () => { const X = await H.xlsx(); H.save('분반_신청_양식.xlsx', X.write(BIO.form(X), { type: 'array', bookType: 'xlsx' })); },
+    tab: e => { Z.on = +e.dataset.v; sel = pick = null; draw(); }, sug: () => { const g = G(); propose(g); g.err = null; if (g.res) g.old = true; draw(); H.toast('정원에 맞는 가장 적은 반 수로 바꿨어요.'); },
+    run: () => start(), stop: () => { const b = run?.best; if (b) run.end(b); else { run?.w?.terminate(); run = null; draw(); H.toast('멈췄어요.'); } },
+    sec: e => { sel = sel === e.dataset.v ? null : e.dataset.v; pick = null; draw(); root.querySelector('#bbSel')?.scrollIntoView({ block: 'nearest' }); }, stu: e => { pick = pick === +e.dataset.v ? null : +e.dataset.v; draw(); root.querySelector('.mv')?.scrollIntoView({ block: 'nearest' }); },
+    lock: e => { const g = G(), s = g.subs[+e.dataset.c]; snap('시간 고정'); s.lock = !s.lock; if (s.lock) s.sec = g.res.T[+e.dataset.c].reduce((a, b) => a + b, 0); draw(); },
+    pin: e => { const g = G(), j = +e.dataset.v, s = g.stu[j]; snap('학생 고정'); if (s.pin) s.pin = s.pinNo = null; else { s.pin = { ...g.res.at[j] }; s.pinNo = { ...g.res.no[j] }; } draw(); },
+    move: e => { const g = G(), [j, c, s, i] = e.dataset.v.split('.').map(Number), p = plan(g, j, c, s, i); if (!p) return; snap('학생 옮기기'); applyAt(g, j, p.at, p.no); sel = `${c}.${s}.${i}`; pick = j; draw(); H.toast(`${g.stu[j].x.name} 학생을 ${AB[s]}-${i + 1}로 옮기고 고정했어요.`); },
+    undo: () => { const u = undo.pop(); if (!u) return; Z.on = u.on; const g = G(), o = JSON.parse(u.s); g.subs = o.subs; g.res = o.res; g.when = o.when; g.rooms = o.rooms; g.stu.forEach((s, i) => Object.assign(s, o.stu[i])); count(g); g.old = false; sel = pick = null; draw(); },
+    out: async () => { try { const X = await H.xlsx(), left = Z.G.filter(g => !g.res).length; await H.save(`분반결과_${Z.gr}학년.xlsx`, X.write(sheet(X), { type: 'array', bookType: 'xlsx' })); if (left) H.toast(`아직 돌리지 않은 그룹 ${left}개는 엑셀에 없어요.`); } catch (e) { H.toast('엑셀을 만들지 못했어요. ' + (e.message || e)); } },
+    apply: async () => { try { if (Z.demo) return H.toast('연습 자료는 수업반 명단에 넣을 수 없어요.'); const left = Z.G.filter(g => !g.res).length; await H.apply(sheet(await H.xlsx())); if (left) H.toast(`아직 돌리지 않은 그룹 ${left}개는 빠져 있어요.`); } catch (e) { H.toast('수업반 명단에 넣지 못했어요. ' + (e.message || e)); } },
+  };
+  root.addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (b && !b.disabled) B[b.dataset.b](b); });
+  root.addEventListener('change', async e => {
+    const t = e.target, g = G(); if (t.id === 'bbA' || t.id === 'bbB') { duoT[t.id === 'bbB' ? 1 : 0] = t.value; return; } const n = (lo, hi) => Math.min(hi, Math.max(lo, Math.round(+t.value) || lo)); if (run && !/bbSv|bbRo/.test(t.id)) return;
+    if (t.type === 'file') { const f = t.files[0]; if (!f) return; if (run) { run.w?.terminate(); run = null; } try { const X = await H.xlsx(), wb = X.read(await f.arrayBuffer(), { type: 'array' }); if (Z.demo) Z = { sv: null, ro: null, gr: 0, S: [], G: [], bad: [], on: 0, demo: false, fn: ['', ''], P: [] }; if (t.id === 'bbSv') { Z.sv = BIO.survey(X, wb); if (!Z.sv.picks.length) { Z.sv = null; throw new Error('신청한 학생이 한 명도 없어요.'); } Z.gr = Math.min(...Z.sv.picks.map(p => p.gr)); Z.fn[0] = f.name; } else { Z.ro = BIO.roster(X, wb); Z.fn[1] = f.name; } if (Z.sv) build(); } catch (err) { H.toast('엑셀을 읽지 못했어요. ' + (err.message || err)); } return draw(); }
+    if (t.id === 'bbGr') { Z.gr = +t.value; build(); return draw(); }
+    if (t.id === 'bbMg') { if (t.value !== '') merge(+t.value); return draw(); }
+    if (t.dataset.s) { const j = +t.dataset.s, [a, b] = t.value.split('.').map(Number); if (t.value === '') return; snap('과목 바꾸기'); const st = g.stu[j]; st.p = st.p.map(c => c === a ? b : c); if (st.pin) st.pin = st.pinNo = null; count(g); const K = st.p.map(c => g.res.T[c].map((n, s) => n && g.res.L[c][s] < n * g.subs[c].cap ? g.res.L[c][s] / n : 1e9)), A = BB.assign(K, g.k), L = secs(g); const at = {}, no = {}; st.p.forEach((c, x) => { at[c] = A[x]; no[c] = L.filter(q => q.c === c && q.s === A[x]).sort((p, q) => p.m.length - q.m.length)[0].i; }); applyAt(g, j, at, no); H.toast(`${st.x.name} 학생의 ${g.subs[a].n}을(를) ${g.subs[b].n}(으)로 바꿨어요.`); return draw(); }
+    if (t.dataset.w !== undefined) { snap('시간 넣기'); g.when[+t.dataset.w] = t.value.trim(); return draw(); }
+    if (t.dataset.i) { const s = g.subs[+t.dataset.c], k = t.dataset.i; s[k] = k === 'sec' ? n(0, 40) : k === 'cap' ? n(1, 99) : t.value; if (k === 'sec') s.lock = false; } else if (t.id === 'bbRooms') g.rooms = n(1, 60); else if (t.id === 'bbCap') { const v = n(1, 99); g.subs.forEach(s => s.cap = v); } else if (t.id === 'bbMix') g.mix = t.value; else return;
+    g.err = null; if (g.res) g.old = true; draw();
+  });
+  // 두 선택 그룹을 하나로: 고를 수를 더하고, 이름이 같은 과목은 하나로
+  function merge(i) {
+    const a = G(), b = Z.G[i], subs = a.subs.map(s => s.n), ix = b.subs.map(s => { let c = subs.findIndex(n => BIO.nz(n) === BIO.nz(s.n)); if (c < 0) c = subs.push(s.n) - 1; return c; }), P = new Map(); let dup = 0;
+    const all = g => [...g.stu.map(s => [s.x, s.p]), ...g.over.map(x => [x, x.pick[Z.sv.groups.findIndex(q => q.name === g.name)] || []])];
+    Z.S.forEach(x => P.set(x, [])); all(a).forEach(([x, p]) => P.get(x).push(...p)); all(b).forEach(([x, p]) => p.forEach(c => P.get(x).includes(ix[c]) ? dup++ : P.get(x).push(ix[c])));
+    const g = group(`${a.name}+${b.name}`, a.k + b.k, a.cr, subs, [...P], a.subs[0].cap); [a, b].forEach((o, q) => o.subs.forEach((s, c) => { const t = g.subs[q ? ix[c] : c]; t.tea ||= s.tea; t.room ||= s.room; }));
+    const at = Math.min(Z.on, i); Z.G = Z.G.filter(x => x !== a && x !== b); Z.G.splice(at, 0, g); Z.on = at; undo = []; sel = pick = null; H.toast(`${g.name}: ${g.k}과목을 한꺼번에 돌려요.${dup ? ` 같은 과목을 두 그룹에서 고른 ${dup}건은 한 번만 넣었어요.` : ''}`);
+  }
+  function demo() {
+    const R = BB.rng(2026), g = [['선택7', 3, [['물리학', 3], ['화학', 4], ['생명과학', 5], ['지구과학', 4], ['현대사회와 윤리', 5], ['세계시민과 지리', 3], ['정치', 3], ['사회와 문화', 5]]], ['선택8', 2, [['기하', 3], ['경제 수학', 3], ['영어 발표와 토론', 4], ['문학과 영상', 4], ['인공지능 기초', 3]]]];
+    const S = Array.from({ length: 200 }, (_, i) => ({ gr: 2, cls: Math.floor(i / 25) + 1, no: i % 25 + 1, name: '연습' + String(i + 1).padStart(3, '0') })), picks = [];
+    S.forEach(s => g.forEach(([, k, L], gi) => { const pool = L.map((x, c) => [c, x[1]]); for (let q = 0; q < k; q++) { let t = R() * pool.reduce((a, x) => a + x[1], 0), j = 0; while (j < pool.length - 1 && (t -= pool[j][1]) > 0) j++; picks.push({ ...s, g: gi, c: pool.splice(j, 1)[0][0] }); } }));
+    if (run) { run.w?.terminate(); run = null; } Z = { sv: { school: '', bad: [], picks, groups: g.map(([name, k, L]) => ({ name, k, cr: 4, subs: L.map(([n]) => ({ n })) })) }, ro: S.map(s => ({ ...s })), gr: 2, S: [], G: [], bad: [], on: 0, demo: true, fn: ['연습 신청 200명', '연습 명렬표'], P: [] }; build();
+    const T = ['김가람, 이나래', '박다온, 최라온', '한마루, 정바다', '박다온, 송아라', '윤새봄, 임한결', '강푸름, 조은솔', '강푸름, 오하늘', '임한결, 서누리']; Z.G[0].subs.forEach((s, c) => { s.tea = T[c]; if (c < 4) s.room = ['물리실', '화학실', '생명실, 과학실', '화학실, 지구과학실'][c]; }); Z.G[0].when = ['월3, 수2', '화4, 목1', '화5, 금3'];
+  }
+  if (H.empty) draw(); else { demo(); draw(); start(true); }
+  return { end: () => { run?.w?.terminate(); if (run?.url) URL.revokeObjectURL(run.url); run = null; }, get Z() { return Z; }, secs, stat, plan, get run() { return run; } };
+}
+document.head.insertAdjacentHTML('beforeend', `<style>
+#bb{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+#bb button,#bb input,#bb select{font:inherit;color:inherit}#bb button,#bb label:has([type=file]),#bb summary{cursor:pointer}#bb :focus-visible,#bb label:focus-within:has([type=file]){outline:3px solid #8DB9F5;outline-offset:2px}
+#bb h2{font-size:22px;margin:0}#bb h3{font-size:18px;font-weight:500;margin:0}#bb p{margin:8px 0 0}#bb .m{color:var(--mute);font-size:14px}#bb small{font-size:13px;font-weight:400}
+#bb .card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:18px;scroll-margin-top:12px}
+#bb .row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}#bb .sp{flex:1}#bb .top{margin:14px 0}#bb .go{margin-top:14px}
+#bb .btn{min-height:44px;padding:4px 16px;border:1px solid var(--line2);border-radius:12px;background:#fff}#bb .btn.p{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}#bb .btn small{color:var(--mute)}#bb :disabled{opacity:.55;cursor:default}
+#bb .up{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin-top:14px}#bb .drop{display:block;position:relative;border:2px dashed var(--line2);border-radius:14px;padding:12px 16px}#bb .drop.ok{border-style:solid;border-color:var(--blue);background:#EAF3FF}#bb .drop span{display:block;font-size:14px;color:var(--mute);overflow-wrap:anywhere}#bb .drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#bb .in{display:inline-flex;align-items:center;gap:8px;font-size:15px}#bb input:not([type=file]),#bb select{height:44px;border:1px solid var(--line2);border-radius:10px;background:#fff;padding:0 10px;font-size:16px;max-width:100%}#bb input[type=number]{width:72px}#bb input.w{width:100%;min-width:150px}
+#bb .seg{display:flex;flex-wrap:wrap;gap:6px}#bb .seg button{min-height:44px;padding:0 16px;border:1px solid var(--line2);border-radius:99px;background:#fff}#bb .seg .on{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:700}
+#bb .scroll{overflow-x:auto;margin-top:12px}#bb table{border-collapse:collapse;width:100%}#bb .cond th{font-size:14px;font-weight:500;color:var(--mute);text-align:left;padding:6px 8px}#bb .cond td{border-top:1px solid var(--line);padding:6px 8px}#bb .cond td:first-child{min-width:150px}#bb .cond td:nth-child(2){white-space:nowrap}
+#bb .bad,#bb .soft,#bb .good,#bb .warn,#bb .note{border-radius:10px;padding:8px 12px;margin-top:8px;font-size:15px}#bb .bad{background:#FFF0EE;color:var(--red)}#bb .soft,#bb .warn,#bb .note{background:#FFF3C4}#bb .good{background:#E4F7E7}#bb td .bad,#bb td .soft{padding:3px 8px;font-size:13px;margin-top:4px}#bb .note{margin:0}#bb .warn ul{margin:6px 0 0;padding-left:20px;max-height:240px;overflow:auto}
+#bb .prog{margin-top:14px}#bb .prog>div:first-child{height:12px;border-radius:9px;background:#DDEEFF;overflow:hidden;margin-bottom:8px}#bb .prog i{display:block;height:100%;background:var(--blue)}
+#bb .fig{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:14px 0 4px;gap:10px}#bb .fig b{display:block;font-size:34px;line-height:1.1}#bb .fig span{font-size:14px;color:var(--mute)}#bb .fig .no b{color:var(--red)}
+#bb .brd{min-width:640px;table-layout:fixed;border-collapse:separate;border-spacing:4px}#bb .brd th{text-align:left;font-weight:500;padding:6px 8px;vertical-align:middle}#bb .brd thead th:not(:first-child){border-radius:12px 12px 0 0;text-align:center}#bb .brd thead b{display:block;font-size:24px;line-height:1.2}#bb .brd thead input{width:100%;text-align:center;font-size:15px;height:44px}#bb .brd input.x{border-color:var(--red)}#bb .brd tbody th span{display:block;font-weight:700}#bb .brd td{padding:5px;vertical-align:top;border-radius:6px}
+#bb .s0{background:#FFF3C4}#bb .s1{background:#DDEEFF}#bb .s2{background:#E4F7E7}#bb .s3{background:#F0EAFF}#bb .s4{background:#FFE6DC}
+#bb .lock{min-height:44px;border:0;background:none;padding:0;font-size:13px;color:var(--blue);text-decoration:underline}#bb .lock.on{color:var(--ink);font-weight:700}
+#bb .sec{position:relative;display:block;width:100%;min-height:46px;text-align:left;background:#fff;border:1px solid transparent;border-radius:10px;padding:6px 10px 10px;margin-bottom:5px;overflow:hidden}#bb .sec:last-child{margin:0}#bb .sec small{display:block;color:var(--mute)}#bb .sec i{position:absolute;left:0;bottom:0;height:4px;background:var(--blue)}#bb .sec.on{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}#bb .sec.ov{color:var(--red)}#bb .sec.ov i{background:var(--red)}
+#bb .box{border:1px solid var(--line2);border-radius:14px;padding:14px;margin-top:14px}#bb .box.red{border-color:#F3B9B2}#bb .ppl{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;margin-top:10px}#bb .ppl button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:#fff;text-align:left;padding:4px 10px;display:flex;justify-content:space-between;align-items:center}#bb .ppl .on{border-color:var(--blue);background:#EAF3FF}#bb .ppl small{color:var(--blue)}
+#bb .mv{background:#EAF3FF;border-radius:12px;padding:12px;margin-top:10px;display:grid;gap:8px;justify-items:start}#bb .mv .row{width:100%}#bb .mv .btn{text-align:left}#bb .mv .btn small{display:block}
+#bb .ms{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;border-top:1px solid var(--line);padding:8px 0}#bb .ms span{flex:1 1 280px;font-size:15px}
+@media(max-width:600px){#bb .card{padding:14px}#bb .fig{grid-template-columns:repeat(2,minmax(0,1fr))}#bb .fig b{font-size:28px}#bb .brd{min-width:560px}}
+#bb .no{color:var(--red)}#bb .nm{width:190px}#bb .duo{list-style:none;margin:0;padding:0}#bb .duo li{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;border-top:1px solid var(--line);padding:6px 0}#bb .duo span{flex:1 1 240px}#bb .btn small.no{color:var(--red)}
+#bb .gr{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}#bb .gr .btn{text-align:left;padding:8px 16px}#bb .gr small{display:block}
+#bb .note{border:0;box-shadow:none;color:inherit;font-weight:400}#bb .drop{text-align:left;color:inherit;font-weight:400}
+</style>`);
+
+/* --- 분반 실행 화면을 사이트에 붙임 (2026-12-23). 화면 상자는 다시 그려도 버리지 않고 옮겨 꽂음(돌리는 중이거나 고친 내용이 안 사라지게).
+   신청 자료와 결과는 이 탭의 메모리에만 있고 저장하지 않음. 로그아웃하거나 학교를 바꾸면 버림. 잠금은 고교학점제 전체의 HS_LOCK·hsOn()을 같이 씀 --- */
+let bbNow = null;
+function bbEnd() { bbNow?.app.end(); bbNow?.el.remove(); bbNow = null; }
+function bbKey() { return cgU(S.user) + '|' + cgSchool().code; }
+function bbShow() {
+  const at = $('#bbSlot'); if (bbNow && (!S.user || !cgSchool() || bbNow.k !== bbKey())) bbEnd(); if (!at || !hsOn() || !cgAdm()) return;
+  if (!bbNow) { const el = document.createElement('div'); el.id = 'bb'; at.append(el);
+    bbNow = { k: bbKey(), el, app: bbMount(el, { empty: true, toast, xlsx: async () => { await loadScript(DOC_LIB.xlsx); return window.XLSX; },
+      save: async (n, d) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([d], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = n; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3); },
+      // 엑셀 올리기와 같은 확인 화면을 거쳐서만 저장됨
+      apply: async wb => { const z = cgS(); await z.q0; if (!z.G) throw new Error('수업반을 아직 받아 오지 못했어요.'); z.up = cgRead(wb); z.view = ''; render(); $('#cgUp')?.scrollIntoView({ block: 'center' }); } }) }; }
+  else if (bbNow.el.parentNode !== at) at.append(bbNow.el);
+}
+{ const _r = render; render = function (...a) {
+  const el = bbNow?.el, f = el?.contains(document.activeElement) ? document.activeElement : null, sc = el ? [...el.querySelectorAll('.scroll')].map(e => e.scrollLeft) : [], r = _r.apply(this, a); bbShow();
+  if (el && bbNow?.el === el && el.isConnected) { el.querySelectorAll('.scroll').forEach((e, i) => e.scrollLeft = sc[i] || 0); if (f && f.isConnected && f !== document.activeElement) f.focus({ preventScroll: true }); } return r; }; }
+{ const _lo = ACT.logout; ACT.logout = async (...a) => { await _lo(...a); bbEnd(); }; }
+ACT.cgView = el => { if (!hsOn()) return lockedToast('cgset'); const z = cgS(); z.view = el.dataset.v; render(); };
+{ const m = MANUAL.find(m => m.k === 'cgset'); m.s.push({ hs: 1, r: HS_LOCK ? 'master' : 'staff', h: '분반 실행', l: ['**분반 실행**을 누르고 **수강 신청 엑셀**과 **나이스 학생 명렬표**를 올려요. 처음이면 **연습 자료로 해 보기**를 눌러 보세요.', '과목마다 반 수, 정원, 선생님, 정해진 교실을 쓰고 **분반 돌리기**를 눌러요.', '꼭 떨어뜨리거나 같이 둘 학생은 먼저 넣어 두면 지켜 줘요.', '반을 누르면 학생이 나오고, 학생을 누르면 다른 반으로 옮길 수 있어요.', '**수업반 명단에 넣기**를 누르면 확인 화면이 나와요. 맞으면 **이대로 넣기**를 눌러요.'], tip: ['신청 자료와 분반 결과는 저장되지 않아요. 창을 닫기 전에 **엑셀로 받기**를 눌러 두세요.'] }); }
 
 (async function start() {
   if (CONFIG.MODE === 'supabase' && !window.supabase) { $('#app').innerHTML = '<div class="login"><div class="card">Supabase 프로그램을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.<button class="btn" data-act="clearSetup">테스트 모드로 돌아가기</button></div></div>'; return; }

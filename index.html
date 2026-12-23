@@ -8182,13 +8182,13 @@ const cgSchools = () => S.user.role === 'master' ? schoolOpts().filter(([, n]) =
 function cgSchool() { const u = S.user; if (!u) return null; if (u.role === 'master') { const L = cgSchools(), s = L.find(([c]) => c === S.filt?.cgSch) || L[0]; return s ? { code: s[0], name: s[1] } : null; } return u.school && cgHigh(u.schoolName) ? { code: u.school, name: u.schoolName } : null; }
 function cgS() { const k = (S.user.uid || S.user.id) + '|' + (cgSchool()?.code || ''); if (!S.cg || S.cg.k !== k) S.cg = { k, term: txTerm(nzToday()), G: null, err: '', undo: [], sel: '', cls: '', gr: '', q: '', up: null, hist: {}, at: 0, q0: Promise.resolve() }; return S.cg; }
 const cgAdm = () => !!cgSchool() && can('admin');
-const cgMine = () => { if (!S.user || !cgSchool()) return []; const me = cgU(S.user); return (cgS().G || []).filter(g => S.user.role === 'student' ? g.m.includes(me) : g.teachers.some(t => t.u === me)); };
+const cgMine = () => { if (!S.user || !hsOn() || !cgSchool()) return []; const me = cgU(S.user); return (cgS().G || []).filter(g => S.user.role === 'student' ? g.m.includes(me) : g.teachers.some(t => t.u === me)); };
 async function cgLoad() {
   const sc = cgSchool(); if (!sc) return; const z = cgS(), t = z.term, n = z.n = (z.n || 0) + 1;
   try { const G = await Store.cgLoad(sc.code, t); if (S.cg !== z || z.n !== n) return; z.G = G; z.err = ''; } catch (e) { if (S.cg !== z || z.n !== n) return; z.G ||= []; z.err = e.message; }
   z.at = Date.now(); if (!z.G.some(g => g.id === z.sel)) z.sel = ''; if (['home', 'cgset', 'cgs', 'cgt'].includes(S.tab)) render();
 }
-{ const _r = reload; reload = async function () { const go = S.user && ['student', 'teacher'].includes(S.user.role) && cgSchool() && Date.now() - cgS().at > 60e3; if (go) { cgS().at = Date.now(); cgLoad(); } return _r(); }; }
+{ const _r = reload; reload = async function () { const go = S.user && hsOn() && ['student', 'teacher'].includes(S.user.role) && cgSchool() && Date.now() - cgS().at > 60e3; if (go) { cgS().at = Date.now(); cgLoad(); } return _r(); }; }
 { const _lo = ACT.logout; ACT.logout = async (...a) => { await _lo(...a); S.cg = null; }; }
 { const _t = ACT.tab; ACT.tab = (el, ...a) => { const v = el?.dataset?.v; if (S.user && S.cg && cgSchool()) { const z = cgS(), t = txTerm(nzToday()); if (v !== 'cgset' && z.term !== t) { z.term = t; z.G = null; z.undo = []; z.up = null; cgLoad(); } else if (['cgset', 'cgs', 'cgt'].includes(v) && z.G && !z.busy) cgLoad(); } return _t(el, ...a); }; }
 
@@ -8608,7 +8608,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
    c의 학년 '0' = 모든 학년 과목. 값: null 아직 모름(–), 0 그 학기에 없음, 0.5~40 학점
    나이스가 여는 자료에는 학점이 없어서 시간표의 한 주 수업 시간으로 채움(1학점 = 50분 수업 16회, 한 주 1시간꼴). 이미 있는 값은 안 바꿈
    =================================================================== */
-const scHigh = code => !!code && code !== '*' && cgHigh(ssSchoolName(code)), scKeys = x => x.g && x.g.length ? x.g.map(String) : ['0'];
+const scHigh = code => hsOn() && !!code && code !== '*' && cgHigh(ssSchoolName(code)), scKeys = x => x.g && x.g.length ? x.g.map(String) : ['0'];
 function scNorm(c) { const o = {}; for (const k in c || {}) if (/^[0-6]$/.test(k) && Array.isArray(c[k])) { const v = [0, 1].map(i => c[k][i] == null || c[k][i] === '' || !(+c[k][i] >= 0 && +c[k][i] <= 40) ? null : +c[k][i]); if (v.some(y => y !== null)) o[k] = v; } return Object.keys(o).length ? o : null; }
 const scGet = (x, k) => x.c?.[k] || x.c?.[0] || [null, null];
 // 지금 고른 학년의 학점만 남김 (학년을 바꾸면 '모든 학년' 값을 이어 씀)
@@ -8647,6 +8647,13 @@ ACT.scPlan = () => {
   p.cs.push(...add.map(x => ({ id: cuId(), g, s: x.s, cat: cuGuess(x.n), n: x.n, cr: Math.max(.5, x.cr), sel: '', pick: 0, d: '' }))); z.P[e] = p; cuSavePlan(e); toast(`${g}학년 과목 ${add.length}개를 넣었어요. 교과를 확인하고, 골라 듣는 과목은 '선택 묶음'을 써 주세요.`);
 };
 document.head.insertAdjacentHTML('beforeend', `<style>.scx{display:flex;flex-direction:column;gap:4px;margin-left:auto}.scx+span{margin-left:0!important}.scl{display:flex;gap:8px;align-items:center;justify-content:flex-end;font-size:13px}.scl em{font-style:normal;font-weight:700;min-width:38px}.scl label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.scl select{height:34px;width:78px;border:1px solid var(--line2);border-radius:8px;background:#fff;font:inherit;padding:0 4px}.scok{margin-top:8px;padding:8px 12px;border-radius:10px;background:var(--blue-bg);font-size:14px}@media(max-width:640px){.scx{margin-left:0;width:100%}.scl{justify-content:flex-start}}</style>`);
+
+/* 🔒 고교학점제 잠금 (2026-12-23 사용자 요청): 마스터만 씀. 고교학점제 설정·내 시간표·내 수업반·학점 계산·과목 설정의 학기별 학점. 열 때 HS_LOCK을 false로 */
+const HS_LOCK = true, hsOn = () => !HS_LOCK || S.user?.role === 'master';
+if (HS_LOCK) {
+  const T = ['cgset', 'cgs', 'cgt', 'credit']; HOME_CARDS.forEach(c => { if (T.includes(c.tab)) c.locked = true; });
+  for (const m of MANUAL) { if (T.includes(m.k)) m.s.forEach(x => { x.r = 'master'; }); for (const x of [...m.s]) { const i = (x.l || []).findIndex(t => t.startsWith('고등학교는 과목 오른쪽에서 **1학기')); if (i >= 0) m.s.splice(m.s.indexOf(x) + 1, 0, { hs: 1, r: 'master', h: '📚 과목의 학기별 학점', l: x.l.splice(i, 1) }); } }
+}
 
 (async function start() {
   if (CONFIG.MODE === 'supabase' && !window.supabase) { $('#app').innerHTML = '<div class="login"><div class="card">Supabase 프로그램을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.<button class="btn" data-act="clearSetup">테스트 모드로 돌아가기</button></div></div>'; return; }

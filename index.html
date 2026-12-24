@@ -9395,7 +9395,7 @@ const PetLife = (() => {
 /* --- 3D 펫과 아바타 (2026-12-24). 컴퓨터에서만 보임. 처음에는 둘 다 꺼짐, 👤 내 정보에서 켜면 아기 펫을 고름 ---
    본체는 pet3d/hub-pet3d.js (three.js 포함)이고, 켜져 있고 로그인했을 때만 받아 옴.
    저장: 서버 표 photo_pets(본인만) + 이 컴퓨터의 사본(localStorage). dirty = 아직 서버에 못 보낸 것이 있음 */
-const PET_VER = 3, PET_DIR = 'pet3d/', petKey = () => 'hub-pet:' + (S.user?.uid || S.user?.id || '');
+const PET_VER = 4, PET_DIR = 'pet3d/', petKey = () => 'hub-pet:' + (S.user?.uid || S.user?.id || '');
 const petClean = o => { const pets = {}, n = (v, d) => Number.isFinite(+v) ? +v : d; for (const k of Object.keys(PetLife.KIND)) { const p = o?.pets?.[k]; if (p && typeof p === 'object') pets[k] = { name: String(p.name || PetLife.KIND[k].nm).slice(0, 10), born: Math.min(Date.now(), n(p.born, Date.now())), plus: Math.max(0, Math.min(PetLife.FULL, n(p.plus, 0))), ...(p.day ? { day: String(p.day).slice(0, 10), did: Object.fromEntries(['fed', 'played', 'act'].filter(x => p.did?.[x]).map(x => [x, 1])) } : {}) }; }
   return { pet: o?.pet === true, avatar: o?.avatar === true, who: o?.who === 'f' ? 'f' : 'm', cur: pets[o?.cur] ? o.cur : Object.keys(pets)[0] || '', pets }; };
 const petRaw = () => { try { return JSON.parse(LS.get(petKey()) || '{}') || {}; } catch { return {}; } }, petSet = () => petClean(petRaw());
@@ -9420,7 +9420,7 @@ async function petSync() {
   if (!petOk(S.user && petSet())) { window.HubPet3D?.stop(); return; }
   try { petLoad = petLoad || loadScript(PET_DIR + 'hub-pet3d.js?v=' + PET_VER); await petLoad; } catch { petLoad = null; return; }
   const n = S.user && petSet(); if (!petOk(n)) return window.HubPet3D?.stop();
-  window.HubPet3D.start({ base: PET_DIR, pet: { kind: n.cur, g: PetLife.g(n.pets[n.cur]) }, avatar: n.avatar ? n.who : '', on: petCare });
+  window.HubPet3D.start({ base: PET_DIR, pet: { kind: n.cur, g: PetLife.g(n.pets[n.cur]), name: n.pets[n.cur].name }, avatar: n.avatar ? n.who : '', on: petCare });
 }
 const petImg = k => PET_DIR + 'pick-' + k + '.webp';
 const petBox = () => { const s = petSet(), p = s.pets[s.cur], other = s.cur === 'dog' ? 'cat' : 'dog', sw = (k, t, d, dis) => `<label class="petrow${dis ? ' dis' : ''}"><span><b>${t}</b><br><span class="muted">${d}</span></span><input type="checkbox" role="switch" class="petsw" data-change="petSw" data-k="${k}"${s[k] ? ' checked' : ''}${dis ? ' disabled' : ''}></label>`, av = s.pet && p && s.avatar;

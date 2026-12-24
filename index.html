@@ -9395,9 +9395,9 @@ const PetLife = (() => {
 /* --- 3D 펫과 아바타 (2026-12-24). 컴퓨터에서만 보임. 처음에는 둘 다 꺼짐, 👤 내 정보에서 켜면 아기 펫을 고름 ---
    본체는 pet3d/hub-pet3d.js (three.js 포함)이고, 켜져 있고 로그인했을 때만 받아 옴.
    저장: 서버 표 photo_pets(본인만) + 이 컴퓨터의 사본(localStorage). dirty = 아직 서버에 못 보낸 것이 있음 */
-const PET_VER = 4, PET_DIR = 'pet3d/', petKey = () => 'hub-pet:' + (S.user?.uid || S.user?.id || '');
+const PET_VER = 5, PET_DIR = 'pet3d/', petKey = () => 'hub-pet:' + (S.user?.uid || S.user?.id || '');
 const petClean = o => { const pets = {}, n = (v, d) => Number.isFinite(+v) ? +v : d; for (const k of Object.keys(PetLife.KIND)) { const p = o?.pets?.[k]; if (p && typeof p === 'object') pets[k] = { name: String(p.name || PetLife.KIND[k].nm).slice(0, 10), born: Math.min(Date.now(), n(p.born, Date.now())), plus: Math.max(0, Math.min(PetLife.FULL, n(p.plus, 0))), ...(p.day ? { day: String(p.day).slice(0, 10), did: Object.fromEntries(['fed', 'played', 'act'].filter(x => p.did?.[x]).map(x => [x, 1])) } : {}) }; }
-  return { pet: o?.pet === true, avatar: o?.avatar === true, who: o?.who === 'f' ? 'f' : 'm', cur: pets[o?.cur] ? o.cur : Object.keys(pets)[0] || '', pets }; };
+  return { pet: o?.pet === true, avatar: o?.avatar === true, sound: o?.sound === true, who: o?.who === 'f' ? 'f' : 'm', cur: pets[o?.cur] ? o.cur : Object.keys(pets)[0] || '', pets }; };
 const petRaw = () => { try { return JSON.parse(LS.get(petKey()) || '{}') || {}; } catch { return {}; } }, petSet = () => petClean(petRaw());
 /* 두 컴퓨터의 기록 합치기: 켜고 끈 것은 a(지금 컴퓨터), 펫은 먼저 데려온 날과 더 많이 자란 쪽 */
 const petMerge = (a, b) => { const pets = { ...b.pets }, t = p => p.day ? +new Date(...p.day.split('-').map((x, i) => i === 1 ? x - 1 : +x)) : 0; for (const [k, p] of Object.entries(a.pets)) { const q = pets[k]; if (!q) { pets[k] = p; continue; } const [x, y] = t(p) >= t(q) ? [p, q] : [q, p]; pets[k] = { ...x, name: p.born <= q.born ? p.name : q.name, born: Math.min(p.born, q.born), plus: Math.max(p.plus, q.plus), ...(x.day && x.day === y.day ? { did: { ...y.did, ...x.did } } : {}) }; } return petClean({ ...a, cur: a.cur || b.cur, pets }); };
@@ -9420,12 +9420,13 @@ async function petSync() {
   if (!petOk(S.user && petSet())) { window.HubPet3D?.stop(); return; }
   try { petLoad = petLoad || loadScript(PET_DIR + 'hub-pet3d.js?v=' + PET_VER); await petLoad; } catch { petLoad = null; return; }
   const n = S.user && petSet(); if (!petOk(n)) return window.HubPet3D?.stop();
-  window.HubPet3D.start({ base: PET_DIR, pet: { kind: n.cur, g: PetLife.g(n.pets[n.cur]), name: n.pets[n.cur].name }, avatar: n.avatar ? n.who : '', on: petCare });
+  window.HubPet3D.start({ base: PET_DIR, pet: { kind: n.cur, g: PetLife.g(n.pets[n.cur]), name: n.pets[n.cur].name }, avatar: n.avatar ? n.who : '', sound: n.sound, on: petCare });
 }
 const petImg = k => PET_DIR + 'pick-' + k + '.webp';
 const petBox = () => { const s = petSet(), p = s.pets[s.cur], other = s.cur === 'dog' ? 'cat' : 'dog', sw = (k, t, d, dis) => `<label class="petrow${dis ? ' dis' : ''}"><span><b>${t}</b><br><span class="muted">${d}</span></span><input type="checkbox" role="switch" class="petsw" data-change="petSw" data-k="${k}"${s[k] ? ' checked' : ''}${dis ? ' disabled' : ''}></label>`, av = s.pet && p && s.avatar;
   return `<div class="petbox"><b>🐾 펫과 아바타</b>${sw('pet', '펫', p ? '화면 아래에서 함께 지내요. 마우스로 끌어서 옮길 수 있어요.' : '켜면 아기 강아지나 아기 고양이를 데려와요.')}
   ${s.pet ? (S.petPick || !p ? PetLife.pick(petImg, S.petPick, S.petNm) : PetLife.card(p, s.cur) + `<div class="actions" style="margin:0"><button type="button" class="btn sm" data-act="petOther" data-v="${other}">${s.pets[other] ? `${esc(s.pets[other].name)}(${PetLife.KIND[other].t}) 부르기` : `${PetLife.KIND[other].baby}도 데려오기`}</button></div>`) : ''}
+  ${sw('sound', '펫 소리', '이어서 누르면 멍멍, 야옹 소리를 내요. 수업 시간에는 꺼 주세요.', !s.pet || !p)}
   ${sw('avatar', '아바타', '놀아 줄 때 나와 공을 던져요.', !s.pet || !p)}
   <div class="petrow${av ? '' : ' dis'}"><b>아바타 고르기</b><span class="actions" style="margin:0">${[['m', '남자'], ['f', '여자']].map(([v, t]) => `<button type="button" class="btn sm${s.who === v ? ' primary' : ''}" data-act="petWho" data-v="${v}" aria-pressed="${s.who === v}"${av ? '' : ' disabled'}>${t}</button>`).join('')}</span></div>
   <span class="muted">컴퓨터 화면에서만 보여요.${petPC.matches ? '' : ' 지금 화면에서는 보이지 않아요.'}</span></div>`; };

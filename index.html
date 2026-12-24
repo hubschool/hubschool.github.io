@@ -1201,7 +1201,7 @@ function homePage() {
    <div class="hello"><div><div class="muted" style="font-size:14px">${esc(role)}</div><h1 style="margin:2px 0 0">${esc(name)}${S.user.role === 'master' ? '' : '님'}, 안녕하세요! 👋</h1></div>${hlBtn()}</div>
    ${notes ? `<div class="notes">${notes}</div>` : ''}
 `; // 인사말은 위에 넓게, 메신저 맨 위 = 새 소식 줄 (2026-12-22)
-  const grid = `<div class="hgrid">${cards.map((c, i) => `${i && c.cat !== cards[i - 1].cat ? '<div class="hsep" aria-hidden="true"></div>' : ''}<button class="hcard c${i % 6}${c.locked ? ' locked' : ''}" data-act="tab" data-v="${c.tab}"${c.locked ? ' aria-disabled="true" style="opacity:.55;filter:grayscale(.6)"' : ''}><span class="hicon" aria-hidden="true">${c.icon}</span><span class="htxt"><b>${esc(c.title)}</b><span class="muted">${esc(c.desc)}</span>${c.badge && c.badge() ? `<span><span class="chip">${esc(c.badge())}</span></span>` : ''}</span></button>`).join('')}</div>`;
+  const grid = homeGridHTML();
   const hl = hlCur(); if (hl) return hlHTML(hl, { hello: top, news: newsHTML() + installHTML(), cards: grid, school: nzHTML(), mz: side, wk: homeWeek() });
   return `<section class="home">${top}<div class="homewrap"><div class="homemain">
    ${newsHTML()}${installHTML()}
@@ -1298,7 +1298,8 @@ function render() {
   if (!tabs.some(t => t[0] === S.tab) && S.tab !== 'manual') S.tab = tabs[0][0];
   const who = S.user.role === 'student' ? userName(S.user.id) : S.user.role === 'teacher' ? `${S.user.name} (${S.user.subject})` : S.user.role === 'office' ? `${S.user.name} (행정실)` : '마스터';
   const body = { home: homePage, board: boardPage, library: libraryPage, approve: approvePage, mkstu: mkStuPage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage, after: afterPage, perms: permsPage, tasks: tasksPage, notice: noticePage, wrong: wrongPage, record: recordPage, msg: mzPage, mlab: mlPage, lmap: lmPage, vault: vaultPage, swap: txPage, credit: cuPage, cgset: cgSetPage, cgs: cgStuPage, cgt: cgTeaPage, journal: journalPage, chreq: chreqPage, sitefb: siteFbPage, subjects: subjectsPage, school: schoolPage, mysubj: mySubjPage, manual: () => manualPage() }[S.tab]();
-  app.innerHTML = `<header class="topbar noprint"><button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로"><span class="logo" aria-hidden="true">📒</span>학교 활동 모음집</button><nav class="tabs" aria-label="메뉴">${backBtnHTML()}${tabs.map(([k, l, ic, ct], i) => `${i === 1 ? yearTabHTML() : ''}${i > 1 && ct !== tabs[i - 1][3] ? '<span class="tsep" aria-hidden="true"></span>' : ''}<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}"><span class="ti" aria-hidden="true">${ic}</span><span>${l}</span></button>`).join('')}</nav><div class="who"><span>${S.user.role !== 'master' ? `<button type="button" class="linkbtn" data-act="mySch" title="내 학교 보기·바꾸기" style="font-weight:700;padding:0">🏫 ${esc(S.user.schoolName || '학교 없음')}</button> · ` : ''}${esc(who)}${tSubjPick()}</span><button class="btn sm${S.myInfo ? ' on' : ''}" data-act="myInfo">👤 내 정보</button><button class="btn sm" data-act="logout">로그아웃</button><button class="btn sm manbtn${S.tab === 'manual' ? ' on' : ''}" data-act="tab" data-v="manual">📖 <span class="mbl">사용 </span>설명서</button></div></header>${manWrap(`<div class="wrap">${yearBanner()}${S.user.first && !S.firstLater ? firstView() : biNeed() && S.tab !== 'manual' ? (S.myPw ? myPwView() : '') + (S.mySch ? mySchView() : '') + biView() : `${S.user.mustPw && !S.mustLater && !S.myPw ? mustPwView() : ''}${S.myPw ? myPwView() : ''}${S.mySch ? mySchView() : ''}${body}`}</div>`)}`;
+  app.innerHTML = `${topbarHTML(who)}${manWrap(`<div class="wrap">${yearBanner()}${S.user.first && !S.firstLater ? firstView() : biNeed() && S.tab !== 'manual' ? (S.myPw ? myPwView() : '') + (S.mySch ? mySchView() : '') + biView() : `${S.user.mustPw && !S.mustLater && !S.myPw ? mustPwView() : ''}${S.myPw ? myPwView() : ''}${S.mySch ? mySchView() : ''}${body}`}</div>`)}`;
+  { const m = $('.mgsub'), t = m?.querySelector('.on'); if (t) m.scrollLeft = t.offsetLeft - m.clientWidth / 2 + t.offsetWidth / 2; }
   manAfter(); hydrate(); boardLive();
 }
 async function hydrate() {
@@ -3879,15 +3880,15 @@ const MANUAL = [
   { k: 'start', icon: '🚀', t: '처음 시작하기', s: [
     { r: 'all', h: '로그인', l: ['첫 화면에서 **학교**를 검색해 고릅니다. (한 번 고르면 다음부터 기억해요)', '**아이디**와 **비밀번호**를 넣고 **로그인**을 누릅니다.', '로그인하면 **홈**이 나와요. 홈의 큰 카드를 누르면 그 기능으로 갑니다.'], tip: ['아이디를 잊었으면 **아이디 찾기**, 비밀번호를 잊었으면 **비밀번호 찾기**를 누르세요. 가입할 때 넣은 이메일로 인증번호가 가요.', '비밀번호는 오른쪽 위 **비밀번호 변경**에서 바꿀 수 있어요.'] },
     { r: 'all', h: '회원가입', l: ['로그인 화면의 **처음이에요? 회원가입**을 누릅니다.', '**학생**인지 **교사**인지 고릅니다.', '학교를 검색해 고르고, 학생은 학년·반·번호·이름을, 교사는 이름·과목을 넣습니다.', '아이디를 정하고(영문·숫자·_ **6~20자**) **중복 확인**을 누릅니다. (중복 확인을 해야 가입할 수 있어요)', '이메일로 온 **인증번호**를 넣고 개인정보 수집에 동의하면 가입 신청이 끝나요.', '학생은 같은 학교 선생님이, 교사는 사이트 담당자(마스터)가 **승인**해야 로그인할 수 있어요.'], tip: ['교사는 **재직증명서**(사진·PDF, 5MB까지)를 올리거나 **사이트 담당자에게 연락**하는 방법 중 하나를 골라요.', '만 14세 이상만 직접 가입할 수 있어요.'], ex: { t: '가입할 때 이렇게 넣어요', h: ['칸', '예시'], r: [['아이디', 'hong2026 ⭕ · hong1 ❌(5자)'], ['비밀번호', '8자 이상'], ['학년·반·번호', '2 · 1 · 15 (학생만)'], ['이름', '홍길동']] } },
-    { r: 'all', h: '화면 둘러보기', l: ['맨 위 줄에 **메뉴 탭**이 있어요. 지금 보고 있는 탭은 진하게 표시돼요.', '왼쪽 위 **📒 학교 활동 모음집**을 누르면 언제든 홈으로 돌아가요.', '오른쪽 위 **📖 사용 설명서**를 누르면 이 설명서가 열려요.', '오른쪽 위 **🏫 학교 이름**을 누르면 내 학교를 보고 바꿀 수 있어요. (여러 학교에 다니는 선생님)', '컴퓨터에서는 화면 왼쪽에 **지금 화면 설명**이 나와요. 가장자리를 끌어 넓이를 바꾸고, **✕**로 끌 수 있어요. 끈 뒤에는 왼쪽 아래 **📖 설명** 버튼으로 다시 켭니다.'], tip: ['휴대폰에서는 메뉴 탭이 아래쪽에 있고, 옆으로 밀면 더 있어요.', '홈의 **앱처럼 설치하기**를 누르면 휴대폰 바탕화면에 아이콘이 생겨요.'] },
+    { r: 'all', h: '화면 둘러보기', l: ['맨 위 줄에 **메뉴 묶음**(수업, 기록, 학교생활 등)이 있어요. 묶음을 누르면 그 안의 메뉴가 펼쳐져요.', '메뉴에 들어가면 같은 묶음의 다른 메뉴가 바로 아래 줄에 나와서 한 번에 옮겨 갈 수 있어요.', '묶음 옆의 **빨간 숫자**는 지금 할 일이 있다는 표시예요.', '왼쪽 위 **📒 학교 활동 모음집**을 누르면 언제든 홈으로 돌아가요.', '오른쪽 위 **👤 내 정보**를 누르면 내 정보, 설정(학생), 사용 설명서가 나와요.', '오른쪽 위 **🏫 학교 이름**을 누르면 내 학교를 보고 바꿀 수 있어요. (여러 학교에 다니는 선생님)', '컴퓨터에서는 화면 왼쪽에 **지금 화면 설명**이 나와요. 가장자리를 끌어 넓이를 바꾸고, **✕**로 끌 수 있어요. 끈 뒤에는 왼쪽 아래 **📖 설명** 버튼으로 다시 켭니다.'], tip: ['휴대폰에서는 메뉴 묶음이 아래쪽에 있어요. 학년도 고르기와 로그아웃은 **👤 내 정보** 안에 있어요.', '홈의 **앱처럼 설치하기**를 누르면 휴대폰 바탕화면에 아이콘이 생겨요.'] },
   ] },
   { k: 'home', icon: '🏠', t: '홈', s: [
-    { r: 'all', d: '내가 쓸 수 있는 기능이 큰 카드로 모여 있는 첫 화면이에요.', h: '이렇게 써요', l: ['카드를 누르면 그 기능 화면으로 갑니다.', '카드 아래의 노란 표시(예: "안 낸 활동 2개", "승인 대기 3명")는 지금 해야 할 일이에요. 맨 위 알림 줄을 눌러도 바로 가요.', '**🔔 새 소식**에는 새 공지, 새 피드백, 새 자료가 모여요. 다 봤으면 **모두 읽음**을 누르세요.', '**🏫 오늘의 학교**(카드 아래)에는 나이스에 올라온 급식과 학사일정 달력이 있어요. 급식은 ◀ ▶로 날짜를 옮기고, 달력은 ◀ ▶로 전달·다음 달로 가요. 가운데 **년 월 ▾**을 누르면 년도·달을 고르거나 날짜를 바로 넣을 수 있어요. 달력의 날짜를 누르면 그날 급식과 그 주 시간표로 바뀌어요.', '**⏰ 한 주 시간표**는 월~토 우리 반 시간표예요. 선생님은 학년·반을 골라 봐요.', '**⚠️ 내 알레르기**를 고르면 그 재료가 든 급식 메뉴가 빨갛게 보여요.'] },
+    { r: 'all', d: '내가 쓸 수 있는 기능이 묶음별로 큰 카드에 모여 있는 첫 화면이에요.', h: '이렇게 써요', l: ['카드를 누르면 그 기능 화면으로 갑니다.', '카드 아래의 노란 표시(예: "안 낸 활동 2개", "승인 대기 3명")는 지금 해야 할 일이에요. 맨 위 알림 줄을 눌러도 바로 가요.', '**🔔 새 소식**에는 새 공지, 새 피드백, 새 자료가 모여요. 다 봤으면 **모두 읽음**을 누르세요.', '**🏫 오늘의 학교**(카드 아래)에는 나이스에 올라온 급식과 학사일정 달력이 있어요. 급식은 ◀ ▶로 날짜를 옮기고, 달력은 ◀ ▶로 전달·다음 달로 가요. 가운데 **년 월 ▾**을 누르면 년도·달을 고르거나 날짜를 바로 넣을 수 있어요. 달력의 날짜를 누르면 그날 급식과 그 주 시간표로 바뀌어요.', '**⏰ 한 주 시간표**는 월~토 우리 반 시간표예요. 선생님은 학년·반을 골라 봐요.', '**⚠️ 내 알레르기**를 고르면 그 재료가 든 급식 메뉴가 빨갛게 보여요.'] },
     { r: 'student', h: '학생에게', l: ['선생님이 활동을 내면 **할 일** 카드에 "안 낸 활동"이 떠요.', '선생님이 틀린 문항을 표시하면 **오답 모음** 카드에 "다시 풀 문항"이 떠요.'] },
     { r: 'staff', h: '선생님·마스터에게', l: ['마스터는 홈 오른쪽 위 **🧩 배치 바꾸기**로 칸을 옮기고 크기를 바꿀 수 있어요. 저장하면 모든 사람 홈에 반영돼요(휴대폰은 그대로).', '가입 신청이 오면 **가입 승인**(마스터는 **계정 관리**) 카드에 숫자가 떠요.', '권한에 따라 보이는 카드가 달라요. 권한은 학교 관리자나 마스터가 **교사 권한**에서 줘요.'] },
   ] },
   { k: 'manual', icon: '📖', t: '사용 설명서', s: [
-    { r: 'all', d: '모든 화면의 사용법을 한곳에 모은 곳이에요. 오른쪽 위 로그아웃 옆의 📖 사용 설명서 버튼으로 열어요.', h: '이렇게 써요', l: ['위의 **학생용 / 선생님용 / 마스터용**을 눌러 보고 싶은 설명서를 고릅니다.', '**목차**에서 화면 이름을 누르면 그 설명으로 바로 내려가요.', '**📄 PDF로 내려받기**를 누르고, 인쇄 창의 대상에서 **PDF로 저장**을 고르면 PDF 파일로 받아져요.'], tip: ['로그인하지 않아도 로그인 화면의 **📖 사용 설명서**에서 볼 수 있어요.'] },
+    { r: 'all', d: '모든 화면의 사용법을 한곳에 모은 곳이에요. 오른쪽 위 👤 내 정보 → 📖 사용 설명서로 열어요.', h: '이렇게 써요', l: ['위의 **학생용 / 선생님용 / 마스터용**을 눌러 보고 싶은 설명서를 고릅니다.', '**목차**에서 화면 이름을 누르면 그 설명으로 바로 내려가요.', '**📄 PDF로 내려받기**를 누르고, 인쇄 창의 대상에서 **PDF로 저장**을 고르면 PDF 파일로 받아져요.'], tip: ['로그인하지 않아도 로그인 화면의 **📖 사용 설명서**에서 볼 수 있어요.'] },
   ] },
   { k: 'library', icon: '📂', t: '자료실', s: [
     { r: 'all', d: '선생님이 올린 교과별 학습 자료(한글·PDF·PPT 등)를 내려받는 곳이에요.', h: '자료 찾고 받기', l: ['위의 교과 단추를 눌러 교과를 고릅니다.', '**🔍 자료 찾기** 칸에 제목·설명·파일 이름·선생님 이름을 넣고 **찾기**를 누릅니다.', '**정렬**에서 정한 순서·최신순·오래된 순·이름순을 고를 수 있어요.', '자료의 **⬇️ 내려받기**를 누르면 파일이 받아져요.'] },
@@ -4300,9 +4301,9 @@ document.head.insertAdjacentHTML('beforeend', `<style id="feat1221">
 @media (max-width:760px){.yrtab .yrc{display:none}.migrid{grid-template-columns:repeat(3,minmax(0,1fr))}.yrban{font-size:14px}}
 </style>`);
 
-/* ---------- 2026-12-21 사이트 피드백 칸(당분간): 화면 오른쪽 아래에 항상 보임 → 마스터 '피드백' 탭에서 보고 반영 체크 ---------- */
+/* ---------- 2026-12-21 사이트 의견 칸(당분간): 화면 오른쪽 아래에 항상 보임 → 마스터 '피드백' 탭에서 보고 반영 체크 ---------- */
 // 표 photo_site_feedback + RPC photo_feedback_send (supabase/migration_myinfo_1221.sql). 없앨 때: 이 블록과 그 표를 지우면 됨
-const SFB_ON = false; // 2026-12-24 사용자 요청으로 끔. 전에 온 의견은 마스터 '사이트 피드백'에서 봄
+const SFB_ON = false; // 2026-12-24 사용자 요청으로 끔. 전에 온 의견은 마스터 '사이트 의견'에서 봄
 const sfbMenu = () => { if (S.myInfo) return '내 정보'; if (S.tab === 'manual') return '사용 설명서'; const c = HOME_CARDS.find(x => x.tab === S.tab); return S.tab === 'home' ? '홈' : c ? (c.short || c.title) : S.tab; };
 Object.assign(LocalStore, {
   async sendSiteFb(menu, body) { const d = this.data(); d.sitefb = d.sitefb || []; d.sitefb.unshift({ id: 'sf' + Date.now(), username: S.user.id, name: S.user.name, role: S.user.role, schoolName: S.user.schoolName || '', menu, body, done: false, createdAt: Date.now() }); this.save(d); },
@@ -4320,7 +4321,7 @@ function sfbBar() {
   let bar = document.getElementById('sfb');
   if (!SFB_ON || !S.user || S.pres) { bar?.remove(); document.body.classList.remove('hassfb'); return; }
   if (!bar) {
-    bar = document.createElement('form'); bar.id = 'sfb'; bar.className = 'noprint'; bar.dataset.submit = 'siteFb'; bar.setAttribute('aria-label', '사이트 피드백');
+    bar = document.createElement('form'); bar.id = 'sfb'; bar.className = 'noprint'; bar.dataset.submit = 'siteFb'; bar.setAttribute('aria-label', '사이트 의견');
     bar.innerHTML = `<div class="sfbwhere"><span class="muted">💬 피드백 · 지금 메뉴</span><b id="sfbMenu"></b></div>
       <textarea name="body" id="sfbText" maxlength="2000" rows="2" placeholder="불편한 점, 고칠 점, 바라는 점을 적어 주세요."></textarea>
       <button class="btn primary sfbgo">제출하기</button>`;
@@ -4346,7 +4347,7 @@ document.addEventListener('keydown', e => { if (e.target?.id === 'sfbText' && e.
 function siteFbPage() {
   const L = S.siteFb || [], f = S.filt.sfb || 'todo', R = { student: '학생', teacher: '선생님', master: '마스터' };
   const show = L.filter(x => f === 'all' || (f === 'done' ? x.done : !x.done)), nTodo = L.filter(x => !x.done).length;
-  return `<div class="row"><div class="main"><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:17px">💬 사이트 피드백 (${L.length})</b>
+  return `<div class="row"><div class="main"><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:17px">💬 사이트 의견 (${L.length})</b>
     <div class="actions" style="margin:0">${[['todo', `반영 전 ${nTodo}`], ['done', `반영함 ${L.length - nTodo}`], ['all', '모두']].map(([k, l]) => `<button type="button" class="btn sm${f === k ? ' primary' : ''}" data-act="sfbFilt" data-v="${k}">${l}</button>`).join('')}<button type="button" class="btn sm" data-act="sfbReload">↻ 새로 보기</button></div></div>
     ${show.length ? `<div class="scroll"><table class="t sfbt"><thead><tr><th>반영</th><th>보낸 날</th><th>보낸 사람</th><th>메뉴</th><th>내용</th><th></th></tr></thead><tbody>
     ${show.map(x => `<tr class="${x.done ? 'sfbdone' : ''}"><td><label class="chk" title="반영했으면 체크"><input type="checkbox" data-change="sfbDone" data-v="${esc(x.id)}"${x.done ? ' checked' : ''}><span>${x.done ? '반영함' : ''}</span></label>${x.done && x.doneAt ? `<div class="muted" style="font-size:12px">${fmtDate(x.doneAt)}</div>` : ''}</td>
@@ -4365,8 +4366,8 @@ Object.assign(CHANGE, {
   sfbDone: async el => { const x = (S.siteFb || []).find(f => f.id === el.dataset.v); if (!x) return; try { await Store.siteFbDone(x.id, el.checked); x.done = el.checked; x.doneAt = el.checked ? Date.now() : null; render(); toast(el.checked ? '반영함으로 표시했어요.' : '반영 표시를 지웠어요.'); } catch (e) { el.checked = !el.checked; toast(e.message); } },
 });
 { const _lm2 = loadMore; loadMore = async function () { await _lm2(); if (S.user?.role === 'master') S.siteFb = await Store.siteFbList().catch(() => S.siteFb || []); }; }
-HOME_CARDS.push({ tab: 'sitefb', icon: '💬', title: '사이트 피드백', short: '피드백', desc: '그동안 들어온 의견을 보고 반영했는지 체크해요.', roles: ['master'], badge: () => { const n = (S.siteFb || []).filter(x => !x.done).length; return n ? `반영 전 ${n}건` : ''; } });
-MANUAL.push({ k: 'sitefb', icon: '💬', t: '사이트 피드백', s: [
+HOME_CARDS.push({ tab: 'sitefb', icon: '💬', title: '사이트 의견', short: '사이트 의견', desc: '그동안 들어온 의견을 보고 반영했는지 체크해요.', roles: ['master'], badge: () => { const n = (S.siteFb || []).filter(x => !x.done).length; return n ? `반영 전 ${n}건` : ''; } });
+MANUAL.push({ k: 'sitefb', icon: '💬', t: '사이트 의견', s: [
   { r: 'master', d: '피드백 칸으로 그동안 들어온 의견을 보는 곳이에요. (칸은 지금 꺼 두었어요)', h: '이렇게 써요', l: ['**반영 전 / 반영함 / 모두**로 골라 봐요.', '보낸 날, 보낸 사람, 그때 보던 메뉴, 내용이 보여요.', '고쳤으면 **반영** 칸을 체크해요. 다 본 것은 **지우기**로 지울 수 있어요.'] },
 ] });
 if (SFB_ON) { const st = MANUAL.find(m => m.k === 'start'); st?.s.push({ r: 'all', h: '피드백 보내기', l: ['화면 오른쪽 아래 **💬 피드백** 칸에 불편한 점이나 바라는 점을 적어요. (왼쪽에 지금 보고 있는 메뉴가 저절로 적혀요)', '**제출하기**를 누르면 사이트 담당자에게 가요.'] }); }
@@ -4597,7 +4598,7 @@ function goBack() {
   if (history.state?.hub && history.state.d > 0) history.back();
   else if (S.user && S.tab !== 'home') { navBusy = true; _tabN({ dataset: { v: 'home' } }); navBusy = false; history.replaceState({ hub: 1, tab: 'home', tk: S.tkView || 'list', d: 0 }, ''); }
 }
-const backBtnHTML = () => `<button type="button" class="backbtn" data-act="goBack" title="뒤로 가기 (Backspace)" aria-label="뒤로 가기"${canBack() ? '' : ' disabled'}>← 뒤로</button>`;
+const backBtnHTML = () => `<button type="button" class="backbtn" data-act="goBack" title="뒤로 가기 (Backspace)" aria-label="뒤로 가기"${canBack() ? '' : ' disabled'}>←</button>`;
 ACT.goBack = () => goBack();
 window.addEventListener('popstate', e => {
   const st = e.state; if (!S.user || !st?.hub) return;
@@ -9447,6 +9448,87 @@ petPC.addEventListener('change', () => { if (S.myInfo) render(); else petSync();
 MANUAL.find(m => m.k === 'start')?.s.push({ r: 'all', h: '펫과 아바타 (컴퓨터에서만)', l: ['오른쪽 위 **👤 내 정보**에서 **펫**을 켜면 아기 강아지나 아기 고양이를 데려올 수 있어요. 처음에는 꺼져 있어요.', '배고파하거나 놀고 싶어 하면 펫을 눌러 **밥**을 주고 **놀아** 주세요. 자료를 올리는 등 사이트 활동을 해도 자라요.', '날마다 돌보면 약 6개월 뒤에 어른이 되고, 그 뒤로도 계속 함께해요. 며칠 쉬어도 아프지 않아요.', '**아바타**를 켜면 놀아 줄 때 나와서 공을 던져요. 보기 싫으면 언제든 끄면 돼요. 자란 기록은 남아요.'] });
 document.head.insertAdjacentHTML('beforeend', `<style id="pet3d">${PetLife.css}.petbox{border-top:1px dashed var(--line2,#D5DCE5);padding-top:12px;display:grid;gap:12px}.petrow{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;cursor:pointer}.petrow.dis{opacity:.5}
 .petsw{appearance:none;flex:none;width:52px;height:30px;border-radius:15px;background:#C3CCD8;position:relative;cursor:pointer;margin:0;transition:background .15s}.petsw::after{content:'';position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:left .15s}.petsw:checked{background:var(--blue,#2466C2)}.petsw:checked::after{left:25px}</style>`);
+
+/* ---------- 2026-12-24 메뉴 묶음 (사용자 요청 '시안 1'): 흩어진 메뉴를 수업·기록·학교생활·학교 관리·사이트 관리로 모음 ----------
+   새 메뉴를 넣을 때: HOME_CARDS에 넣고, 아래 MENU_G의 알맞은 묶음에 tab 이름을 적기 (안 적으면 학교생활, 마스터는 사이트 관리에 들어감) */
+const MENU_G = [
+  ['cls', '📚', '수업', '수업', ['tasks', 'files', 'list', 'library', 'board', 'wrong', 'sheet', 'mlab']],
+  ['rec', '📔', '내 기록', '학생 기록', ['journal', 'portfolio', 'record', 'credit', 'lmap']],
+  ['life', '🏫', '학교생활', '학교 업무', ['notice', 'cgs', 'cgt', 'swap', 'after']],
+  ['adm', '⚙️', '학교 관리', '학교 관리', ['accounts', 'approve', 'mkstu', 'chreq', 'school', 'cgset']],
+  ['site', '🛠️', '사이트 관리', '사이트 관리', ['report', 'feedback', 'lessons', 'stats', 'vault', 'sitefb']],
+];
+const MENU_OUT = ['msg', 'mysubj']; // 메신저는 밖에, 학생 설정은 내 정보 안에
+function menuGroups() {
+  const st = S.user.role === 'student', cs = homeCards().filter(c => !MENU_OUT.includes(c.tab)), rest = S.user.role === 'master' ? 'site' : 'life';
+  const G = MENU_G.map(([k, icon, a, b, tabs]) => ({ k, icon, name: st ? a : b, all: cs.filter(c => (MENU_G.find(g => g[4].includes(c.tab))?.[0] || rest) === k).sort((x, y) => (tabs.indexOf(x.tab) + 1 || 99) - (tabs.indexOf(y.tab) + 1 || 99)) }));
+  const adm = G.find(g => g.k === 'adm'); if (S.user.role === 'teacher' && adm.all.length === 1) { G.find(g => g.k === 'life').all.push(adm.all[0]); adm.all = []; } // 가입 승인 하나뿐이면 학교 업무에
+  for (const g of G) { g.on = g.all.filter(c => !c.locked); g.off = g.all.filter(c => c.locked); }
+  return G;
+}
+// 묶음 옆 숫자 = 지금 할 일 수 (자료 개수를 알리는 학생 파일·자료실은 빼기)
+const menuNum = c => ['list', 'library'].includes(c.tab) ? 0 : ((c.badge && c.badge() || '').match(/\d+(?=\s*(개|명|건|팀|곳))/g) || []).reduce((a, n) => a + +n, 0);
+const menuDot = n => n ? `<span class="mgn">${n > 99 ? '99+' : n}</span>` : '';
+const menuLock = a => a.length ? `<div class="mglk">🔒 정식 출시 때 열려요: ${a.map(c => esc(c.title)).join(', ')}</div>` : '';
+const menuItem = (c, sel) => `<button type="button" class="mgi${sel ? ' on' : ''}" data-act="tab" data-v="${c.tab}"><span class="ti" aria-hidden="true">${c.icon}</span><span class="mgt"><b>${esc(c.short || c.title)}</b><small>${esc(c.desc)}</small></span>${menuDot(menuNum(c))}</button>`;
+function topbarHTML(who) {
+  const G = menuGroups().filter(g => g.on.length), cur = G.find(g => g.on.some(c => c.tab === S.tab)), msg = homeCards().find(c => c.tab === 'msg'), many = G.length > 3, me = S.myInfo || ['manual', 'mysubj'].includes(S.tab);
+  const hide = g => many && !['cls', 'life'].includes(g.k) ? ' mgx' : '';
+  const tb = (k, ic, n) => `<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-v="${k}"><span class="ti" aria-hidden="true">${ic}</span><span>${n}</span></button>`;
+  const gb = (k, ic, n, on, cls, num) => `<button type="button" class="tab mgb${on ? ' on' : ''}${cls}" data-act="mgOpen" data-v="${k}" aria-haspopup="true" aria-expanded="false"><span class="ti" aria-hidden="true">${ic}</span><span>${n}<span class="mgc"> ▾</span></span>${menuDot(num)}</button>`;
+  const pick = tSubjPick();
+  return `<header class="topbar noprint">${backBtnHTML()}<button class="brand linkbtn" data-act="tab" data-v="home" title="홈으로"><span class="logo" aria-hidden="true">📒</span>학교 활동 모음집</button><nav class="tabs" aria-label="메뉴">${tb('home', '🏠', '홈')}${G.map(g => gb(g.k, g.icon, g.name, g === cur, hide(g), g.on.reduce((a, c) => a + menuNum(c), 0))).join('')}${msg && !msg.locked ? tb('msg', msg.icon, '메신저') : ''}${many ? gb('all', '☰', '전체', cur && hide(cur), ' mgall', 0) : ''}</nav><div class="who"><button type="button" class="btn sm yrtab${isPastYear() ? ' past' : ''}" data-act="yrOpen" aria-haspopup="true" title="학년도 고르기">📅 ${viewYear()}학년도 ▾</button><span class="whon">${S.user.role !== 'master' ? `<button type="button" class="linkbtn" data-act="mySch" title="내 학교 보기·바꾸기" style="font-weight:700;padding:0">🏫 ${esc(S.user.schoolName || '학교 없음')}</button> · ` : ''}${esc(who)}</span>${pick ? `<span class="whos">${pick}</span>` : ''}<button type="button" class="btn sm mgme${me ? ' on' : ''}" data-act="mgOpen" data-v="me" aria-haspopup="true" aria-expanded="false">👤 내 정보 ▾</button><button class="btn sm mgout" data-act="logout">로그아웃</button></div>${cur && cur.on.length > 1 ? `<div class="mgsub" role="group" aria-label="${esc(cur.name)} 메뉴"><b>${cur.icon} ${esc(cur.name)}</b>${cur.on.map(c => `<button type="button" class="tab${S.tab === c.tab ? ' on' : ''}" data-act="tab" data-v="${c.tab}"${S.tab === c.tab ? ' aria-current="page"' : ''}><span aria-hidden="true">${c.icon}</span> ${esc(c.short || c.title)}</button>`).join('')}</div>` : ''}</header>`;
+}
+// 홈 카드도 같은 묶음으로. 잠긴 메뉴는 맨 아래 한 줄로만
+function homeGridHTML() {
+  const G = menuGroups(), msg = homeCards().filter(c => MENU_OUT.includes(c.tab)); let i = 0;
+  const card = c => `<button class="hcard c${i++ % 6}" data-act="tab" data-v="${c.tab}"><span class="hicon" aria-hidden="true">${c.icon}</span><span class="htxt"><b>${esc(c.title)}</b><span class="muted">${esc(c.desc)}</span>${c.badge && c.badge() ? `<span><span class="chip">${esc(c.badge())}</span></span>` : ''}</span></button>`;
+  const off = [...msg.filter(c => c.locked), ...G.flatMap(g => g.off)];
+  return `<div class="hgrid">${G.filter(g => g.on.length).map(g => `<h2 class="hgh"><span aria-hidden="true">${g.icon}</span> ${esc(g.name)}</h2>${g.on.map(card).join('')}`).join('')}${off.length ? `<div class="hgh mglk">🔒 정식 출시 때 열려요: ${off.map(c => esc(c.title)).join(', ')}</div>` : ''}</div>`;
+}
+const mgClose = back => { const m = document.querySelector('.mgmenu'); if (!m) return; const k = m.dataset.k; m.remove(); document.querySelector('.mgdim')?.remove(); const b = document.querySelector(`[data-act=mgOpen][data-v="${k}"]`); b?.setAttribute('aria-expanded', 'false'); b?.classList.remove('open'); if (back === true) b?.focus(); };
+ACT.mgOpen = (el, ev) => {
+  const k = el.dataset.v, was = document.querySelector('.mgmenu')?.dataset.k; mgClose(); yrClose(); if (was === k) return;
+  const ph = innerWidth <= 760, G = menuGroups().filter(g => g.on.length), g = G.find(x => x.k === k), m = document.createElement('div'), u = S.user;
+  const row = (act, ic, n, d = '', v = '') => `<button type="button" class="mgi${(v && S.tab === v) || (act === 'myInfo' && S.myInfo) ? ' on' : ''}" data-act="${act}"${v ? ` data-v="${v}"` : ''}><span class="ti" aria-hidden="true">${ic}</span><span class="mgt"><b>${n}</b>${d ? `<small>${d}</small>` : ''}</span></button>`;
+  const set = homeCards().find(c => c.tab === 'mysubj'), list = a => a.map(c => menuItem(c, S.tab === c.tab)).join('');
+  m.className = 'mgmenu noprint' + (ph ? ' ph' : ''); m.dataset.k = k; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', g ? g.name : k === 'all' ? '전체 메뉴' : '내 정보');
+  m.innerHTML = g ? `${ph ? `<div class="mgh">${g.icon} ${esc(g.name)}</div>` : ''}${list(g.on)}${menuLock(g.off)}`
+    : k === 'all' ? `<div class="mgh">☰ 전체 메뉴</div>${G.map(x => `<div class="mgh s">${x.icon} ${esc(x.name)}</div>${list(x.on)}`).join('')}`
+    : `${ph ? `<div class="mgh">👤 ${esc(document.querySelector('.whon')?.lastChild?.textContent.replace(/^ · /, '') || u.name || '')}</div>${u.role !== 'master' ? row('mySch', '🏫', esc(u.schoolName || '학교 없음'), '내 학교 보기·바꾸기') : ''}` : ''}${row('myInfo', '👤', S.myInfo ? '내 정보 닫기' : '내 정보', '비밀번호, 학교·반·번호, 펫·아바타')}${set ? row('tab', set.icon, '설정', esc(set.desc), 'mysubj') : ''}${row('tab', '📖', '사용 설명서', '모든 화면의 사용법', 'manual')}${ph ? row('yrOpen', '📅', `${viewYear()}학년도`, '다른 학년도 자료 보기') + row('logout', '🚪', '로그아웃') : ''}`;
+  document.body.append(m); el.setAttribute('aria-expanded', 'true'); el.classList.add('open');
+  if (ph) { const d = document.createElement('div'); d.className = 'mgdim'; m.before(d); m.style.bottom = (document.querySelector('.tabs')?.offsetHeight || 0) + 'px'; }
+  else { const r = el.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(innerWidth - m.offsetWidth - 8, r.left)) + 'px'; m.style.top = r.bottom + 6 + 'px'; m.style.maxHeight = innerHeight - r.bottom - 18 + 'px'; }
+  if (ev && !ev.detail) m.querySelector('.mgi')?.focus(); // 키보드로 열었을 때만
+};
+document.addEventListener('click', e => { if (e.target.closest('[data-act=mgOpen]')) return; const m = e.target.closest('.mgmenu'); if (!m) mgClose(); else if (e.target.closest('[data-act]')) setTimeout(mgClose, 0); }, true);
+addEventListener('resize', () => mgClose());
+addEventListener('scroll', () => { if (innerWidth > 760 && scrollY > 0 && getComputedStyle(document.querySelector('.topbar') || document.body).position !== 'sticky') mgClose(); }, { passive: true });
+document.addEventListener('keydown', e => { const m = document.querySelector('.mgmenu'); if (!m) return; if (e.key === 'Escape') return mgClose(true);
+  if (!/^Arrow(Up|Down)$/.test(e.key)) return; e.preventDefault(); const L = [...m.querySelectorAll('.mgi')], i = L.indexOf(document.activeElement); L[(i + (e.key === 'ArrowDown' ? 1 : i < 0 ? 0 : -1) + L.length) % L.length]?.focus(); });
+document.head.insertAdjacentHTML('beforeend', `<style id="menucss">
+.topbar{display:flex;flex-wrap:wrap;gap:8px 10px;justify-content:flex-start}
+.topbar .backbtn{margin:0;padding:0 13px}.topbar .brand{white-space:nowrap}.topbar .tabs{gap:4px}
+.topbar .who{margin-left:auto;gap:8px;flex-wrap:nowrap}.whon{max-width:340px}.who .yrtab{height:32px}
+.tab.open,.btn.open{background:var(--blue-bg);color:var(--blue)}
+.mgc{font-size:12px}.mgn{display:inline-block;background:#E5484D;color:#fff;font-size:12px;font-weight:700;border-radius:99px;min-width:20px;padding:1px 6px;line-height:18px;text-align:center}
+.mgall{display:none}
+.mgsub{flex:1 0 100%;display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none;border-top:1px solid var(--line);padding-top:8px;margin-bottom:-2px}.mgsub>b{margin:0 8px 0 4px;white-space:nowrap;font-size:15px}.mgsub .tab{flex:none;height:36px;font-size:15px;white-space:nowrap}
+.mgmenu{position:fixed;z-index:58;width:340px;max-width:calc(100vw - 16px);background:#fff;border:1px solid var(--line2);border-radius:18px;box-shadow:0 14px 40px rgba(20,40,80,.2);padding:8px;overflow:auto}
+.mgi{display:flex;width:100%;align-items:center;gap:12px;text-align:left;border:0;background:none;color:var(--ink);padding:9px 10px;border-radius:12px;min-height:48px;cursor:pointer;word-break:keep-all}.mgi:hover,.mgi.on,.mgi:focus-visible{background:var(--blue-bg)}.mgi.on b{color:var(--blue)}
+.mgi .ti{font-size:22px;width:28px;flex:none;text-align:center}.mgt{flex:1;min-width:0}.mgt b{display:block;font-size:15.5px}.mgt small{display:block;font-size:13px;line-height:1.4;color:var(--mute)}
+.mglk{word-break:keep-all;font-size:13.5px;color:var(--mute);line-height:1.5}.mgmenu .mglk{border-top:1px solid var(--line);margin-top:6px;padding:9px 10px 5px}
+.mgh{font-size:18px;font-weight:700;padding:4px 10px 6px}.mgh.s{font-size:15px;padding-top:12px;color:var(--ink2)}
+.hgrid .hgh{grid-column:1/-1;margin:6px 4px -4px;font-size:17px;font-weight:700}.hgrid .hgh:first-child{margin-top:0}.hgrid .hgh.mglk{font-weight:400;font-size:14px;margin:4px}
+@media (max-width:760px){
+ .topbar{gap:8px}.topbar .backbtn{padding:0 11px}.topbar .brand{font-size:16px;gap:6px}.topbar .logo{width:32px;height:32px;font-size:18px}
+ .topbar .who{width:auto;gap:6px}.whon,.who .yrtab,.mgout{display:none!important}.whos select{max-width:92px}
+ .topbar .tabs .mgx{display:none}.mgall{display:inline-flex}.mgc{display:none}.topbar .tabs .tab{position:relative;font-size:12px}.tabs .mgn,.topbar .tabs .mzbdg{position:absolute;top:2px;left:calc(50% + 5px);margin:0;font-size:11px;line-height:16px;min-width:18px;padding:0 5px}
+ .mgsub{padding-top:6px}.mgsub>b{display:none}.topbar .mgsub .tab{flex:none;flex-direction:row;height:36px;min-width:0;font-size:14px;padding:0 12px;white-space:nowrap;gap:5px}
+ body:has(.mgmenu.ph) .topbar{z-index:15}.mgmenu.ph{left:0;right:0;width:auto;max-width:none;z-index:14;border:0;border-radius:22px 22px 0 0;padding:16px 12px 10px;max-height:64vh}.mgdim{position:fixed;inset:0;z-index:13;background:rgba(20,40,80,.35)}
+}
+@media (max-width:360px){.topbar .brand{font-size:14.5px}}
+</style>`);
 
 (async function start() {
   if (CONFIG.MODE === 'supabase' && !window.supabase) { $('#app').innerHTML = '<div class="login"><div class="card">Supabase 프로그램을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.<button class="btn" data-act="clearSetup">테스트 모드로 돌아가기</button></div></div>'; return; }

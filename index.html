@@ -9365,6 +9365,87 @@ function bbShow() {
 ACT.cgView = el => { if (!hsOn()) return lockedToast('cgset'); const z = cgS(); z.view = el.dataset.v; render(); };
 { const m = MANUAL.find(m => m.k === 'cgset'); m.s.push({ hs: 1, r: HS_LOCK ? 'master' : 'staff', h: '분반 실행', l: ['**분반 실행**을 누르고 **수강 신청 엑셀**과 **나이스 학생 명렬표**를 올려요. 처음이면 **연습 자료로 해 보기**를 눌러 보세요.', '과목마다 반 수, 정원, 선생님, 정해진 교실을 쓰고 **분반 돌리기**를 눌러요.', '꼭 떨어뜨리거나 같이 둘 학생은 먼저 넣어 두면 지켜 줘요.', '반을 누르면 학생이 나오고, 학생을 누르면 다른 반으로 옮길 수 있어요.', '**수업반 명단에 넣기**를 누르면 확인 화면이 나와요. 맞으면 **이대로 넣기**를 눌러요.'], tip: ['신청 자료와 분반 결과는 저장되지 않아요. 창을 닫기 전에 **엑셀로 받기**를 눌러 두세요.'] }); }
 
+/* ---------- 펫 키우기: 자라는 셈과 고르는 칸 (사이트와 시안이 함께 씀) ----------
+   펫 한 마리 = { name, born(데려온 때), plus(돌봐서 더 자란 날), day(마지막으로 돌본 날), did:{fed,played,act} }
+   날마다 0.75일치씩 저절로 자라고, 밥(+0.1)·놀이(+0.1)·사이트 활동(+0.05)을 한 날은 더 자람. 날마다 돌보면 180일, 전혀 안 돌봐도 240일이면 어른. 아프거나 죽지 않음. */
+const PetLife = (() => {
+  const DAY = 864e5, FULL = 180, ADD = { fed: .1, played: .1, act: .05 }, KIND = { dog: { t: '강아지', baby: '아기 강아지', nm: '초코' }, cat: { t: '고양이', baby: '아기 고양이', nm: '치즈' } };
+  const dayOf = t => { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+  const days = (p, now = Date.now()) => Math.max(0, (now - p.born) / DAY);
+  const g = (p, now) => Math.min(1, (days(p, now) * .75 + (p.plus || 0)) / FULL);
+  const stage = v => v >= 1 ? '어른' : v >= .6 ? '청소년' : v >= .25 ? '어린이' : '아기';
+  const did = (p, now = Date.now()) => p.day === dayOf(now) ? p.did || {} : {};
+  /* 오늘 처음 한 돌봄만 셈. 새로 셈했으면 true */
+  const care = (p, k, now = Date.now()) => { if (!ADD[k]) return false; const d = did(p, now); if (d[k]) return false; p.day = dayOf(now); p.did = { ...d, [k]: 1 }; p.plus = Math.round(((p.plus || 0) + ADD[k]) * 100) / 100; return true; };
+  const born = (kind, name, now = Date.now()) => ({ name: String(name || '').trim().slice(0, 10) || KIND[kind].nm, born: now, plus: 0 });
+  const since = (p, now) => { const n = Math.floor(days(p, now)); if (n < 60) return `함께한 지 ${n + 1}일`; const m = Math.floor(n / 30), y = Math.floor(m / 12); return '함께한 지 ' + (y ? `${y}년${m % 12 ? ` ${m % 12}개월` : ''}` : `${m}개월`); };
+  const left = (p, now) => { const v = g(p, now); return v >= 1 ? '다 자랐어요. 이제 어른으로 계속 함께해요.' : `어른이 되기까지 약 ${Math.max(1, Math.round((1 - v) * FULL / 30))}개월`; };
+  const call = p => { const c = p.name.charCodeAt(p.name.length - 1) - 0xAC00; return p.name + (c >= 0 && c < 11172 && c % 28 ? '이' : ''); };   // 받침 있는 이름: 별 → 별이(가)
+  const es = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  /* 고르는 칸 / 펫 카드. img(kind) = 그림 주소 */
+  const pick = (img, cur) => `<div class="plpick"><b>누구를 데려올까요?</b><div class="plk">${Object.entries(KIND).map(([k, v]) => `<button type="button" class="plb" data-act="petPick" data-v="${k}" aria-pressed="${cur === k}"><img src="${img(k)}" alt=""><span>${v.baby}</span></button>`).join('')}</div>
+    ${cur ? `<div class="plnm"><input id="petName" maxlength="10" placeholder="이름 (예: ${KIND[cur].nm})" aria-label="펫 이름"><button type="button" class="btn primary" data-act="petAdopt" data-v="${cur}">데려오기</button></div>` : '<span class="muted">태어난 지 얼마 안 된 아기예요. 돌봐 주면 약 6개월 동안 자라요.</span>'}</div>`;
+  const card = (p, kind, now) => { const v = g(p, now), d = did(p, now); return `<div class="plcard"><div class="plh"><b>${es(p.name)}</b><span>${KIND[kind].t} · ${stage(v)}</span></div><div class="plbar" role="img" aria-label="자란 정도 ${Math.floor(v * 100)}%"><i style="width:${Math.max(3, v * 100)}%"></i></div>
+    <span class="muted">${since(p, now)} · ${left(p, now)}</span><div class="pldid">${[['fed', '밥 주기'], ['played', '놀아 주기'], ['act', '사이트 활동']].map(([k, t]) => `<span class="${d[k] ? 'on' : ''}">${d[k] ? '✓ ' : ''}${t}</span>`).join('')}</div></div>`; };
+  const css = `.plpick,.plcard{display:grid;gap:10px}.plk{display:grid;grid-template-columns:1fr 1fr;gap:10px}.plb{display:grid;justify-items:center;gap:4px;padding:10px;border:2px solid #D5DCE5;border-radius:14px;background:#fff;font:inherit;font-weight:700;cursor:pointer;color:inherit}.plb img{height:130px;max-width:100%;object-fit:contain}.plb[aria-pressed=true]{border-color:#2466C2;background:#F2F8FF}
+.plnm{display:flex;gap:8px}.plnm input{flex:1;min-width:0;border:1px solid #C3CCD8;border-radius:10px;padding:8px 12px;font:inherit;min-height:44px}.plh{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.plh b{font-size:18px}.plbar{height:12px;border-radius:6px;background:#E3EAF3;overflow:hidden}.plbar i{display:block;height:100%;background:#E58A2B;border-radius:6px}
+.pldid{display:flex;flex-wrap:wrap;gap:6px}.pldid span{border:1px solid #D5DCE5;border-radius:99px;padding:3px 11px;font-size:14px;color:#5b6778}.pldid .on{background:#E7F5EA;border-color:#9FD3AC;color:#1d6b34;font-weight:700}`;
+  return { KIND, FULL, days, g, stage, did, care, born, since, left, call, pick, card, css };
+})();
+/* --- 3D 펫과 아바타 (2026-12-24). 컴퓨터에서만 보임. 처음에는 둘 다 꺼짐, 👤 내 정보에서 켜면 아기 펫을 고름 ---
+   본체는 pet3d/hub-pet3d.js (three.js 포함)이고, 켜져 있고 로그인했을 때만 받아 옴.
+   저장: 서버 표 photo_pets(본인만) + 이 컴퓨터의 사본(localStorage). dirty = 아직 서버에 못 보낸 것이 있음 */
+const PET_DIR = 'pet3d/', petKey = () => 'hub-pet:' + (S.user?.uid || S.user?.id || '');
+const petClean = o => { const pets = {}, n = (v, d) => Number.isFinite(+v) ? +v : d; for (const k of Object.keys(PetLife.KIND)) { const p = o?.pets?.[k]; if (p && typeof p === 'object') pets[k] = { name: String(p.name || PetLife.KIND[k].nm).slice(0, 10), born: Math.min(Date.now(), n(p.born, Date.now())), plus: Math.max(0, Math.min(PetLife.FULL, n(p.plus, 0))), ...(p.day ? { day: String(p.day).slice(0, 10), did: Object.fromEntries(['fed', 'played', 'act'].filter(x => p.did?.[x]).map(x => [x, 1])) } : {}) }; }
+  return { pet: o?.pet === true, avatar: o?.avatar === true, who: o?.who === 'f' ? 'f' : 'm', cur: pets[o?.cur] ? o.cur : Object.keys(pets)[0] || '', pets }; };
+const petRaw = () => { try { return JSON.parse(LS.get(petKey()) || '{}') || {}; } catch { return {}; } }, petSet = () => petClean(petRaw());
+/* 두 컴퓨터의 기록 합치기: 켜고 끈 것은 a(지금 컴퓨터), 펫은 먼저 데려온 날과 더 많이 자란 쪽 */
+const petMerge = (a, b) => { const pets = { ...b.pets }, t = p => p.day ? +new Date(...p.day.split('-').map((x, i) => i === 1 ? x - 1 : +x)) : 0; for (const [k, p] of Object.entries(a.pets)) { const q = pets[k]; if (!q) { pets[k] = p; continue; } const [x, y] = t(p) >= t(q) ? [p, q] : [q, p]; pets[k] = { ...x, name: p.born <= q.born ? p.name : q.name, born: Math.min(p.born, q.born), plus: Math.max(p.plus, q.plus), ...(x.day && x.day === y.day ? { did: { ...y.did, ...x.did } } : {}) }; } return petClean({ ...a, cur: a.cur || b.cur, pets }); };
+const petPC = matchMedia('(min-width:1024px) and (hover:hover) and (pointer:fine)');
+let petLoad = null, petV = 0, petSeen = '', petT = 0, petQ = Promise.resolve();
+LocalStore.petGet = async function (u) { return this.data().petRows?.[u.id] || null; };
+LocalStore.petPut = async function (u, o) { const d = this.data(); (d.petRows ||= {})[u.id] = o; this.save(d); };
+SupaStore.petGet = async function (u) { const { data, error } = await this.client().from('photo_pets').select('data').eq('owner', u.uid).maybeSingle(); if (error) throw new Error(error.message); return data?.data || null; };
+SupaStore.petPut = async function (u, o) { const { error } = await this.client().from('photo_pets').upsert({ owner: u.uid, data: o, updated_at: new Date().toISOString() }); if (error) throw new Error(error.message); };
+/* 서버와 맞추기: 보낼 것이 있으면 합쳐서 보내고, 없으면 서버 것을 받음. 실패하면 이 컴퓨터에 두었다가 다음에 다시 */
+const petServer = () => petQ = petQ.then(async () => { const u = S.user, k = petKey(); if (!u) return; try { const got = await Store.petGet(u); if (petKey() !== k) return; const raw = petRaw(), srv = got && petClean(got), v = petV;
+    if (raw.dirty) { const m = srv ? petMerge(petClean(raw), srv) : petClean(raw); LS.set(k, JSON.stringify({ ...m, dirty: true })); await Store.petPut(u, m); if (petKey() === k && petV === v) LS.set(k, JSON.stringify(m)); }
+    else if (srv) LS.set(k, JSON.stringify(srv)); else return; if (JSON.stringify(petClean(raw)) !== JSON.stringify(petSet())) { if (S.myInfo && document.activeElement?.id !== 'petName') render(); else petSync(); } } catch (e) { console.info('펫 기록을 서버에 저장하지 못해 이 컴퓨터에 두었어요.', e.message); } });
+const petPut = o => { LS.set(petKey(), JSON.stringify({ ...petSet(), ...o, dirty: true })); petV++; clearTimeout(petT); petT = setTimeout(petServer, 800); };
+const petSave = o => { petPut(o); render(); };
+const petCare = k => { const s = petSet(), p = s.pets[s.cur]; if (!p || !s.pet) return false; const n = PetLife.care(p, k); if (n) { petPut({ pets: s.pets }); if (S.myInfo && document.activeElement?.id !== 'petName') render(); } return n; };
+const petOk = s => !!(s && s.pet && s.cur && petPC.matches);
+async function petSync() {
+  if (S.user && petSeen !== petKey()) { petSeen = petKey(); petServer(); } else if (!S.user) petSeen = '';
+  if (!petOk(S.user && petSet())) { window.HubPet3D?.stop(); return; }
+  try { petLoad = petLoad || loadScript(PET_DIR + 'hub-pet3d.js'); await petLoad; } catch { petLoad = null; return; }
+  const n = S.user && petSet(); if (!petOk(n)) return window.HubPet3D?.stop();
+  window.HubPet3D.start({ base: PET_DIR, pet: { kind: n.cur, g: PetLife.g(n.pets[n.cur]) }, avatar: n.avatar ? n.who : '', on: petCare });
+}
+const petImg = k => PET_DIR + 'pick-' + k + '.webp';
+const petBox = () => { const s = petSet(), p = s.pets[s.cur], other = s.cur === 'dog' ? 'cat' : 'dog', sw = (k, t, d, dis) => `<label class="petrow${dis ? ' dis' : ''}"><span><b>${t}</b><br><span class="muted">${d}</span></span><input type="checkbox" role="switch" class="petsw" data-change="petSw" data-k="${k}"${s[k] ? ' checked' : ''}${dis ? ' disabled' : ''}></label>`, av = s.pet && p && s.avatar;
+  return `<div class="petbox"><b>🐾 펫과 아바타</b>${sw('pet', '펫', p ? '화면 아래에서 함께 지내요.' : '켜면 아기 강아지나 아기 고양이를 데려와요.')}
+  ${s.pet ? (S.petPick || !p ? PetLife.pick(petImg, S.petPick) : PetLife.card(p, s.cur) + `<div class="actions" style="margin:0"><button type="button" class="btn sm" data-act="petOther" data-v="${other}">${s.pets[other] ? `${esc(s.pets[other].name)}(${PetLife.KIND[other].t}) 부르기` : `${PetLife.KIND[other].baby}도 데려오기`}</button></div>`) : ''}
+  ${sw('avatar', '아바타', '놀아 줄 때 나와 공을 던져요.', !s.pet || !p)}
+  <div class="petrow${av ? '' : ' dis'}"><b>아바타 고르기</b><span class="actions" style="margin:0">${[['m', '남자'], ['f', '여자']].map(([v, t]) => `<button type="button" class="btn sm${s.who === v ? ' primary' : ''}" data-act="petWho" data-v="${v}" aria-pressed="${s.who === v}"${av ? '' : ' disabled'}>${t}</button>`).join('')}</span></div>
+  <span class="muted">컴퓨터 화면에서만 보여요.${petPC.matches ? '' : ' 지금 화면에서는 보이지 않아요.'}</span></div>`; };
+Object.assign(ACT, {
+  petWho: el => petSave({ who: el.dataset.v }),
+  petPick: el => { S.petPick = el.dataset.v; render(); document.getElementById('petName')?.focus(); },
+  petAdopt: el => { const k = el.dataset.v, s = petSet(); if (!s.pets[k]) s.pets[k] = PetLife.born(k, document.getElementById('petName')?.value); S.petPick = ''; petSave({ pets: s.pets, cur: k }); toast(`${PetLife.call(s.pets[k])}가 왔어요! 🐾`); },
+  petOther: el => { const k = el.dataset.v; if (petSet().pets[k]) petSave({ cur: k }); else { S.petPick = k; render(); } },
+});
+CHANGE.petSw = el => { S.petPick = ''; petSave({ [el.dataset.k]: el.checked }); };
+/* 사이트 활동(사진·파일 올리기, 출구 카드, 친구 칭찬, 소감문, 기록 등)을 마치면 펫이 기뻐하고 오늘 활동으로 셈 */
+for (const k of ['addFile', 'answerExit', 'savePeer', 'abSaveReflect', 'abSaveAttend', 'libAdd', 'saveTask', 'saveNotice', 'saveRecord', 'setNote']) { const f = Store[k]; if (typeof f === 'function') Store[k] = async function (...a) { const r = await f.apply(this, a); try { if (petCare('act')) setTimeout(() => window.HubPet3D?.run('cheer'), 1200); } catch { } return r; }; }
+{ const _v = myInfoView; myInfoView = () => { const h = _v(), i = h.lastIndexOf('</div>'); return S.myInfo === 'menu' ? h.slice(0, i) + petBox() + h.slice(i) : h; }; }
+{ const _r = render; render = function (...a) { const r = _r.apply(this, a); petSync(); return r; }; }
+addEventListener('online', () => { if (S.user && petRaw().dirty) petServer(); });
+petPC.addEventListener('change', () => { if (S.myInfo) render(); else petSync(); });
+MANUAL.find(m => m.k === 'start')?.s.push({ r: 'all', h: '펫과 아바타 (컴퓨터에서만)', l: ['오른쪽 위 **👤 내 정보**에서 **펫**을 켜면 아기 강아지나 아기 고양이를 데려올 수 있어요. 처음에는 꺼져 있어요.', '배고파하거나 놀고 싶어 하면 펫을 눌러 **밥**을 주고 **놀아** 주세요. 자료를 올리는 등 사이트 활동을 해도 자라요.', '날마다 돌보면 약 6개월 뒤에 어른이 되고, 그 뒤로도 계속 함께해요. 며칠 쉬어도 아프지 않아요.', '**아바타**를 켜면 놀아 줄 때 나와서 공을 던져요. 보기 싫으면 언제든 끄면 돼요. 자란 기록은 남아요.'] });
+document.head.insertAdjacentHTML('beforeend', `<style id="pet3d">${PetLife.css}.petbox{border-top:1px dashed var(--line2,#D5DCE5);padding-top:12px;display:grid;gap:12px}.petrow{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;cursor:pointer}.petrow.dis{opacity:.5}
+.petsw{appearance:none;flex:none;width:52px;height:30px;border-radius:15px;background:#C3CCD8;position:relative;cursor:pointer;margin:0;transition:background .15s}.petsw::after{content:'';position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:left .15s}.petsw:checked{background:var(--blue,#2466C2)}.petsw:checked::after{left:25px}</style>`);
+
 (async function start() {
   if (CONFIG.MODE === 'supabase' && !window.supabase) { $('#app').innerHTML = '<div class="login"><div class="card">Supabase 프로그램을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.<button class="btn" data-act="clearSetup">테스트 모드로 돌아가기</button></div></div>'; return; }
   if (CONFIG.MODE === 'supabase' && (!CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY)) { $('#app').innerHTML = '<div class="login"><div class="card">CONFIG에 Supabase 주소와 키를 넣어 주세요.</div></div>'; return; }

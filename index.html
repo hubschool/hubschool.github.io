@@ -4302,7 +4302,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id="feat1221">
 
 /* ---------- 2026-12-21 사이트 피드백 칸(당분간): 화면 오른쪽 아래에 항상 보임 → 마스터 '피드백' 탭에서 보고 반영 체크 ---------- */
 // 표 photo_site_feedback + RPC photo_feedback_send (supabase/migration_myinfo_1221.sql). 없앨 때: 이 블록과 그 표를 지우면 됨
-const SFB_ON = true;
+const SFB_ON = false; // 2026-12-24 사용자 요청으로 끔. 전에 온 의견은 마스터 '사이트 피드백'에서 봄
 const sfbMenu = () => { if (S.myInfo) return '내 정보'; if (S.tab === 'manual') return '사용 설명서'; const c = HOME_CARDS.find(x => x.tab === S.tab); return S.tab === 'home' ? '홈' : c ? (c.short || c.title) : S.tab; };
 Object.assign(LocalStore, {
   async sendSiteFb(menu, body) { const d = this.data(); d.sitefb = d.sitefb || []; d.sitefb.unshift({ id: 'sf' + Date.now(), username: S.user.id, name: S.user.name, role: S.user.role, schoolName: S.user.schoolName || '', menu, body, done: false, createdAt: Date.now() }); this.save(d); },
@@ -4354,7 +4354,7 @@ function siteFbPage() {
       <td><span class="chip">${esc(x.menu || '-')}</span></td><td style="white-space:pre-wrap;word-break:break-word;min-width:240px">${esc(x.body)}</td>
       <td><button type="button" class="btn sm" data-act="sfbDel" data-v="${esc(x.id)}">지우기</button></td></tr>`).join('')}</tbody></table></div>`
       : `<div class="empty">${f === 'done' ? '반영한 피드백이 없어요.' : f === 'todo' ? '반영할 피드백이 없어요.' : '아직 들어온 피드백이 없어요.'}</div>`}</div>
-    <p class="muted">모든 화면 오른쪽 아래 피드백 칸에서 보낸 내용이 여기 모여요. 반영했으면 체크하세요.</p></div></div>`;
+    <p class="muted">피드백 칸은 지금 꺼 두었어요. 그동안 들어온 의견을 여기서 봐요. 반영했으면 체크하세요.</p></div></div>`;
 }
 Object.assign(ACT, {
   sfbFilt: el => { S.filt.sfb = el.dataset.v; render(); },
@@ -4365,11 +4365,11 @@ Object.assign(CHANGE, {
   sfbDone: async el => { const x = (S.siteFb || []).find(f => f.id === el.dataset.v); if (!x) return; try { await Store.siteFbDone(x.id, el.checked); x.done = el.checked; x.doneAt = el.checked ? Date.now() : null; render(); toast(el.checked ? '반영함으로 표시했어요.' : '반영 표시를 지웠어요.'); } catch (e) { el.checked = !el.checked; toast(e.message); } },
 });
 { const _lm2 = loadMore; loadMore = async function () { await _lm2(); if (S.user?.role === 'master') S.siteFb = await Store.siteFbList().catch(() => S.siteFb || []); }; }
-HOME_CARDS.push({ tab: 'sitefb', icon: '💬', title: '사이트 피드백', short: '피드백', desc: '화면 아래 피드백 칸으로 들어온 의견을 보고 반영했는지 체크해요.', roles: ['master'], badge: () => { const n = (S.siteFb || []).filter(x => !x.done).length; return n ? `반영 전 ${n}건` : ''; } });
+HOME_CARDS.push({ tab: 'sitefb', icon: '💬', title: '사이트 피드백', short: '피드백', desc: '그동안 들어온 의견을 보고 반영했는지 체크해요.', roles: ['master'], badge: () => { const n = (S.siteFb || []).filter(x => !x.done).length; return n ? `반영 전 ${n}건` : ''; } });
 MANUAL.push({ k: 'sitefb', icon: '💬', t: '사이트 피드백', s: [
-  { r: 'master', d: '모든 화면 오른쪽 아래 피드백 칸으로 들어온 의견을 보는 곳이에요.', h: '이렇게 써요', l: ['**반영 전 / 반영함 / 모두**로 골라 봐요.', '보낸 날, 보낸 사람, 그때 보던 메뉴, 내용이 보여요.', '고쳤으면 **반영** 칸을 체크해요. 다 본 것은 **지우기**로 지울 수 있어요.'] },
+  { r: 'master', d: '피드백 칸으로 그동안 들어온 의견을 보는 곳이에요. (칸은 지금 꺼 두었어요)', h: '이렇게 써요', l: ['**반영 전 / 반영함 / 모두**로 골라 봐요.', '보낸 날, 보낸 사람, 그때 보던 메뉴, 내용이 보여요.', '고쳤으면 **반영** 칸을 체크해요. 다 본 것은 **지우기**로 지울 수 있어요.'] },
 ] });
-{ const st = MANUAL.find(m => m.k === 'start'); st?.s.push({ r: 'all', h: '피드백 보내기', l: ['화면 오른쪽 아래 **💬 피드백** 칸에 불편한 점이나 바라는 점을 적어요. (왼쪽에 지금 보고 있는 메뉴가 저절로 적혀요)', '**제출하기**를 누르면 사이트 담당자에게 가요.'] }); }
+if (SFB_ON) { const st = MANUAL.find(m => m.k === 'start'); st?.s.push({ r: 'all', h: '피드백 보내기', l: ['화면 오른쪽 아래 **💬 피드백** 칸에 불편한 점이나 바라는 점을 적어요. (왼쪽에 지금 보고 있는 메뉴가 저절로 적혀요)', '**제출하기**를 누르면 사이트 담당자에게 가요.'] }); }
 document.head.insertAdjacentHTML('beforeend', `<style id="sfbcss">
 #sfb{position:fixed;right:16px;bottom:14px;z-index:40;width:min(940px,calc(100vw - 32px));display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:10px;align-items:stretch;background:#fff;border:2px solid #B9D6FB;border-radius:18px;box-shadow:0 8px 28px rgba(36,102,194,.18);padding:12px}
 #sfb .sfbwhere{display:flex;flex-direction:column;justify-content:center;gap:4px;background:#F2F8FF;border-radius:12px;padding:8px 12px;min-width:0}

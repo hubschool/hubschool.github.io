@@ -6504,7 +6504,6 @@ const whAskBtn = f => `<button type="button" class="btn primary" data-act="mzWh"
 
 /* --- 메뉴·설명서·잠금 --- */
 HOME_CARDS.splice(1, 0, { tab: 'msg', icon: '💬', title: '메신저', short: '메신저', desc: '선생님과 학생이 대화하고, 여러 명에게 쪽지와 파일을 보내요.', roles: ['student', 'teacher', 'master'], locked: MZ_LOCK, badge: () => { const u = mzOk() && mzS().unread, n = u ? u.rooms + u.notes : 0; return n ? `새 글 ${n}개` : ''; } });
-{ const r = HOME_CARDS.find(c => c.tab === 'record'); if (r) r.locked = true; } // 세특 초안도 정식 오픈 때까지 잠금
 CARD_CAT.msg = 's';
 { const _hc = homeCards; homeCards = () => _hc().map(c => !c.locked ? c : S.user.role === 'master' ? { ...c, locked: false } : c.tab === 'sheet' ? c : { ...c, icon: '🔒', desc: MZ_LOCK_TXT }); }
 MANUAL.push({ k: 'msg', icon: '💬', t: '메신저', s: [
@@ -9578,7 +9577,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id="menucss">
 @media (max-width:360px){.topbar .brand{font-size:14.5px}}
 </style>`);
 
-</script><script src="hub-more.js?v=1"></script><script src="hub-record.js?v=1"></script><script src="hub-act.js?v=2"></script><script src="hub-room.js?v=1"></script><script>
+</script><script src="hub-more.js?v=1"></script><script src="hub-record.js?v=2"></script><script src="hub-act.js?v=2"></script><script src="hub-room.js?v=1"></script><script>
 (async function start() {
   if (CONFIG.MODE === 'supabase' && !window.supabase) { $('#app').innerHTML = '<div class="login"><div class="card">Supabase 프로그램을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.<button class="btn" data-act="clearSetup">테스트 모드로 돌아가기</button></div></div>'; return; }
   if (CONFIG.MODE === 'supabase' && (!CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY)) { $('#app').innerHTML = '<div class="login"><div class="card">CONFIG에 Supabase 주소와 키를 넣어 주세요.</div></div>'; return; }

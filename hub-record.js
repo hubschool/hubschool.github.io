@@ -1,5 +1,5 @@
 /* 2026-12-25 생활기록부 화면 넓히기. hub-more.js 다음에 불러옴(같은 이름 공간을 씀).
-   세특 초안(index.html recordPage) 옆에  1 관찰 메모  2 행동특성·창체  3 제출 전 점검  을 붙임. 메뉴는 'record' 하나 그대로라 잠금(locked)도 함께 따라감.
+   세특 초안(index.html recordPage) 옆에  1 관찰 메모  2 행동특성·창체  3 제출 전 점검  을 붙임. 2026-12-25 저녁부터 선생님에게 열림. 과목별 세특만 RC_LOCK으로 마스터만(열 때는 false로).
    DB: rec_memos(쓴 사람만, share면 담임도) / rec_areas(담임·동아리 담당) / rec_clubs — migration_record_1225.sql
    기재요령: 글자 수 208쪽, 쓰는 사람 27쪽, 금지 내용 18~19쪽 */
 const RA = { hr: ['행동특성 및 종합의견', 900], self: ['자율·자치활동', 1500], career: ['진로활동', 1500], club: ['동아리활동', 1500] };
@@ -50,7 +50,9 @@ const raDo = async (fn, ok) => { try { await fn(); Object.assign(raS(), await RB
 
 /* ---------- 함께 쓰는 조각 ---------- */
 const raPill = (k, v, cur, l) => `<button type="button" class="pill${String(v) === String(cur) ? ' on' : ''}" aria-pressed="${String(v) === String(cur)}" data-act="raSet" data-k="${k}" data-v="${esc(v)}">${esc(l)}</button>`;
-const raTop = () => `<nav class="pills ranav" aria-label="생활기록부">${[['', '📝 과목별 세특'], ['memo', '👀 관찰 메모'], ['area', '🌱 행동특성·창체'], ['check', '🔎 제출 전 점검']].map(([v, l]) => raPill('rcV', v, S.filt.rcV || '', l)).join('')}</nav>`;
+const RC_LOCK = true, rcShut = () => RC_LOCK && !raMaster();
+const raV = () => { const v = S.filt.rcV || ''; return rcShut() && !v ? 'memo' : v; };
+const raTop = () => `<nav class="pills ranav" aria-label="생활기록부">${[['', '📝 과목별 세특'], ['memo', '👀 관찰 메모'], ['area', '🌱 행동특성·창체'], ['check', '🔎 제출 전 점검']].slice(+rcShut()).map(([v, l]) => raPill('rcV', v, raV(), l)).join('')}${rcShut() ? '<button type="button" class="pill" style="opacity:.6" data-act="rcShut">🔒 과목별 세특</button>' : ''}</nav>`;
 const raFilt = (L, y = true) => { const g = S.filt.rcG || '', c = S.filt.rcC || '', cl = [...new Set(L.filter(u => !g || String(u.grade) === g).map(u => +u.cls).filter(Boolean))].sort((a, b) => a - b);
   return `<div class="rafl">${raMaster() ? `<label class="field">학교<select data-change="raF" data-k="rcSch">${opts(schoolOpts(), raSch())}</select></label>` : ''}${y ? `<label class="field">학년도<select data-change="raF" data-k="rcY">${opts([0, 1, 2].map(k => curYear() - k).map(v => [String(v), v + '학년도']), String(raY()))}</select></label>` : ''}
    <label class="field">학년<select data-change="raF" data-k="rcG">${opts([['', '모든 학년'], ...[...new Set(L.map(u => +u.grade))].filter(Boolean).sort().map(v => [String(v), v + '학년'])], g)}</select></label><label class="field">반<select data-change="raF" data-k="rcC">${opts([['', '모든 반'], ...cl.map(v => [String(v), v + '반'])], c)}</select></label></div>`; };
@@ -133,7 +135,8 @@ function ckRun(rows, names, extra) { // rows: {id,u,grp,label,t,max,sn,sum}
 }
 const CK_K = { dup: ['같은 문장', '👯'], len: ['글자 수 넘침', '📏'], ban: ['쓸 수 없는 내용', '🚫'], name: ['학생 이름', '🙋'], txt: ['띄어쓰기·문장 끝', '✍️'] };
 function checkPage() {
-  const A = raAreas(), subs = [...new Set((S.records || []).map(r => r.subject))].filter(s => mySubj(s) || can('record')), T = [['subj', '과목별 세특'], ...A.map(a => [a, RA[a][0]])], t = T.some(x => x[0] === S.filt.ckT) ? S.filt.ckT : 'subj', y = raY(), all = raStuAll(), L = raPick(all), ids = new Map(L.map(u => [keyOf(u), u]));
+  const A = raAreas(), subs = [...new Set((S.records || []).map(r => r.subject))].filter(s => mySubj(s) || can('record')), T = [...(rcShut() ? [] : [['subj', '과목별 세특']]), ...A.map(a => [a, RA[a][0]])], t = T.some(x => x[0] === S.filt.ckT) ? S.filt.ckT : T[0]?.[0], y = raY(), all = raStuAll(), L = raPick(all), ids = new Map(L.map(u => [keyOf(u), u]));
+  if (!t) return '<div class="card"><div class="empty">담임 선생님과 동아리 담당 선생님이 저장한 글을 점검하는 곳이에요. 과목별 세특 점검은 세특이 열리면 함께 쓸 수 있어요.</div></div>';
   const cs = S.filt.ckS && subs.includes(S.filt.ckS) ? S.filt.ckS : '', slot = r => r.slot || 'subject', recs = (S.records || []).filter(r => r.year === y && ids.has(r.student) && r.body?.trim() && subs.includes(r.subject));
   const base = s => s.match(RC_COMMON)?.[1], sum = r => { const b = base(r.subject), u = ids.get(r.student); return b && raNewCur(u, y) ? recs.filter(x => x.student === r.student && slot(x) === slot(r) && base(x.subject) === b).reduce((n, x) => n + neisBytes(x.body), 0) : 0; };
   const rows = t === 'subj' ? recs.filter(r => !cs || r.subject === cs).map(r => ({ id: r.student + r.subject + slot(r), u: r.student, grp: r.subject + slot(r), label: r.subject + (slot(r) === 'record' ? ' (담당 칸)' : ''), subj: r.subject, t: r.body, max: 1500, sum: sum(r), sn: ids.get(r.student).schoolName || schoolNameOf(raSch()) })) : raS().areas.filter(r => r.a === t && r.y === y && r.t.trim() && ids.has(r.u)).map(r => ({ id: r.u + t, u: r.u, grp: t, label: raName(t, ids.get(r.u), y), t: r.t, max: RA[t][1], sum: 0, sn: ids.get(r.u).schoolName || schoolNameOf(raSch()) }));
@@ -152,7 +155,7 @@ function checkPage() {
 /* ===================================================================
    화면 잇기
    =================================================================== */
-{ const _r = recordPage; recordPage = () => { const v = S.filt.rcV || '';
+{ const _r = recordPage; recordPage = () => { const v = raV();
   if (v) return pageHead('📝', '생활기록부', { memo: '수업에서 본 모습을 한 줄씩 남겨요', area: '담임과 동아리 담당 선생님이 영역별 글을 써요', check: '저장한 글을 반 전체로 한 번에 살펴봐요' }[v]) + raTop() + ideaErrBox() + raErrBox() + { memo: memoPage, area: areaPage, check: checkPage }[v]();
   if (!raMaster() && !can('record') && !tSubjects(S.user).length) return pageHead('📝', '생활기록부', '') + raTop() + '<div class="card"><div class="empty">담당 과목이 없어서 세특은 쓸 수 없어요. 위에서 관찰 메모나 행동특성·창체를 골라 주세요.</div></div>';
   let h = _r(); const i = h.indexOf('</h1></div>'); h = h.slice(0, i + 11) + raTop() + raErrBox() + h.slice(i + 11);
@@ -163,6 +166,7 @@ function checkPage() {
   return h; }; }
 const raKeep = () => { S.rcSel = null; raS().ed = null; };
 Object.assign(ACT, {
+  rcShut: () => toast('🔒 과목별 세특은 정식 출시 때 사용 가능해요.'),
   raSet: el => { const k = el.dataset.k; S.filt[k] = el.dataset.v; if (k !== 'ckK') raKeep(); if (['rcV', 'raA', 'raC'].includes(k)) raS().ck = null; render(); },
   rmSel: el => { S.rmSel = el.dataset.id; raS().ed = null; render(); if (S.rmSel) { document.querySelector('.raform')?.scrollIntoView({ block: 'center' }); } },
   rmEd: el => { const m = raS().memos.find(x => x.id === el.dataset.id); if (m) { raS().ed = { ...m }; render(); $('#rmT')?.focus(); } }, rmNo: () => { raS().ed = null; render(); },
@@ -180,8 +184,8 @@ Object.assign(ACT, {
 });
 Object.assign(CHANGE, { raF: el => { S.filt[el.dataset.k] = el.value; if (el.dataset.k === 'rcG') S.filt.rcC = ''; if (el.dataset.k === 'rcSch') { S.filt.rcG = S.filt.rcC = ''; S.rmSel = ''; raS().ck = null; } if (el.dataset.k === 'rcY') raS().ck = null; raKeep(); render(); }, raCk: el => { S.filt[el.dataset.k] = el.checked; render(); }, rkF: el => { raS().ck[el.dataset.k] = el.value; }, ckW: el => { LS.set('photo-site.ckW', el.value); render(); } });
 document.addEventListener('input', e => { const ta = e.target; if (ta.id === 'rkN' && raS().ck) raS().ck.name = ta.value; if (!ta.classList?.contains('ratext')) return; (S.raText ||= {})[ta.dataset.k] = ta.value; const c = ta.closest('.card'); c.querySelector('.rcmeta').innerHTML = raMeta(ta.value, +ta.dataset.m); c.querySelector('.rcwarn').innerHTML = rcWarnHTML(ta.value, ta.dataset.sn); });
-{ const c = HOME_CARDS.find(x => x.tab === 'record'), _c = c.can; Object.assign(c, { title: '생활기록부', short: '생활기록부', desc: '세특 초안을 만들고, 관찰 메모와 행동특성·창체 글을 쓰고, 제출 전에 점검해요.', can: () => _c() || !!homeroomOf(S.user) || raS().clubs.some(k => k.teacher === meKey()) || can('admin') }); const i = NEED_SUBJ.indexOf('record'); if (i >= 0) NEED_SUBJ.splice(i, 1); }
-{ const m = MANUAL.find(x => x.k === 'record'); if (m) { m.t = '생활기록부'; if (m.s[0]) Object.assign(m.s[0], { h: '과목별 세특', d: '세특 초안을 만들고, 관찰 메모와 행동특성·창체 글을 쓰고, 제출 전에 한 번에 점검하는 곳이에요.' }); m.s.push(
+{ const c = HOME_CARDS.find(x => x.tab === 'record'), _c = c.can; Object.assign(c, { title: '생활기록부', short: '생활기록부', locked: false, desc: RC_LOCK ? '수업에서 본 모습을 메모하고, 행동특성·창체 글을 쓰고, 제출 전에 점검해요.' : '세특 초안을 만들고, 관찰 메모와 행동특성·창체 글을 쓰고, 제출 전에 점검해요.', can: () => _c() || !!homeroomOf(S.user) || raS().clubs.some(k => k.teacher === meKey()) || can('admin') }); const i = NEED_SUBJ.indexOf('record'); if (i >= 0) NEED_SUBJ.splice(i, 1); }
+{ const m = MANUAL.find(x => x.k === 'record'); if (m) { m.t = '생활기록부'; if (m.s[0]) Object.assign(m.s[0], { h: '과목별 세특', d: '세특 초안을 만들고, 관찰 메모와 행동특성·창체 글을 쓰고, 제출 전에 한 번에 점검하는 곳이에요.' }); if (RC_LOCK) { m.s.forEach(x => { x.r = 'master'; }); m.s.push({ r: 'teacher', d: '수업에서 본 모습을 메모하고, 행동특성·창체 글을 쓰고, 제출 전에 한 번에 점검하는 곳이에요.', h: '누가 무엇을 쓰나요', l: ['**👀 관찰 메모**: 내가 가르치거나 담임을 맡은 학생, 내 동아리 학생에게 써요.', '**🌱 행동특성·창체**: 담임 선생님과 동아리 담당 선생님이 써요.', '**🔎 제출 전 점검**: 저장한 행동특성·창체 글을 살펴봐요.', '**🔒 과목별 세특**은 정식 출시 때 열려요.'] }); } m.s.push(
   { r: 'staff', h: '👀 관찰 메모', l: ['위에서 **👀 관찰 메모**를 누르고 학년·반을 고른 뒤 학생을 누릅니다. 휴대폰에서도 돼요.', '**질문함**, **발표함** 같은 단추를 고르거나 한 줄을 적고 **메모 남기기**를 누릅니다.', '세특이나 행동특성을 쓸 때 메모가 함께 나오고, **넣기**를 누르면 글 끝에 붙어요.', '**아직 메모 없는 학생만**을 켜면 놓친 학생을 찾을 수 있어요.'], tip: ['메모는 쓴 선생님만 봐요. **담임 선생님에게도 보내기**를 켠 메모만 담임이 함께 봐요. 학생과 학부모에게는 보이지 않아요.'] },
   { r: 'staff', h: '🌱 행동특성·창체', l: ['**행동특성 및 종합의견**, **자율·자치활동**, **진로활동**은 그 반 담임 선생님이 써요. 담임은 학교 설정에서 정해요.', '**동아리활동**은 동아리 담당 선생님이 써요. 학교 관리자가 **＋ 동아리 만들기**로 동아리와 담당 선생님을 정하고, 학생 명단은 담당 선생님도 고칠 수 있어요.', '글자 수는 행동특성 300자(900바이트), 나머지는 500자(1,500바이트)예요.'], tip: ['생활기록부 담당 선생님은 보기만 할 수 있어요. 지난 학년도 글은 고칠 수 없어요.'] },
   { r: 'staff', h: '🔎 제출 전 점검', l: ['저장한 글을 골라 **같은 문장**, **글자 수 넘침**, **쓸 수 없는 내용**, **학생 이름**, **띄어쓰기·문장 끝**을 한 번에 찾아요.', '문장 옆 숫자는 그 문장을 쓴 학생 수예요. 누르면 누구인지 나와요.', '**글 보기**를 누르면 그 학생의 글로 바로 가서 고칠 수 있어요.'], tip: ['학교 별칭이나 재단 이름은 **더 찾을 말**에 적어 두세요.', '맞춤법과 사실이 맞는지는 확인하지 않아요. 나이스에 넣기 전에 꼭 다시 읽어 주세요.'] }); } }

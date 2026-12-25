@@ -9578,7 +9578,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id="menucss">
 @media (max-width:360px){.topbar .brand{font-size:14.5px}}
 </style>`);
 
-</script><script src="hub-more.js?v=1"></script><script src="hub-record.js?v=1"></script><script src="hub-room.js?v=1"></script><script>
+</script><script src="hub-more.js?v=1"></script><script src="hub-record.js?v=1"></script><script src="hub-act.js?v=1"></script><script src="hub-room.js?v=1"></script><script>
 (async function start() {
   if (CONFIG.MODE === 'supabase' && !window.supabase) { $('#app').innerHTML = '<div class="login"><div class="card">Supabase 프로그램을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.<button class="btn" data-act="clearSetup">테스트 모드로 돌아가기</button></div></div>'; return; }
   if (CONFIG.MODE === 'supabase' && (!CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY)) { $('#app').innerHTML = '<div class="login"><div class="card">CONFIG에 Supabase 주소와 키를 넣어 주세요.</div></div>'; return; }

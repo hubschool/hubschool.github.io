@@ -1585,7 +1585,7 @@ function studentFiles() {
     ${open ? `<div class="list fscroll">${ents.map((g, i) => entRow(g, i, ents)).join('')}</div>` : ''}</div>`;
   }).join('');
   return `<div class="row up"><div class="main">${left}</div><aside class="side"><div class="card">
-  ${queueHTML()}${taskPickHTML(subj, type)}<div class="field">1. 교과 고르기<div class="pills">${CONFIG.SUBJECTS.map(s => upPill('upSubject', s, subj, s, subjN(s))).join('')}</div><span class="muted">고른 교과에 올린 파일만 아래 '내 파일'에 보여요.</span></div>
+  ${queueHTML()}${taskPickHTML(subj, type)}${subjPickHTML(subj, subjN)}
   <div class="field">2. 활동 종류 고르기<div class="pills">${Object.entries(TYPES).map(([k, l]) => upPill('upType', k, type, l)).join('')}</div></div>
   ${type === 'worksheet' ? `<label class="field">차시<select data-change="filt" data-k="upLesson">${ls.length ? opts(ls.map(l => [l.id, `${l.no}차시 ${l.title}`]), S.filt.upLesson) : '<option value="">등록된 차시가 없어요</option>'}</select>${ls.length ? '' : '<span class="muted">이 교과는 아직 차시가 없어서 \'차시 미지정\'으로 올라가요. 선생님께 차시 등록을 부탁하세요.</span>'}</label>` : ''}
   <label class="field">한 줄 성찰 (안 써도 돼요)<input data-change="filt" data-k="upRefl" maxlength="200" value="${esc(S.filt.upRefl || '')}" placeholder="오늘 알게 된 점이나 어려웠던 점"></label>
@@ -3918,7 +3918,7 @@ const MANUAL = [
     { r: 'staff', h: '자료 올리기 (선생님·마스터)', l: ['**📤 자료 올리기**에서 **파일 고르기**를 누릅니다. 여러 개를 한 번에 고를 수 있어요(한 파일 20MB까지).', '**제목**과 **설명**을 넣습니다. 제목을 비우면 파일 이름으로 들어가요.', '**올리기**를 누르면 우리 학교 학생이 바로 볼 수 있어요.', '**위로 / 아래로**로 자료 순서를 바꾸고, 필요 없는 자료는 **삭제**합니다.'], tip: ['선생님은 자기 교과 자료실에만 올려요. 마스터가 올린 자료는 모든 학교에 보여요.'] },
   ] },
   { k: 'files', icon: '📷', t: '사진 또는 파일 올리기 (내 파일)', s: [
-    { r: 'student', d: '활동지, 프린트 풀이, 만든 교구를 사진이나 파일로 올리고 내 파일을 정리하는 곳이에요.', h: '올리기', l: ['**1. 교과 고르기**에서 교과를 누릅니다.', '**2. 활동 종류 고르기**에서 탐구 활동지 / 차시 프린트 / 만든 교구 중 하나를 고릅니다. 차시 프린트면 **차시**도 고르세요.', '선생님이 낸 활동이 있으면 **📌 선생님이 낸 활동에 올리기**에서 그 활동을 고릅니다. (교과·종류가 저절로 맞춰져요)', '모둠 작품이면 **👥 누구 작품인가요?**에서 모둠을 고릅니다. 모둠 친구들의 내 파일에도 함께 보여요.', '**3. 사진·파일 고르기**(또는 휴대폰의 **바로 촬영**)를 누르면 올라가요.'], tip: ['종이를 비스듬히 찍었다면 **📐 올리기 전에 사진 반듯하게 펴기**를 켜고 올리세요. 스캔한 것처럼 펴져요.', '**한 줄 성찰**과 **✅ 스스로 확인** 체크는 안 해도 올릴 수 있어요.', '인터넷이 끊겨도 올리기를 누르면 기다렸다가 다시 연결될 때 저절로 올라가요.', '휴대폰 사진첩이나 카메라에서 찍은 사진을 고르고 **공유 → 학교 활동 모음집**을 누르면 여기로 바로 와요. 교과·종류를 고르고 **📤 공유한 파일 올리기**를 누르세요. (홈에서 **앱처럼 설치하기**를 한 안드로이드 휴대폰)', '아이폰은 공유 목록에 안 나와요. 이 화면의 **바로 촬영**을 눌러 찍으면 바로 올라가요.', '한 번에 2장 이상 올린 사진은 한 묶음으로 보여요.'] },
+    { r: 'student', d: '활동지, 프린트 풀이, 만든 교구를 사진이나 파일로 올리고 내 파일을 정리하는 곳이에요.', h: '올리기', l: ['**1. 교과 고르기**에서 **목록**을 누르고, 일반교과·예체능교과·전문교과 중 하나를 고른 다음 교과를 누릅니다.', '**2. 활동 종류 고르기**에서 탐구 활동지 / 차시 프린트 / 만든 교구 중 하나를 고릅니다. 차시 프린트면 **차시**도 고르세요.', '선생님이 낸 활동이 있으면 **📌 선생님이 낸 활동에 올리기**에서 그 활동을 고릅니다. (교과·종류가 저절로 맞춰져요)', '모둠 작품이면 **👥 누구 작품인가요?**에서 모둠을 고릅니다. 모둠 친구들의 내 파일에도 함께 보여요.', '**3. 사진·파일 고르기**(또는 휴대폰의 **바로 촬영**)를 누르면 올라가요.'], tip: ['종이를 비스듬히 찍었다면 **📐 올리기 전에 사진 반듯하게 펴기**를 켜고 올리세요. 스캔한 것처럼 펴져요.', '**한 줄 성찰**과 **✅ 스스로 확인** 체크는 안 해도 올릴 수 있어요.', '인터넷이 끊겨도 올리기를 누르면 기다렸다가 다시 연결될 때 저절로 올라가요.', '휴대폰 사진첩이나 카메라에서 찍은 사진을 고르고 **공유 → 학교 활동 모음집**을 누르면 여기로 바로 와요. 교과·종류를 고르고 **📤 공유한 파일 올리기**를 누르세요. (홈에서 **앱처럼 설치하기**를 한 안드로이드 휴대폰)', '아이폰은 공유 목록에 안 나와요. 이 화면의 **바로 촬영**을 눌러 찍으면 바로 올라가요.', '한 번에 2장 이상 올린 사진은 한 묶음으로 보여요.'] },
     { r: 'student', h: '내 파일 정리', l: ['**위로 / 아래로**로 순서를 바꾸고, **정렬**에서 이름순으로도 볼 수 있어요.', '**수정**으로 이름·교과·활동 종류를 바꾸고, **삭제**로 지웁니다.', '**✏️ 그리기**로 사진 위에 펜으로 쓰거나 그릴 수 있어요. 저장할 때 원본을 덮어쓸지, 새 파일로 저장할지 골라요.', '**📐 반듯하게**로 이미 올린 사진도 펼 수 있어요.', '잘한 작품은 **☆ 대표작으로 고르기**를 누르면 포트폴리오에 모여요.'] },
     { r: 'student', h: '피드백 보고 다시 내기', l: ['선생님 피드백·점수 기준표·결과물(보고서)은 파일을 누르면 아래에 보여요.', '고쳐서 다시 내려면 **✍️ 고쳐서 다시 내기**로 새 사진을 올립니다. 이전 판과 나란히 비교할 수 있어요. 마감은 처음 낸 날로 봐요.', '선생님이 채점하거나 피드백을 준 파일은 🔒 바꾸거나 지울 수 없어요. 잘못 낸 파일이면 선생님께 지워 달라고 말씀해 주세요.'] },
   ] },
@@ -9430,23 +9430,26 @@ const PetLife = (() => {
   const left = (p, now) => { const v = g(p, now); return v >= 1 ? '다 자랐어요. 이제 어른으로 계속 함께해요.' : `어른이 되기까지 약 ${Math.max(1, Math.round((1 - v) * FULL / 30))}개월`; };
   const call = p => { const c = p.name.charCodeAt(p.name.length - 1) - 0xAC00; return p.name + (c >= 0 && c < 11172 && c % 28 ? '이' : ''); };   // 받침 있는 이름: 별 → 별이(가)
   const es = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-  /* 고르는 칸 / 펫 카드. img(kind) = 그림 주소 */
-  const pick = (img, cur, nm = '') => `<div class="plpick"><b>누구를 데려올까요?</b><div class="plk">${Object.entries(KIND).map(([k, v]) => `<button type="button" class="plb" data-act="petPick" data-v="${k}" aria-pressed="${cur === k}"><img src="${img(k)}" alt=""><span>${v.baby}</span></button>`).join('')}</div>
-    ${cur ? `<div class="plnm"><input id="petName" maxlength="10" data-enter="petAdopt" value="${es(nm)}" placeholder="이름 (예: ${KIND[cur].nm})" aria-label="펫 이름"><button type="button" class="btn primary" data-act="petAdopt" data-v="${cur}">데려오기</button></div>` : '<span class="muted">태어난 지 얼마 안 된 아기예요. 돌봐 주면 약 6개월 동안 자라요.</span>'}</div>`;
+  /* 고르는 칸 / 펫 카드. img(kind) = 그림 주소, cur = 고른 것('dog'|'cat'|'both'), nm = { 종류: 쓰던 이름 }, L = 고를 수 있는 종류 */
+  const pick = (img, cur, nm = {}, L = Object.keys(KIND)) => { const c = L.length < 2 ? L[0] : cur, K = c === 'both' ? L : c ? [c] : [], b = (v, t, pic) => `<button type="button" class="plb" data-act="petPick" data-v="${v}" aria-pressed="${c === v}">${pic}<span>${t}</span></button>`;
+    return `<div class="plpick"><b>${L.length < 2 ? `${KIND[c].baby}를 데려올까요?` : '누구를 데려올까요?'}</b><div class="plk">${L.map(k => b(k, KIND[k].baby, `<img src="${img(k)}" alt="">`)).join('')}${L.length > 1 ? b('both', '둘 다 데려오기', '') : ''}</div>
+    ${K.length ? `<div class="plnm">${K.map(k => `<input id="petName-${k}" maxlength="10" data-enter="petAdopt" value="${es(nm[k] || '')}" placeholder="${K.length > 1 ? KIND[k].t + ' ' : ''}이름 (예: ${KIND[k].nm})" aria-label="${KIND[k].t} 이름">`).join('')}<button type="button" class="btn primary" data-act="petAdopt">데려오기</button>${L.length < 2 ? '<button type="button" class="btn" data-act="petPick" data-v="">취소</button>' : ''}</div>` : '<span class="muted">태어난 지 얼마 안 된 아기예요. 돌봐 주면 약 6개월 동안 자라요.</span>'}</div>`; };
   const card = (p, kind, now) => { const v = g(p, now), d = did(p, now); return `<div class="plcard"><div class="plh"><b>${es(p.name)}</b><span>${KIND[kind].t} · ${stage(v)}</span></div><div class="plbar" role="img" aria-label="자란 정도 ${Math.floor(v * 100)}%"><i style="width:${Math.max(3, v * 100)}%"></i></div>
     <span class="muted">${since(p, now)} · ${left(p, now)}</span><div class="pldid">${[['fed', '밥 주기'], ['played', '놀아 주기'], ['act', '사이트 활동']].map(([k, t]) => `<span class="${d[k] ? 'on' : ''}">${d[k] ? '✓ ' : ''}${t}</span>`).join('')}</div></div>`; };
-  const css = `.plpick,.plcard{display:grid;gap:10px}.plk{display:grid;grid-template-columns:1fr 1fr;gap:10px}.plb{display:grid;justify-items:center;gap:4px;padding:10px;border:2px solid #D5DCE5;border-radius:14px;background:#fff;font:inherit;font-weight:700;cursor:pointer;color:inherit}.plb img{height:130px;max-width:100%;object-fit:contain}.plb[aria-pressed=true]{border-color:#2466C2;background:#F2F8FF}
-.plnm{display:flex;gap:8px}.plnm input{flex:1;min-width:0;border:1px solid #C3CCD8;border-radius:10px;padding:8px 12px;font:inherit;min-height:44px}.plh{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.plh b{font-size:18px}.plbar{height:12px;border-radius:6px;background:#E3EAF3;overflow:hidden}.plbar i{display:block;height:100%;background:#E58A2B;border-radius:6px}
+  const css = `.plpick,.plcard{display:grid;gap:10px}.plk{display:grid;grid-template-columns:1fr 1fr;gap:10px}.plb{display:grid;justify-items:center;gap:4px;padding:10px;border:2px solid #D5DCE5;border-radius:14px;background:#fff;font:inherit;font-weight:700;cursor:pointer;color:inherit}.plb img{height:130px;max-width:100%;object-fit:contain}.plb[data-v=both]{grid-column:1/-1}.plb[aria-pressed=true]{border-color:#2466C2;background:#F2F8FF}
+.plnm{display:flex;flex-wrap:wrap;gap:8px}.plnm input{flex:1 1 180px;min-width:0;border:1px solid #C3CCD8;border-radius:10px;padding:8px 12px;font:inherit;min-height:44px}.plh{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.plh b{font-size:18px}.plbar{height:12px;border-radius:6px;background:#E3EAF3;overflow:hidden}.plbar i{display:block;height:100%;background:#E58A2B;border-radius:6px}
 .pldid{display:flex;flex-wrap:wrap;gap:6px}.pldid span{border:1px solid #D5DCE5;border-radius:99px;padding:3px 11px;font-size:14px;color:#5b6778}.pldid .on{background:#E7F5EA;border-color:#9FD3AC;color:#1d6b34;font-weight:700}`;
   return { KIND, FULL, days, g, stage, did, care, born, since, left, call, pick, card, css };
 })();
 /* --- 3D 펫과 아바타 (2026-12-24). 컴퓨터에서만 보임. 처음에는 둘 다 꺼짐, 👤 내 정보에서 켜면 아기 펫을 고름 ---
    본체는 pet3d/hub-pet3d.js (three.js 포함)이고, 켜져 있고 로그인했을 때만 받아 옴.
    저장: 서버 표 photo_pets(본인만) + 이 컴퓨터의 사본(localStorage). dirty = 아직 서버에 못 보낸 것이 있음 */
-const PET_VER = 5, PET_DIR = 'pet3d/', petKey = () => 'hub-pet:' + (S.user?.uid || S.user?.id || '');
+const PET_VER = 6, PET_DIR = 'pet3d/', petKey = () => 'hub-pet:' + (S.user?.uid || S.user?.id || '');
 const petClean = o => { const pets = {}, n = (v, d) => Number.isFinite(+v) ? +v : d; for (const k of Object.keys(PetLife.KIND)) { const p = o?.pets?.[k]; if (p && typeof p === 'object') pets[k] = { name: String(p.name || PetLife.KIND[k].nm).slice(0, 10), born: Math.min(Date.now(), n(p.born, Date.now())), plus: Math.max(0, Math.min(PetLife.FULL, n(p.plus, 0))), ...(p.day ? { day: String(p.day).slice(0, 10), did: Object.fromEntries(['fed', 'played', 'act'].filter(x => p.did?.[x]).map(x => [x, 1])) } : {}) }; }
-  return { pet: o?.pet === true, avatar: o?.avatar === true, sound: o?.sound === true, who: o?.who === 'f' ? 'f' : 'm', cur: pets[o?.cur] ? o.cur : Object.keys(pets)[0] || '', pets }; };
+  return { pet: o?.pet === true, avatar: o?.avatar === true, sound: o?.sound === true, who: o?.who === 'f' ? 'f' : 'm', both: o?.both === true && Object.keys(pets).length > 1, cur: pets[o?.cur] ? o.cur : Object.keys(pets)[0] || '', pets }; };
 const petRaw = () => { try { return JSON.parse(LS.get(petKey()) || '{}') || {}; } catch { return {}; } }, petSet = () => petClean(petRaw());
+/* 화면에 나오는 펫: 둘 다(both)이거나 한 마리(cur) */
+const petShown = s => s.both ? Object.keys(s.pets) : s.cur ? [s.cur] : [], petTyping = () => /^petName/.test(document.activeElement?.id || '');
 /* 두 컴퓨터의 기록 합치기: 켜고 끈 것은 a(지금 컴퓨터), 펫은 먼저 데려온 날과 더 많이 자란 쪽 */
 const petMerge = (a, b) => { const pets = { ...b.pets }, t = p => p.day ? +new Date(...p.day.split('-').map((x, i) => i === 1 ? x - 1 : +x)) : 0; for (const [k, p] of Object.entries(a.pets)) { const q = pets[k]; if (!q) { pets[k] = p; continue; } const [x, y] = t(p) >= t(q) ? [p, q] : [q, p]; pets[k] = { ...x, name: p.born <= q.born ? p.name : q.name, born: Math.min(p.born, q.born), plus: Math.max(p.plus, q.plus), ...(x.day && x.day === y.day ? { did: { ...y.did, ...x.did } } : {}) }; } return petClean({ ...a, cur: a.cur || b.cur, pets }); };
 const petPC = matchMedia('(min-width:1024px) and (hover:hover) and (pointer:fine)');
@@ -9458,41 +9461,45 @@ SupaStore.petPut = async function (u, o) { const { error } = await this.client()
 /* 서버와 맞추기: 보낼 것이 있으면 합쳐서 보내고, 없으면 서버 것을 받음. 실패하면 이 컴퓨터에 두었다가 다음에 다시 */
 const petServer = () => petQ = petQ.then(async () => { const u = S.user, k = petKey(); if (!u) return; try { const got = await Store.petGet(u); if (petKey() !== k) return; const raw = petRaw(), srv = got && petClean(got), v = petV;
     if (raw.dirty) { const m = srv ? petMerge(petClean(raw), srv) : petClean(raw); LS.set(k, JSON.stringify({ ...m, dirty: true })); await Store.petPut(u, m); if (petKey() === k && petV === v) LS.set(k, JSON.stringify(m)); }
-    else if (srv) LS.set(k, JSON.stringify(srv)); else return; if (JSON.stringify(petClean(raw)) !== JSON.stringify(petSet())) { if (S.myInfo && document.activeElement?.id !== 'petName') render(); else petSync(); } } catch (e) { console.info('펫 기록을 서버에 저장하지 못해 이 컴퓨터에 두었어요.', e.message); } });
+    else if (srv) LS.set(k, JSON.stringify(srv)); else return; if (JSON.stringify(petClean(raw)) !== JSON.stringify(petSet())) { if (S.myInfo && !petTyping()) render(); else petSync(); } } catch (e) { console.info('펫 기록을 서버에 저장하지 못해 이 컴퓨터에 두었어요.', e.message); } });
 const petPut = o => { LS.set(petKey(), JSON.stringify({ ...petSet(), ...o, dirty: true })); petV++; clearTimeout(petT); petT = setTimeout(petServer, 800); };
 const petSave = o => { petPut(o); render(); };
-const petCare = k => { const s = petSet(), p = s.pets[s.cur]; if (!p || !s.pet) return false; const n = PetLife.care(p, k); if (n) { petPut({ pets: s.pets }); if (S.myInfo && document.activeElement?.id !== 'petName') render(); } return n; };
+/* 돌봄을 셈: 밥·놀이는 받은 펫만, 사이트 활동은 화면에 나온 펫 모두 */
+const petCare = (k, kind) => { const s = petSet(); if (!s.pet) return false; let n = false; for (const x of petShown(s)) if (!kind || x === kind) n = PetLife.care(s.pets[x], k) || n; if (n) { petPut({ pets: s.pets }); if (S.myInfo && !petTyping()) render(); } return n; };
 const petOk = s => !!(s && s.pet && s.cur && petPC.matches);
 async function petSync() {
   if (S.user && petSeen !== petKey()) { petSeen = petKey(); petServer(); } else if (!S.user) petSeen = '';
   if (!petOk(S.user && petSet())) { window.HubPet3D?.stop(); return; }
   try { petLoad = petLoad || loadScript(PET_DIR + 'hub-pet3d.js?v=' + PET_VER); await petLoad; } catch { petLoad = null; return; }
   const n = S.user && petSet(); if (!petOk(n)) return window.HubPet3D?.stop();
-  window.HubPet3D.start({ base: PET_DIR, pet: { kind: n.cur, g: PetLife.g(n.pets[n.cur]), name: n.pets[n.cur].name }, avatar: n.avatar ? n.who : '', sound: n.sound, on: petCare });
+  window.HubPet3D.start({ base: PET_DIR, pets: petShown(n).map(k => ({ kind: k, g: PetLife.g(n.pets[k]), name: n.pets[k].name })), avatar: n.avatar ? n.who : '', sound: n.sound, on: petCare });
 }
 const petImg = k => PET_DIR + 'pick-' + k + '.webp';
-const petBox = () => { const s = petSet(), p = s.pets[s.cur], other = s.cur === 'dog' ? 'cat' : 'dog', sw = (k, t, d, dis) => `<label class="petrow${dis ? ' dis' : ''}"><span><b>${t}</b><br><span class="muted">${d}</span></span><input type="checkbox" role="switch" class="petsw" data-change="petSw" data-k="${k}"${s[k] ? ' checked' : ''}${dis ? ' disabled' : ''}></label>`, av = s.pet && p && s.avatar;
-  return `<div class="petbox"><b>🐾 펫과 아바타</b>${sw('pet', '펫', p ? '화면 아래에서 함께 지내요. 마우스로 끌어서 옮길 수 있어요.' : '켜면 아기 강아지나 아기 고양이를 데려와요.')}
-  ${s.pet ? (S.petPick || !p ? PetLife.pick(petImg, S.petPick, S.petNm) : PetLife.card(p, s.cur) + `<div class="actions" style="margin:0"><button type="button" class="btn sm" data-act="petOther" data-v="${other}">${s.pets[other] ? `${esc(s.pets[other].name)}(${PetLife.KIND[other].t}) 부르기` : `${PetLife.KIND[other].baby}도 데려오기`}</button></div>`) : ''}
+const petBox = () => { const s = petSet(), p = s.pets[s.cur], K = Object.keys(PetLife.KIND), no = K.filter(k => !s.pets[k]), now = s.both ? 'both' : s.cur, sw = (k, t, d, dis) => `<label class="petrow${dis ? ' dis' : ''}"><span><b>${t}</b><br><span class="muted">${d}</span></span><input type="checkbox" role="switch" class="petsw" data-change="petSw" data-k="${k}"${s[k] ? ' checked' : ''}${dis ? ' disabled' : ''}></label>`, av = s.pet && p && s.avatar;
+  return `<div class="petbox"><b>🐾 펫과 아바타</b>${sw('pet', '펫', p ? '화면 아래에서 함께 지내요. 마우스로 끌어서 옮길 수 있어요.' : '켜면 아기 강아지나 아기 고양이를 데려와요. 둘 다 키울 수도 있어요.')}
+  ${!s.pet ? '' : !p ? PetLife.pick(petImg, S.petPick, S.petNm || {}) : `<div class="petrow"><b>함께 지낼 펫</b><span class="actions" style="margin:0">${[...K, 'both'].map(k => `<button type="button" class="btn sm${now === k ? ' primary' : ''}" data-act="petShow" data-v="${k}" aria-pressed="${now === k}">${k === 'both' ? '둘 다' : PetLife.KIND[k].t}</button>`).join('')}</span></div>
+  ${S.petPick && no.length ? PetLife.pick(petImg, no[0], S.petNm || {}, no) : petShown(s).map(k => PetLife.card(s.pets[k], k)).join('') + (s.both ? '<span class="muted">밥과 놀이는 한 마리씩 챙겨 주세요. 사이트 활동은 둘 다에게 더해져요.</span>' : '')}`}
   ${sw('sound', '펫 소리', '이어서 누르면 멍멍, 야옹 소리를 내요. 수업 시간에는 꺼 주세요.', !s.pet || !p)}
   ${sw('avatar', '아바타', '놀아 줄 때 나와 공을 던져요.', !s.pet || !p)}
   <div class="petrow${av ? '' : ' dis'}"><b>아바타 고르기</b><span class="actions" style="margin:0">${[['m', '남자'], ['f', '여자']].map(([v, t]) => `<button type="button" class="btn sm${s.who === v ? ' primary' : ''}" data-act="petWho" data-v="${v}" aria-pressed="${s.who === v}"${av ? '' : ' disabled'}>${t}</button>`).join('')}</span></div>
   <span class="muted">컴퓨터 화면에서만 보여요.${petPC.matches ? '' : ' 지금 화면에서는 보이지 않아요.'}</span></div>`; };
 Object.assign(ACT, {
   petWho: el => petSave({ who: el.dataset.v }),
-  petPick: el => { S.petPick = el.dataset.v; render(); document.getElementById('petName')?.focus(); },
-  petAdopt: el => { const k = el.dataset.v, s = petSet(); if (!s.pets[k]) s.pets[k] = PetLife.born(k, document.getElementById('petName')?.value); S.petPick = S.petNm = ''; petSave({ pets: s.pets, cur: k }); toast(`${PetLife.call(s.pets[k])}가 왔어요! 🐾`); },
-  petOther: el => { const k = el.dataset.v; if (petSet().pets[k]) petSave({ cur: k }); else { S.petPick = k; render(); } },
+  petPick: el => { S.petPick = el.dataset.v; render(); document.querySelector('[id^=petName]')?.focus(); },
+  /* 데려오기: 이름 칸이 나와 있는 펫을 모두 */
+  petAdopt: () => { const s = petSet(), first = !s.cur, both = S.petPick === 'both', E = [...document.querySelectorAll('[id^=petName-]')].map(e => [e.id.slice(8), e.value]).filter(([k]) => PetLife.KIND[k] && !s.pets[k]); if (!E.length) return; for (const [k, v] of E) s.pets[k] = PetLife.born(k, v); S.petPick = ''; S.petNm = {}; petSave({ pets: s.pets, both, ...(both && !first ? {} : { cur: E[0][0] }) }); toast(E.length > 1 ? `${s.pets[E[0][0]].name}, ${PetLife.call(s.pets[E[1][0]])}가 왔어요! 🐾` : `${PetLife.call(s.pets[E[0][0]])}가 왔어요! 🐾`); },
+  /* 강아지·고양이·둘 다. 아직 없는 펫이면 먼저 데려오기 */
+  petShow: el => { const k = el.dataset.v, s = petSet(); if (k === 'both' ? Object.keys(s.pets).length > 1 : s.pets[k]) { S.petPick = ''; petSave(k === 'both' ? { both: true } : { both: false, cur: k }); } else { S.petPick = k; render(); document.querySelector('[id^=petName]')?.focus(); } },
 });
 
-CHANGE.petSw = el => { S.petPick = S.petNm = ''; petSave({ [el.dataset.k]: el.checked }); };
+CHANGE.petSw = el => { S.petPick = ''; S.petNm = {}; petSave({ [el.dataset.k]: el.checked }); };
 /* 사이트 활동(사진·파일 올리기, 출구 카드, 친구 칭찬, 소감문, 기록 등)을 마치면 펫이 기뻐하고 오늘 활동으로 셈 */
 for (const k of ['addFile', 'answerExit', 'savePeer', 'abSaveReflect', 'abSaveAttend', 'libAdd', 'saveTask', 'saveNotice', 'saveRecord', 'setNote', 'jrSave']) { const f = Store[k]; if (typeof f === 'function') Store[k] = async function (...a) { const r = await f.apply(this, a); try { if (petCare('act')) setTimeout(() => window.HubPet3D?.run('cheer'), 1200); } catch { } return r; }; }
 { const _v = myInfoView; myInfoView = () => { const h = _v(), i = h.lastIndexOf('</div>'); return S.myInfo === 'menu' ? h.slice(0, i) + petBox() + h.slice(i) : h; }; }
-{ const _r = render; render = function (...a) { const f = document.activeElement, n = f?.id === 'petName' ? [f.selectionStart, f.selectionEnd] : null, e0 = document.getElementById('petName'); if (e0) S.petNm = e0.value; const r = _r.apply(this, a), e = document.getElementById('petName'); if (e && n) { e.focus({ preventScroll: true }); try { e.setSelectionRange(...n); } catch { } } petSync(); return r; }; }
+{ const _r = render; render = function (...a) { const f = document.activeElement, n = petTyping() ? [f.selectionStart, f.selectionEnd] : null; for (const e of document.querySelectorAll('[id^=petName-]')) (S.petNm ||= {})[e.id.slice(8)] = e.value; const r = _r.apply(this, a), e = n && document.getElementById(f.id); if (e) { e.focus({ preventScroll: true }); try { e.setSelectionRange(...n); } catch { } } petSync(); return r; }; }
 addEventListener('online', () => { if (S.user && petRaw().dirty) petServer(); });
 petPC.addEventListener('change', () => { if (S.myInfo) render(); else petSync(); });
-MANUAL.find(m => m.k === 'start')?.s.push({ r: 'all', h: '펫과 아바타 (컴퓨터에서만)', l: ['오른쪽 위 **👤 내 정보**에서 **펫**을 켜면 아기 강아지나 아기 고양이를 데려올 수 있어요. 처음에는 꺼져 있어요.', '배고파하거나 놀고 싶어 하면 펫을 눌러 **밥**을 주고 **놀아** 주세요. 자료를 올리는 등 사이트 활동을 해도 자라요.', '날마다 돌보면 약 6개월 뒤에 어른이 되고, 그 뒤로도 계속 함께해요. 며칠 쉬어도 아프지 않아요.', '**아바타**를 켜면 놀아 줄 때 나와서 공을 던져요. 보기 싫으면 언제든 끄면 돼요. 자란 기록은 남아요.'] });
+MANUAL.find(m => m.k === 'start')?.s.push({ r: 'all', h: '펫과 아바타 (컴퓨터에서만)', l: ['오른쪽 위 **👤 내 정보**에서 **펫**을 켜면 아기 강아지나 아기 고양이를 데려올 수 있어요. 처음에는 꺼져 있어요.', '**함께 지낼 펫**에서 **강아지**, **고양이**, **둘 다**를 고를 수 있어요. 둘은 따로 자라고, 한 마리만 골라도 다른 펫의 기록은 남아요. 둘 다 키울 때 밥과 놀이는 한 마리씩 챙겨 주세요.', '배고파하거나 놀고 싶어 하면 펫을 눌러 **밥**을 주고 **놀아** 주세요. 자료를 올리는 등 사이트 활동을 해도 자라요.', '날마다 돌보면 약 6개월 뒤에 어른이 되고, 그 뒤로도 계속 함께해요. 며칠 쉬어도 아프지 않아요.', '**아바타**를 켜면 놀아 줄 때 나와서 공을 던져요. 보기 싫으면 언제든 끄면 돼요. 자란 기록은 남아요.'] });
 document.head.insertAdjacentHTML('beforeend', `<style id="pet3d">${PetLife.css}.petbox{border-top:1px dashed var(--line2,#D5DCE5);padding-top:12px;display:grid;gap:12px}.petrow{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;cursor:pointer}.petrow.dis{opacity:.5}
 .petsw{appearance:none;flex:none;width:52px;height:30px;border-radius:15px;background:#C3CCD8;position:relative;cursor:pointer;margin:0;transition:background .15s}.petsw::after{content:'';position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:left .15s}.petsw:checked{background:var(--blue,#2466C2)}.petsw:checked::after{left:25px}</style>`);
 
@@ -9578,6 +9585,35 @@ document.head.insertAdjacentHTML('beforeend', `<style id="menucss">
 </style>`);
 
 </script><script src="hub-more.js?v=2"></script><script src="hub-record.js?v=2"></script><script src="hub-act.js?v=3"></script><script src="hub-room.js?v=1"></script><script>
+/* --- 사진 올리기: 교과 목록 (2026-12-25 사용자 요청) ---
+   교과를 모두 펼치지 않고 '목록' 단추 하나로 줄임. 누르면 일반교과·예체능교과·전문교과를 고르고 그 안에서 교과를 고름.
+   교과 이름으로 나눔(sjKind). 이름으로 알 수 없으면 고등학교는 전문교과, 초·중학교는 일반교과. */
+const SJ_KINDS = [['gen', '일반교과'], ['art', '예체능교과'], ['pro', '전문교과']];
+const SJ_ART = /음악|미술|체육|운동|스포츠|연극|예술|영화|사진|무용|합창|합주|드로잉|즐거운 생활/;
+const SJ_PRO = /성공적인 직업|직업 ?생활|노동 ?인권|산업 ?안전|회로|설비|용접|제어|금형|기계|전기|가공|측정|장비|정비|설계|시공|통신|식품|재료|프로그래밍|정보 ?처리|실무|일반$/;
+const SJ_GEN = /국어|화법|독서|작문|문학|매체|언어|수학|대수|미적분|확률|기하|통계|영어|영미|한국사|역사|사회|지리|경제|정치|윤리|도덕|법과|국제 ?관계|여행|기후|과학|물리|화학|생명|지구|역학|전자기|물질|세포|유전|행성|기술 ?[·ㆍ,]? ?가정|^기술$|^가정$|^정보|인공지능|소프트웨어|일본어|중국어|독일어|프랑스어|스페인어|러시아어|아랍어|베트남어|한문|교육|심리|논리|철학|종교|보건|환경|진로|논술|생태|바른 생활|슬기로운|실과|창의|동아리|자율/;
+const sjKind = n => { n = String(n || '');
+  if (/창의 ?공학/.test(n)) return 'gen';
+  if (SJ_PRO.test(n)) return 'pro';
+  return SJ_ART.test(n) ? 'art' : SJ_GEN.test(n) || /초등|중학교/.test(S.user?.schoolName || '') ? 'gen' : 'pro'; };
+function subjPickHTML(cur, count) {
+  const open = !!S.sjOpen, by = k => CONFIG.SUBJECTS.filter(n => sjKind(n) === k), kinds = SJ_KINDS.filter(([k]) => by(k).length);
+  const kind = kinds.some(([k]) => k === S.sjKind) ? S.sjKind : sjKind(cur), num = n => { const c = count(n); return c ? `<small>파일 ${c}개</small>` : ''; };
+  return `<div class="field">1. 교과 고르기<div class="sjp"><button type="button" class="sjbtn" data-act="sjOpen" aria-expanded="${open}" aria-controls="sjBox"><span><b>${esc(cur)}</b>${num(cur)}</span><em>목록 <i aria-hidden="true">${open ? '▴' : '▾'}</i></em></button>
+   ${open ? `<div class="sjbox" id="sjBox"><div class="sjkinds" role="group" aria-label="교과 종류">${kinds.map(([k, l]) => `<button type="button" class="${k === kind ? 'on' : ''}" data-act="sjKind" data-v="${k}" aria-pressed="${k === kind}">${l}<small>${by(k).length}개</small></button>`).join('')}</div>
+   <div class="sjlist" role="group" aria-label="교과">${by(kind).map(n => `<button type="button" class="${n === cur ? 'on' : ''}" data-act="sjPick" data-v="${esc(n)}" aria-pressed="${n === cur}"><span>${n === cur ? '✓ ' : ''}${esc(n)}</span>${num(n)}</button>`).join('')}</div></div>` : ''}</div><span class="muted">고른 교과에 올린 파일만 아래 '내 파일'에 보여요.</span></div>`;
+}
+{ const foc = q => document.querySelector(q)?.focus({ preventScroll: true }), show = () => { const l = document.querySelector('.sjlist'), o = l?.querySelector('.on'); if (o) l.scrollTop = o.offsetTop - l.offsetTop - 60; };
+  Object.assign(ACT, {
+    sjOpen: () => { S.sjOpen = !S.sjOpen; S.sjKind = ''; render(); show(); foc('.sjbtn'); },
+    sjKind: el => { S.sjKind = el.dataset.v; render(); show(); foc('.sjkinds .on'); },
+    sjPick: el => { S.sjOpen = false; S.filt.upSubject = el.dataset.v; LS.set('photo-site.lastSubject', el.dataset.v); render(); foc('.sjbtn'); },
+  }); }
+document.head.insertAdjacentHTML('beforeend', `<style>.sjp{border:2px solid var(--line2);border-radius:14px;background:#fff;overflow:hidden}.sjp button{font:inherit;color:var(--ink);background:none;border:0;cursor:pointer;text-align:left}.sjp button:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}.sjp small{font-size:13px;font-weight:400;color:var(--mute);white-space:nowrap}
+.sjbtn{display:flex;width:100%;min-height:50px;padding:8px 14px;align-items:center;justify-content:space-between;gap:10px}.sjbtn span{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;min-width:0}.sjbtn b{font-size:17px;word-break:keep-all;overflow-wrap:anywhere}.sjbtn em{flex:none;font-style:normal;font-weight:700;color:var(--blue)}.sjbtn i{font-style:normal}
+.sjbox{border-top:1px solid var(--line)}.sjkinds{display:flex;gap:6px;padding:10px;background:var(--bg)}.sjp .sjkinds button{flex:1;min-width:0;min-height:52px;padding:4px 2px;border:1px solid var(--line2);border-radius:10px;background:#fff;text-align:center;font-size:15px;font-weight:700;white-space:nowrap}.sjkinds small{display:block}.sjp .sjkinds .on{background:var(--blue);border-color:var(--blue);color:#fff}.sjkinds .on small{color:inherit}
+.sjlist{max-height:264px;overflow-y:auto;padding:4px 0}.sjp .sjlist button{display:flex;width:100%;min-height:44px;padding:8px 14px;align-items:center;justify-content:space-between;gap:10px;font-size:16px}.sjlist span{word-break:keep-all;overflow-wrap:anywhere}.sjlist button+button{border-top:1px solid var(--line)}.sjp .sjlist .on{background:var(--blue-bg);color:var(--blue);font-weight:700}.sjp .sjlist button:hover{background:var(--blue-bg)}@media(max-width:360px){.sjkinds{padding:8px 6px;gap:4px}.sjp .sjkinds button{font-size:13px}}</style>`);
+
 (async function start() {
   if (CONFIG.MODE === 'supabase' && !window.supabase) { $('#app').innerHTML = '<div class="login"><div class="card">Supabase 프로그램을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.<button class="btn" data-act="clearSetup">테스트 모드로 돌아가기</button></div></div>'; return; }
   if (CONFIG.MODE === 'supabase' && (!CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY)) { $('#app').innerHTML = '<div class="login"><div class="card">CONFIG에 Supabase 주소와 키를 넣어 주세요.</div></div>'; return; }

@@ -872,7 +872,7 @@ const LocalStore = {
     if (!c || c.status !== 'open' || (c.applyFrom && t < c.applyFrom) || (c.applyTo && t > c.applyTo)) throw new Error('지금은 신청할 수 없는 방과후예요.');
     if (c.grades?.length && !c.grades.includes(+user.grade)) throw new Error('신청 대상 학년이 아니에요.');
     if (A.enroll.some(e => e.course === cid && e.student === me && e.status !== 'cancelled')) throw new Error('이미 신청했어요.');
-    const full = c.capacity && A.enroll.filter(e => e.course === cid && e.status !== 'cancelled' && e.status !== 'wait').length >= c.capacity;
+    const full = c.capacity && A.enroll.filter(e => e.course === cid && e.status !== 'cancelled' && e.status !== 'wait').length >= c.capacity || c.capacity && c.waitlist && A.enroll.some(e => e.course === cid && e.status === 'wait');
     if (full && !c.waitlist) throw new Error('정원이 다 찼어요.');
     A.enroll = A.enroll.filter(e => !(e.course === cid && e.student === me));
     A.enroll.push({ course: cid, student: me, name: user.name, grade: user.grade, cls: user.cls, num: user.num, username: user.id, status: full ? 'wait' : 'applied', createdAt: Date.now() }); this.save(d); return full ? 'wait' : 'applied';
@@ -2437,7 +2437,7 @@ function abStudentPage() {
       : `<div class="ab-note">🗓️ 수업이 끝나면(${md(c.endDate)}부터) 여기에서 소감문을 쓸 수 있어요.</div>${abStatus(c)[0] === '신청 중' ? `<div class="actions"><button class="btn sm" data-act="abCancel" data-id="${c.id}">신청 취소</button></div>` : ''}`;
     return `<div class="ab-card" style="--acc:#5B9BE6">${head(c)}${att}${refl}</div>`;
   }).join('');
-  const openHTML = open.map(c => { const k = n(c), full = c.capacity && k >= c.capacity;
+  const openHTML = open.map(c => { const k = n(c), full = c.capacity && (k >= c.capacity || c.waitlist && (c.waiting || []).length);
     return `<div class="ab-card" style="--acc:#6CC08B">${head(c)}<div class="ab-row"><span class="muted" style="font-size:13px">신청 ${md(c.applyFrom)} ~ ${md(c.applyTo)}</span><span style="font-size:13px"><b>${k}</b> / ${c.capacity || '제한 없음'}명</span></div>${abBar(k, c.capacity)}
       <div class="actions">${full ? (c.waitlist ? `<button class="btn" data-act="abApply" data-id="${c.id}">대기자로 신청하기${(c.waiting || []).length ? ` (대기 ${c.waiting.length}명)` : ''}</button>` : '<span class="ab-st closed">정원이 찼어요</span>') : `<button class="btn primary" data-act="abApply" data-id="${c.id}">신청하기</button>`}</div></div>`; }).join('');
   return `<div class="ab-page"><div class="ab-title"><h2>🏫 방과후</h2><p>신청한 방과후의 출석을 보고, 끝나면 소감문을 써요.</p></div>
@@ -2505,7 +2505,7 @@ function abCoursePage(c) {
 function abRosterTab(c, ed) {
   const ro = abRoster(c.id), wl = abWaitlist(c.id), have = new Set([...ro, ...wl].map(e => e.student));
   const cand = S.users.filter(u => u.role === 'student' && u.status !== 'pending' && (!c.school || !u.school || u.school === c.school) && !have.has(u.uid || u.id) && (!c.grades?.length || c.grades.includes(+u.grade))).sort((a, b) => hakbun(a).localeCompare(hakbun(b), 'ko', { numeric: true }));
-  return `<div class="ab-row"><p class="muted" style="margin:0;font-size:13px">${c.waitlist ? '정원이 차면 대기자로 더 받아요.' : '선착순이라 정원이 차면 신청이 마감돼요.'} 선생님이 직접 넣는 학생은 정원과 상관없이 들어가요.</p><button class="btn sm" data-act="abCopyNames" data-id="${c.id}">📋 명단 복사</button></div>
+  return `<div class="ab-row"><p class="muted" style="margin:0;font-size:13px">${c.waitlist ? '정원이 차면 대기자로 더 받아요. 대기자가 있으면 빈자리가 나도 새 신청은 대기로 들어가니, 대기자 가운데서 먼저 넣어 주세요.' : '선착순이라 정원이 차면 신청이 마감돼요.'} 선생님이 직접 넣는 학생은 정원과 상관없이 들어가요.</p><button class="btn sm" data-act="abCopyNames" data-id="${c.id}">📋 명단 복사</button></div>
    <div class="scroll"><table class="t ab-t"><thead><tr><th>순</th><th>학번</th><th>성명</th><th>신청일</th><th>누계 출석</th>${ed ? '<th></th>' : ''}</tr></thead><tbody>
    ${ro.map((e, i) => `<tr><td class="muted">${i + 1}</td><td>${esc(hakbun(e))}</td><td><b>${esc(e.name)}</b>${e.byTeacher ? ' <span class="ab-st soon">교사 추가</span>' : ''}</td><td class="muted">${e.createdAt ? fmtDate(e.createdAt) : ''}</td><td><b>${abHours(c.id, e.student)}</b>시간</td>${ed ? `<td style="text-align:right"><button class="btn sm danger" data-act="abDrop" data-id="${c.id}" data-u="${esc(e.student)}">빼기</button></td>` : ''}</tr>`).join('') || `<tr><td colspan="6"><div class="empty">아직 신청한 학생이 없어요.</div></td></tr>`}
    </tbody></table></div>

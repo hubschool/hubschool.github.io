@@ -1298,7 +1298,7 @@ function render() {
   if (tabLocked(S.tab)) S.tab = 'home';
   if (!tabs.some(t => t[0] === S.tab) && S.tab !== 'manual') S.tab = tabs[0][0];
   const who = S.user.role === 'student' ? userName(S.user.id) : S.user.role === 'teacher' ? `${S.user.name} (${S.user.subject})` : S.user.role === 'office' ? `${S.user.name} (행정실)` : '마스터';
-  const body = { home: homePage, board: boardPage, library: libraryPage, approve: approvePage, mkstu: mkStuPage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage, after: afterPage, perms: permsPage, tasks: tasksPage, notice: noticePage, wrong: wrongPage, record: recordPage, msg: mzPage, mlab: mlPage, lmap: lmPage, vault: vaultPage, swap: txPage, credit: cuPage, cgset: cgSetPage, cgs: cgStuPage, cgt: cgTeaPage, journal: journalPage, chreq: chreqPage, sitefb: siteFbPage, subjects: subjectsPage, school: schoolPage, mysubj: mySubjPage, manual: () => manualPage() }[S.tab]();
+  const body = { home: homePage, board: boardPage, library: libraryPage, approve: approvePage, mkstu: mkStuPage, files: studentFiles, sheet: sheetPage, portfolio: portfolioPage, list: teacherList, report: masterReport, feedback: masterFeedback, lessons: lessonsPage, accounts: accountsPage, stats: statsPage, after: afterPage, perms: permsPage, tasks: tasksPage, notice: noticePage, wrong: wrongPage, record: recordPage, msg: mzPage, mlab: mlPage, lmap: lmPage, vault: vaultPage, swap: txPage, credit: cuPage, cgset: cgSetPage, cgs: cgStuPage, cgt: cgTeaPage, journal: journalPage, chreq: chreqPage, sitefb: siteFbPage, subjects: subjectsPage, school: schoolPage, mysubj: mySubjPage, manual: () => manualPage(), ...window.HUBM }[S.tab]();
   app.innerHTML = `${topbarHTML(who)}${manWrap(`<div class="wrap">${yearBanner()}${S.user.first && !S.firstLater ? firstView() : biNeed() && S.tab !== 'manual' ? (S.myPw ? myPwView() : '') + (S.mySch ? mySchView() : '') + biView() : `${S.user.mustPw && !S.mustLater && !S.myPw ? mustPwView() : ''}${S.myPw ? myPwView() : ''}${S.mySch ? mySchView() : ''}${body}`}</div>`)}`;
   { const m = $('.mgsub'), t = m?.querySelector('.on'); if (t) m.scrollLeft = t.offsetLeft - m.clientWidth / 2 + t.offsetWidth / 2; }
   manAfter(); hydrate(); boardLive();
@@ -9578,6 +9578,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id="menucss">
 @media (max-width:360px){.topbar .brand{font-size:14.5px}}
 </style>`);
 
+</script><script src="hub-more.js?v=1"></script><script>
 (async function start() {
   if (CONFIG.MODE === 'supabase' && !window.supabase) { $('#app').innerHTML = '<div class="login"><div class="card">Supabase 프로그램을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.<button class="btn" data-act="clearSetup">테스트 모드로 돌아가기</button></div></div>'; return; }
   if (CONFIG.MODE === 'supabase' && (!CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY)) { $('#app').innerHTML = '<div class="login"><div class="card">CONFIG에 Supabase 주소와 키를 넣어 주세요.</div></div>'; return; }

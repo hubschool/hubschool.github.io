@@ -2181,7 +2181,7 @@ const ACT = {
   lsFind: async () => { const q = ($('#lsQ')?.value || '').trim().toLowerCase(), box = $('#lsList'); if (!box) return; const L = (await loginSchoolPool()).filter(s => !q || s.name.toLowerCase().includes(q));
     box.innerHTML = L.length ? L.slice(0, 30).map(s => `<button type="button" class="item" data-act="lsPick" data-code="${esc(s.code)}" data-name="${esc(s.name)}"><b>${esc(s.name)}</b></button>`).join('') : '<span class="muted">가입된 학교 중에 찾는 학교가 없어요. 처음이면 아래 회원가입을 눌러 주세요.</span>'; },
   lsPick: el => { const f = el.closest('form'); f.school.value = el.dataset.code; $('#lsName').textContent = '🏫 ' + el.dataset.name; $('#lsChosen').style.display = 'flex'; $('#lsSearch').style.display = 'none'; $('#lsList').innerHTML = ''; f.id.focus(); },
-  schUse: async el => { el.disabled = true; try { S.user = await Store.useSchool(S.user, el.dataset.v); LS.set('photo-site.lastSchool', el.dataset.v); LS.set('photo-site.lastSchoolName', S.user.schoolName || ''); S.mySchools = await Store.mySchools(S.user); S.users = await Store.users(); S.tab = ''; S.sel = null; await reload(); toast(`${S.user.schoolName}(으)로 바꿨어요.`); } catch (e) { el.disabled = false; toast(e.message); } },
+  schUse: async el => { el.disabled = true; try { S.user = await Store.useSchool(S.user, el.dataset.v); S.tx = S.nz = S.app = null; mzStop(S.mz); S.mz = null; LS.set('photo-site.lastSchool', el.dataset.v); LS.set('photo-site.lastSchoolName', S.user.schoolName || ''); S.mySchools = await Store.mySchools(S.user); S.users = await Store.users(); S.tab = ''; S.sel = null; await reload(); toast(`${S.user.schoolName}(으)로 바꿨어요.`); } catch (e) { el.disabled = false; toast(e.message); } },
   schFind: async el => { const q = ($('#schQ')?.value || '').trim(); if (q.length < 2) return toast('학교 이름을 두 글자 이상 넣어 주세요.'); el.disabled = true; el.textContent = '찾는 중…'; try { const r = await Store.account({ action: 'schools', q }); S.schFind = { q, list: r.schools || [] }; render(); } catch (e) { el.disabled = false; el.textContent = '검색'; toast(e.message); } },
   schReq: async el => { const s = S.schFind?.list[+el.dataset.v]; if (!s) return; if ((S.mySchools || []).some(x => x.code === s.code)) return toast('이미 목록에 있는 학교예요.'); try { await Store.requestSchool(S.user, { code: s.code, name: s.name }); S.mySchools = await Store.mySchools(S.user); S.schFind = null; render(); toast('요청했어요. 마스터가 승인하면 그 학교로도 로그인할 수 있어요.'); } catch (e) { toast(e.message); } },
   schDecide: async el => { const ok = el.dataset.ok === '1'; if (!ok && !armed(el, '한 번 더 누르면 거절')) return; try { await Store.decideSchool(el.dataset.uid, el.dataset.code, ok); S.schReqs = await Store.schoolReqs(); render(); toast(ok ? '승인했어요.' : '요청을 지웠어요.'); } catch (e) { toast(e.message); } },
@@ -2726,7 +2726,7 @@ function newsItems() {
     S.files.filter(f => f.noteAt && f.noteAt > seen).slice(0, 5).forEach(f => items.push(['💬', `선생님 피드백이 왔어요: ${f.name}`, 'files', f.id]));
     (S.groupFiles || []).filter(f => f.noteAt && f.noteAt > seen).slice(0, 3).forEach(f => items.push(['💬', `모둠 작품에 피드백이 왔어요: ${f.name}`, 'files', '']));
     const st = S.ab; if (st && !st.err) {
-      const t = today(), soon = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10), mine = new Map(st.enroll.filter(e => e.student === meKey()).map(e => [e.course, e]));
+      const t = today(), soon = new Date(Date.now() + 2 * 864e5 + 9 * 3600e3).toISOString().slice(0, 10), mine = new Map(st.enroll.filter(e => e.student === meKey()).map(e => [e.course, e]));
       st.courses.filter(c => c.status === 'open' && !mine.has(c.id) && c.applyTo >= t && c.applyTo <= soon && (!c.grades?.length || c.grades.includes(+u.grade))).forEach(c => items.push(['⏰', `방과후 '${c.title}' 신청이 ${c.applyTo === t ? '오늘' : md(c.applyTo)} 마감돼요`, 'after', '']));
       let waited; try { waited = new Set(JSON.parse(LS.get('photo-site.abWait.' + me)) || []); } catch { waited = new Set(); }
       mine.forEach((e, cid) => { if (e.status === 'wait') waited.add(cid); else if (e.status === 'applied' && waited.has(cid)) { const c = st.courses.find(x => x.id === cid); items.push(['🎉', `대기하던 방과후 '${c?.title || ''}' 명단에 들어갔어요`, 'after', '']); } });
@@ -9586,7 +9586,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id="menucss">
 @media (max-width:360px){.topbar .brand{font-size:14.5px}}
 </style>`);
 
-</script><script src="hub-more.js?v=2"></script><script src="hub-record.js?v=2"></script><script src="hub-act.js?v=3"></script><script src="hub-room.js?v=1"></script><script src="hub-app.js?v=1"></script><script src="hub-tt.js?v=1"></script><script>
+</script><script src="hub-more.js?v=2"></script><script src="hub-record.js?v=2"></script><script src="hub-act.js?v=3"></script><script src="hub-room.js?v=1"></script><script src="hub-app.js?v=2"></script><script src="hub-tt.js?v=2"></script><script>
 /* --- 사진 올리기: 교과 목록 (2026-12-25 사용자 요청) ---
    교과를 모두 펼치지 않고 '목록' 단추 하나로 줄임. 누르면 일반교과·예체능교과·전문교과를 고르고 그 안에서 교과를 고름.
    교과 이름으로 나눔(sjKind). 이름으로 알 수 없으면 고등학교는 전문교과, 초·중학교는 일반교과. */

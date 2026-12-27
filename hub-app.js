@@ -143,7 +143,7 @@ function apHero() {
     const p = apPick(D, n), base = k === 'meal' ? p.m?.d || n.d : p.x, d = z.day || base, wk0 = nzAdd(n.d, -((nzDate(n.d).getUTCDay() + 6) % 7)), wk = nzAdd(d, -((nzDate(d).getUTCDay() + 6) % 7)), days = Array.from({ length: 6 }, (_, i) => nzAdd(wk, i)).filter((x, i) => i < 5 || D.days[x]?.t || D.days[x]?.m), day = D.days[d] || {};
     const nav = (to, t, l, on) => `<button type="button" class="apnv" data-act="apDay" data-v="${to}" aria-label="${l}"${on ? '' : ' disabled'}>${t}</button>`;
     const chips = `<div class="apdays">${nav(wk0, '‹', '이번 주', wk > wk0)}${days.map(x => `<button type="button" class="apd${x === d ? ' on' : ''}${x === n.d ? ' now' : ''}" data-act="apDay" data-v="${x}"${x === d ? ' aria-current="date"' : ''}><small>${nzDow(x)}</small>${+x.slice(6)}</button>`).join('')}${nav(nzAdd(wk0, 7), '›', '다음 주', wk === wk0)}</div>`;
-    const rows = k === 'time' ? (day.t?.length ? day.t.map(a => `<div class="aprow"><b class="appd">${a[0]}</b><span>${esc(a[1])}</span>${a[2] ? `<i class="on">${esc(a[2])}</i>` : ''}</div>`).join('') : `<p class="muted">${esc(!D.tt ? '보여 줄 시간표를 아직 고르지 않았어요.' : day.o || '수업이 없어요.')}</p>${D.tt ? '' : '<button type="button" class="btn sm" data-act="tab" data-v="app">고르기</button>'}`)
+    const rows = k === 'time' ? (day.t?.length ? day.t.map(a => `<div class="aprow"><b class="appd">${esc(a[0])}</b><span>${esc(a[1])}</span>${a[2] ? `<i class="on">${esc(a[2])}</i>` : ''}</div>`).join('') : `<p class="muted">${esc(!D.tt ? '보여 줄 시간표를 아직 고르지 않았어요.' : day.o || '수업이 없어요.')}</p>${D.tt ? '' : '<button type="button" class="btn sm" data-act="tab" data-v="app">고르기</button>'}`)
       : (day.m?.length ? day.m.map(m => `<div class="apml"><b>${esc(m[0])}</b><small>${esc(m[2] || '')}</small><p>${m[1].map(x => `<span>${esc(x)}</span>`).join('')}</p></div>`).join('') : `<p class="muted">${esc(day.o || '급식 정보가 없어요.')}</p>`);
     body = chips + rows;
   }
@@ -160,12 +160,13 @@ homePage = function () {
    ${todo.length ? `<div class="aptodo">${todo.map(c => `<button type="button" data-act="tab" data-v="${c.tab}"><span aria-hidden="true">${c.icon}</span><span>${esc(c.badge())}</span><i aria-hidden="true">›</i></button>`).join('')}</div>` : ''}${newsHTML()}</section>`;
 };
 Object.assign(ACT, { apHero: el => { const z = apS(); z.hero = el.dataset.v; z.day = ''; render(); }, apDay: el => { apS().day = el.dataset.v; render(); } });
+let apKeep = true;
 { const _r = render, tc = document.querySelector('meta[name=theme-color]'), tc0 = tc?.content; let last = '';
   render = function () {
     const on = apOn(); document.documentElement.classList.toggle('apm', on); if (tc) tc.content = on ? '#FFFFFF' : tc0;
     const r = _r.apply(this, arguments); if (!on) return r;
     if (S.user && S.tab !== 'home') { const h = document.querySelector('#app .wrap h1'), t = apTitle(); if (h && h.textContent.replace(/[^가-힣A-Za-z0-9·]/g, '') === t.replace(/[^가-힣A-Za-z0-9·]/g, '')) h.classList.add('aphide'); } // 위 제목과 같은 큰 제목은 숨김
-    if (!S.user) { const k = document.querySelector('.login [name=keep]'); if (k) k.checked = true; } // 앱은 내 휴대폰이라 로그인 유지를 켜 둠
+    if (!S.user) { const k = document.querySelector('.login [name=keep]'); if (k) { k.checked = apKeep; k.onchange = () => { apKeep = k.checked; }; } } else apKeep = true; // 앱은 내 휴대폰이라 로그인 유지를 켜 둠
     const now = (S.user ? S.tab : 'login') + (S.myInfo ? 'i' : ''); if (now !== last) { last = now; const w = document.querySelector('#app .wrap'); if (w) { w.classList.add('apin'); if (S.tab === 'home') { const z = apS(); if (z.gone) { z.day = ''; } z.gone = 0; } else if (S.user) apS().gone = 1; } } return r;
   };
   let was = apOn(); addEventListener('resize', () => { if (apOn() !== was) { was = apOn(); render(); } });
@@ -181,7 +182,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .apm .topbar .mgsub{border:0;padding:0 6px;gap:0;margin:0 -6px;height:42px}.apm .topbar .mgsub .tab{height:42px;border:0;border-radius:0;background:none;padding:0 12px;font-size:15px;color:var(--mute);box-shadow:none}.apm .topbar .mgsub .tab>span{display:none}.apm .topbar .mgsub .tab.on{color:var(--blue);font-weight:700;box-shadow:inset 0 -3px var(--blue)}
 .apm .topbar .tabs{border-top:1px solid #E6EBF3;box-shadow:none;background:#fff;padding:4px 4px calc(4px + env(safe-area-inset-bottom))}.apm .topbar .tabs .tab{border:0!important;background:none!important;box-shadow:none!important;height:52px;color:#7A8597;font-size:11.5px;padding:0}.apm .topbar .tabs .tab .ti{font-size:22px;filter:grayscale(1);opacity:.65}.apm .topbar .tabs .tab.on,.apm .topbar .tabs .tab.open{color:var(--blue);font-weight:700}.apm .topbar .tabs .tab.on .ti,.apm .topbar .tabs .tab.open .ti{filter:none;opacity:1}
 .apm .wrap{padding:12px 12px 96px!important}.apm .wrap h1{font-size:20px!important}.apm .wrap .card{border-radius:16px;border-color:#E6EBF3;box-shadow:none;padding:14px}.apm input,.apm select,.apm textarea{font-size:16px}
-.apm .pills{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-14px;padding-right:14px}.apm .pills>*{flex:none}.apm .wrap .chk{min-height:40px;margin:0}.apm .selfchk{gap:0;align-content:start}.apm .scroll>table.t{min-width:620px}.apm .scroll>table.t th{white-space:nowrap}
+.apm .pills{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-12px;padding-right:12px}.apm .pills>*{flex:none}.apm .wrap .chk{min-height:40px;margin:0}.apm .selfchk{gap:0;align-content:start}.apm .scroll>table.t{min-width:620px}.apm .scroll>table.t th{white-space:nowrap}
 .apm #toast{bottom:calc(84px + env(safe-area-inset-bottom))}
 .apm .login{padding:0!important;min-height:100dvh;display:block;background:#fff}.apm .login>.card{border:0;border-radius:0;box-shadow:none;max-width:none!important;min-height:100dvh;box-sizing:border-box;padding:max(28px,env(safe-area-inset-top)) 22px 28px}.apm .login label .muted{display:none}
 .aphome{display:flex;flex-direction:column;gap:14px}.aphero{background:#fff;border-radius:20px;padding:12px}
